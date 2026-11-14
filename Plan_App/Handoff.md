@@ -105,11 +105,27 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - **Thử giao diện:** đặt biến môi trường `VISIONAPP_UI_TEST` = run / panel / fly / res / model / op / gv / comm / cam / set / hist / welcome, app sẽ tự mở sẵn trạng thái đó (giống `#hash` của demo).
   - 74 test vẫn đạt. Mã UI trước khi đổi nằm ở nhánh git `ui-truoc-visionmaster` (chỉ thay thư mục VisionApp.UI, dùng để tra cứu).
 
+- **Nối engine vào giao diện VisionMaster (2026-11-14/15, nhánh git `vm-engine`, plan đã duyệt `~/.claude/plans/b-y-gi-1-l-curried-matsumoto.md`):**
+  - **Đã xong A–E:**
+    - A (engine): `FlowDocument.Sequence` (dây thứ tự), `FlowNode.Checks` (min/max theo cổng ra), kết luận theo module khi không có node Kết quả, node camera chọn CAMn qua `FrameImaging.Grab`.
+    - B: `VisionApp.Flow/Vm` (tự nối đầu vào, node giả lập `vm:*`, RecipeStore) + `UI/Demo/Bridge` (ToolMap, VmBridge). Màn mới mở / lưu theo recipe (Flows/<recipe>/<luồng>), luồng không gắn camera.
+    - C: `.vpp` theo bản (draft/tools, vN/tools; sửa lỗi #1), biến toàn cục `Flows/<recipe>/globals.json`.
+    - D: chạy bằng FlowEngine thật, ảnh thật, kết quả / đồ họa / lịch sử (Bridge/EngineRun, ResultAdapter).
+    - E: hộp tham số của module thật đọc / ghi ToolSettings (đầu vào, tiêu chí, tham số tool, vùng ROI nhiều vùng, Train, Checks, Nâng cao…) — `Demo/DemoApp.Panel.Real.cs`.
+  - **Còn lại:**
+    - F: Kích hoạt / So sánh / Khóa / phân quyền trên màn mới.
+    - G: cửa sổ Camera / Giao tiếp / Trigger thật, sản xuất theo trigger PLC (kênh theo camera chạy mọi luồng dùng camera đó), Vận hành, thanh trạng thái, node ghi PLC.
+  - **Hạn chế đang biết:**
+    - ROI trên khung ảnh chỉ chữ nhật thẳng / tròn; góc xoay nhập số.
+    - Camera trong màn chỉnh mở riêng (`EngineRun`), có thể tranh chấp MVS với kênh sản xuất cũ — xử lý ở G.
+    - Undo không bao gồm thay đổi trong tool.
+  - Test: 88 đạt.
+
 ## 4. Lỗi / việc còn tồn
 
 | # | Mức | Vấn đề |
 |---|---|---|
-| 1 | **Cao** | `.vpp` lưu theo `CAM_nodeId`, **dùng chung giữa bản nháp, bản đang chạy và So sánh**. Sửa bản nháp là đổi luôn sản xuất. Cần tách theo phiên bản |
+| 1 | — | **Đã sửa (bước C, nhánh vm-engine)**: tool theo bản draft/tools, vN/tools |
 | 2 | — | **Đã sửa 2026-11-14** (panel cài đặt tool, node không ghi đè tham số nữa) |
 | 3 | TB | `.vpp` không còn kèm ảnh (đã sửa). Còn: xóa node không xóa `.vpp` / file đánh dấu; node mới trùng id có thể nhận nhầm cấu hình cũ |
 | 6 | TB | Panel cài đặt: chưa có Undo (Ctrl+Z) cho thay đổi trong tool. Mới thử trên app thật với Blob và PatMax; Caliper, Fixture, Mã vạch, Tìm đường thẳng / tròn mới qua build và test đơn vị, cần ảnh thật để thử |
