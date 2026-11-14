@@ -33,7 +33,7 @@ namespace VisionApp.UI.Demo.Bridge
                     var v = r.Output(o.Id);
                     if (v == null) continue;
                     var num = Num(v);
-                    d.Rows.Add(new DRow(o.Label, FlowEditorViewModel.Format(v, o.Type), null, o.Id, num ?? 0));
+                    d.Rows.Add(new DRow(o.Label, Controls.ImageUtil.Format(v, o.Type), null, o.Id, num ?? 0));
                     if (d.Data == null && o.Type == PortType.String) d.Data = v as string;
                 }
             foreach (var l in r.Details) d.Rows.Add(new DRow(l.Ok == null ? "·" : l.Ok.Value ? "✔" : "✘", l.Text, l.Ok));

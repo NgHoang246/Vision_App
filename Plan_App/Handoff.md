@@ -1,4 +1,4 @@
-# Handoff — Vision App (cập nhật 2026-11-15, sau bước G)
+# Handoff — Vision App (cập nhật 2026-11-15, sau bước G + xóa màn cũ)
 
 File này tóm tắt trạng thái dự án để bắt đầu session mới. Đọc kèm [Plan.md](Plan.md) (mục 10.11, 10.12) và [csharp/README.md](../csharp/README.md).
 
@@ -9,7 +9,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - Nhánh git **`vm-engine`**, mỗi bước một commit; `main` còn ở trước khi nối engine.
 - **Đã xong A–G** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **96 test đạt**.
 - **Việc tiếp theo:**
-  - **Hỏi người dùng trước khi xóa màn cũ** (FlowEditorView / Nodify, RunView, DeviceSettingsWindow…). Màn cũ vẫn mở qua Hệ thống › Màn của bản trước.
+  - **Đã xóa màn cũ (người dùng duyệt 2026-11-15):** flow editor Nodify (FlowEditorView + FlowEditorViewModel, ToolEditorWindow, Inspector…), màn Sản xuất cũ (RunView / RunViewModel), DeviceSettingsWindow, VisionImageView, gói Nodify. **Giữ** Duyệt ca (Claude), Lịch sử, Thống kê — mở qua Hệ thống › Duyệt và truy vết. Code cũ tra cứu ở commit trước `xóa màn cũ` hoặc nhánh `ui-truoc-visionmaster`.
   - Người dùng sẽ tự thử trigger bằng Modbus Poll + `tools/plc_sim.py` (xem mục 5). Chờ phản hồi.
   - Chưa thử: camera MVS thật, PLC thật, node "Gửi PLC" (plcwrite) trên app, chọn thư mục ảnh khi So sánh luồng dùng camera.
 - **File chính của phần mới:**
@@ -36,7 +36,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 
 | Thư mục | Nội dung |
 |---|---|
-| `csharp/` | `VisionApp.sln`: app WPF .NET Framework 4.8 x64 (MVVM, CommunityToolkit.Mvvm, Nodify 6.0) |
+| `csharp/` | `VisionApp.sln`: app WPF .NET Framework 4.8 x64 (MVVM, CommunityToolkit.Mvvm; giao diện kiểu VisionMaster tự vẽ, không dùng Nodify) |
 | `backend/` | Python FastAPI (venv `backend/.venv`); dev dùng SQLite + hàng đợi DB + Claude mock |
 | `Plan_App/` | `Plan.md`, `Wireframe_UI.md`, `Demo/` |
 | `SmartInspection/` | App cũ của người dùng; nguồn port camera MVS + PLC Modbus |
@@ -50,7 +50,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 | `VisionApp.Devices` | Camera Hikrobot MVS (`MvsCamera`), PLC Modbus TCP (`PlcService`), `devices.json` |
 | `VisionApp.Publishing` | Gửi kết quả lên backend |
 | `VisionApp.UI` | Shell, Run (S2), Setup › Flow, Duyệt (S8), Lịch sử (S9), Thống kê (S10), Cài đặt thiết bị |
-| `tests/VisionApp.Flow.Tests` | xunit, **74 test đạt** (máy có VisionPro chạy thêm test với tool Cognex thật) |
+| `tests/VisionApp.Flow.Tests` | xunit, **96 test đạt** (máy có VisionPro chạy thêm test với tool Cognex thật) |
 
 ## 2. Quyết định đã chốt (không hỏi lại)
 
@@ -126,7 +126,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - `DemoApp*.cs`: menu, thanh công cụ, hộp công cụ bung / ghim, tab luồng, tổng quan luồng, thanh luồng, vùng ảnh / kết quả, hộp tham số nổi, các cửa sổ (Biến toàn cục, Giao tiếp, Camera, Đèn, Trigger, Script, Cài đặt, Nhật ký, Trang chào, Vận hành, Cài đặt mô hình), hoàn tác / làm lại, khóa, chạy 1 lần / liên tục.
     - `DemoSettings`: màu nhấn + trang chào lưu ở `%LOCALAPPDATA%\VisionApp\ui-settings.json`; màu nhấn áp ở `App.OnStartup` (đổi màu cần khởi động lại app).
   - `MainWindow`: khung cửa sổ tự vẽ (WindowChrome, thanh menu kiêm thanh tiêu đề); cửa sổ con là lớp phủ trong cửa sổ chính như demo.
-  - Màn của bản trước (sản xuất / AUTO, Duyệt, Lịch sử, Thống kê) vẫn mở được qua **Hệ thống › Màn của bản trước**. FlowEditorView / Nodify cũ còn trong code nhưng không hiển thị.
+  - Duyệt, Lịch sử, Thống kê mở qua **Hệ thống › Duyệt và truy vết** (màn sản xuất cũ và flow editor Nodify đã xóa sau bước G).
   - **Thử giao diện:** đặt biến môi trường `VISIONAPP_UI_TEST` = run / panel / fly / res / model / op / gv / comm / cam / set / hist / welcome, app sẽ tự mở sẵn trạng thái đó (giống `#hash` của demo).
   - 74 test vẫn đạt. Mã UI trước khi đổi nằm ở nhánh git `ui-truoc-visionmaster` (chỉ thay thư mục VisionApp.UI, dùng để tra cứu).
 
@@ -138,7 +138,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - D: chạy bằng FlowEngine thật, ảnh thật, kết quả / đồ họa / lịch sử (Bridge/EngineRun, ResultAdapter).
     - E: hộp tham số của module thật đọc / ghi ToolSettings (đầu vào, tiêu chí, tham số tool, vùng ROI nhiều vùng, Train, Checks, Nâng cao…) — `Demo/DemoApp.Panel.Real.cs`.
     - F (2026-11-15, đã thử trên app thật):
-      - Chuột phải tab luồng: dòng phiên bản, "Kích hoạt…", "So sánh với bản đang chạy…". `ActivateWindow` / `CompareWindow` nhận `ViewModels/IFlowVersionHost` (FlowEditorViewModel cũ và `Demo/Bridge/VmVersionHost` cùng cài đặt).
+      - Chuột phải tab luồng: dòng phiên bản, "Kích hoạt…", "So sánh với bản đang chạy…". `ActivateWindow` / `CompareWindow` nhận `ViewModels/IFlowVersionHost` (cài đặt bởi `Demo/Bridge/VmVersionHost`).
       - Kích hoạt ghi vN + chép draft/tools → vN/tools, ghi audit. So sánh: bộ ảnh = thư mục của module "Ảnh từ file" (chế độ một file: thư mục chứa file), luồng dùng camera thì hỏi chọn thư mục; module Nguồn ảnh của hai bản đổi thành "ảnh của lần chạy". Bấm đúp ảnh đổi kết quả: nhảy tới ảnh đó (`ImageFileNode.Seek`) và chạy lại luồng — **chưa thử trên app**.
       - Tab hiện phiên bản: "v2" (xanh, đang chạy, không có nháp), "v2 → nháp*", "nháp*" (* = chưa lưu; so JSON FlowDocument với lần mở / lưu / kích hoạt gần nhất, `VmBridge.IsDirty`). Cập nhật mỗi giây.
       - Phân quyền (`DemoApp.Versions.cs`): sửa / lưu / khóa / hoàn tác cần Kỹ sư (`CanEdit` mở đăng nhập; giữa thao tác chuột thì chỉ báo). Chưa đủ quyền hoặc đang khóa: không kéo module / nối dây / sửa ROI; hộp tham số ở chế độ chỉ xem (dải vàng + nút Đăng nhập / Mở khóa, vẫn Thực thi được). Đổi người dùng / tự đăng xuất → hộp tham số dựng lại theo quyền mới.
@@ -147,7 +147,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - G (2026-11-15, đã thử trên app thật với PLC giả `tools/plc_sim.py`):
       - Bắt đầu sản xuất ở **Giao diện vận hành** (như VisionMaster: nút Chạy liên tục = chờ trigger PLC, Chạy một lần = trigger tay mọi camera, Dừng; cần đăng nhập, PLC đã bật). Không có nút AUTO riêng trên thanh công cụ: dựng kênh theo camera từ **bản đang chạy vN** của mọi luồng đang bật (`ProductionPlan.Build`). Trigger CAMn → chụp **một** ảnh → chạy mọi luồng có Nguồn ảnh = CAMn → kết luận gộp (LỖI > NG > OK) → `PlcService` ghi thanh ghi của CAMn. Đang AUTO thì khóa Chạy 1 lần / Liên tục; kích hoạt bản mới "áp dụng ngay" thì nạp lại kênh.
       - Đã thử: D100=3 → D101 1→2, D114=1, D103=1, D100 về 0; D100=99 → D102=1; D100=7 → D101=3. Kết quả từng module hiện trên màn chỉnh, có lịch sử, gửi máy chủ.
-      - `PlcService` dùng chung qua `IPlcHost` (RunViewModel cũ và VmProduction); chỉ một bên AUTO được giữ PLC.
+      - `PlcService` qua `IPlcHost` (VmProduction).
       - Camera dùng chung `AppServices.Cameras` (SharedCamera đếm tham chiếu, chụp có khóa): màn cũ, màn chỉnh, kênh sản xuất cùng một camera MVS. Lưu cấu hình camera → đóng hết, lần chụp sau tạo theo cấu hình mới.
       - Các cửa sổ giữ đúng bố cục demo / MO_TA.md, dữ liệu thật bên dưới: Camera (Thông tin: Giao tiếp sim / thư mục / MVS, địa chỉ, trạng thái + Kết nối lại; Thông số chụp; Chụp thử), Giao tiếp (cột icon Thiết bị / Nhận / Gửi / Heartbeat / Phản hồi; thiết bị "1 PLC Modbus TCP"; thanh ghi bắt tay nằm ở Nhận / Gửi / Heartbeat / Phản hồi; Dữ liệu nhận / gửi = nhật ký PLC), Trigger toàn cục (STT / Sự kiện "PLC D100 = n" / Kiểu / Cấu hình "Chạy CAMn: luồng" / Bật; thêm trigger riêng) đọc / ghi `devices.json`; sửa cần Kỹ sư và không đang AUTO. App luôn tạo đủ kênh PLC CAM1…4 khi nạp cấu hình.
       - Màn Vận hành (bố cục demo): ảnh, 3 nút lớn, OK/NG lớn, bộ đếm, bảng biến, dòng thời gian / kênh / PLC.

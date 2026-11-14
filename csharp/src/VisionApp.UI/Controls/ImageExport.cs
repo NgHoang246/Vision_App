@@ -11,16 +11,15 @@ namespace VisionApp.UI.Controls
     {
         public static byte[] ToPng(FrameInput frame, BitmapSource realImage)
         {
-            BitmapSource src = realImage;
+            BitmapSource src = realImage ?? ImageUtil.ToBitmapSource(frame);
             if (src == null)
             {
-                // Ảnh giả lập: vẽ lại bằng VisionImageView ở độ phân giải 1/2 ảnh gốc, không có đồ họa
-                var w = frame.Width / 2; var h = frame.Height / 2;
-                var view = new VisionImageView { Frame = frame, Width = w, Height = h };
-                view.Measure(new Size(w, h));
-                view.Arrange(new Rect(0, 0, w, h));
+                // Ảnh giả lập (không có ảnh thật): ảnh xám nhỏ cùng tỉ lệ để máy chủ vẫn nhận đủ bản ghi
+                var w = System.Math.Max(64, (frame?.Width ?? 1280) / 8); var h = System.Math.Max(48, (frame?.Height ?? 960) / 8);
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen()) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(60, 60, 64)), null, new Rect(0, 0, w, h));
                 var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(view);
+                rtb.Render(dv);
                 src = rtb;
             }
             var enc = new PngBitmapEncoder();

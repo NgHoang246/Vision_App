@@ -92,7 +92,7 @@
             </Grid>
         </Grid>
 
-        <!-- Các màn của bản trước (sản xuất, duyệt, lịch sử, thống kê): mở từ menu Hệ thống -->
+        <!-- Duyệt ca (Claude), lịch sử, thống kê: mở từ menu Hệ thống -->
         <DockPanel x:Name="LegacyHost" Grid.Row="2" Visibility="Collapsed" Background="{StaticResource AppBrush}">
             <Border DockPanel.Dock="Top" Height="30" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="8,0">
                 <DockPanel>
@@ -101,7 +101,6 @@
                 </DockPanel>
             </Border>
             <Grid>
-                <views:RunView x:Name="LegacyRun" DataContext="{Binding Run}" Visibility="Collapsed" />
                 <views:ReviewView x:Name="LegacyReview" DataContext="{Binding Review}" Visibility="Collapsed" />
                 <views:HistoryView x:Name="LegacyHistory" DataContext="{Binding History}" Visibility="Collapsed" />
                 <views:StatsView x:Name="LegacyStats" DataContext="{Binding Stats}" Visibility="Collapsed" />

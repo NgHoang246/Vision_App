@@ -9,7 +9,6 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
     <!-- Canvas node. Kiểm tra bản mới nhất còn hỗ trợ .NET Framework 4.7.2+ trước khi nâng version. -->
-    <PackageReference Include="Nodify" Version="6.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />

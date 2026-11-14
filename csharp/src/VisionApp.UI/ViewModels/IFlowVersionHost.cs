@@ -9,8 +9,8 @@ using VisionApp.Flow.Versioning;
 namespace VisionApp.UI.ViewModels
 {
     /// <summary>
-    /// Một luồng đang sửa, nhìn từ cửa sổ Kích hoạt / So sánh. Flow editor cũ (FlowEditorViewModel) và luồng của màn
-    /// VisionMaster (Demo/Bridge/VmVersionHost) cùng cài đặt, để dùng chung hai cửa sổ.
+    /// Một luồng đang sửa, nhìn từ cửa sổ Kích hoạt / So sánh. Luồng của màn
+    /// VisionMaster cài đặt qua Demo/Bridge/VmVersionHost.
     /// </summary>
     public interface IFlowVersionHost
     {

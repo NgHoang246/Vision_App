@@ -23,7 +23,7 @@ namespace VisionApp.UI.Demo
         /// <summary>Sửa cấu hình thiết bị: cần quyền Kỹ sư và không đang AUTO.</summary>
         private bool CanEditDevices()
         {
-            if (Auto || W.Vm.Run.IsAuto) { Toast("Dừng sản xuất (Giao diện vận hành › Dừng) trước khi sửa cấu hình thiết bị"); return false; }
+            if (Auto) { Toast("Dừng sản xuất (Giao diện vận hành › Dừng) trước khi sửa cấu hình thiết bị"); return false; }
             return Views.LoginWindow.Ensure(W, "engineer", "Cài đặt camera / PLC cần quyền Kỹ sư.");
         }
 
@@ -37,7 +37,6 @@ namespace VisionApp.UI.Demo
             {
                 AppServices.SaveDevices(d);
                 Eng.CloseCameras();
-                W.Vm.Run.ReloadCameras();
             }
             catch (Exception ex) { Toast("Không lưu được: " + ex.Message); return false; }
             Log("Đã lưu cấu hình thiết bị (devices.json)");

@@ -493,8 +493,7 @@ namespace VisionApp.UI.Demo
                 new MI { T = "Quản lý giao tiếp", Icon = "network", Fn = CommWin },
                 new MI { T = "Quản lý bộ điều khiển", Icon = "bulb", Fn = LightWin },
                 new MI { T = "Quản lý camera", Icon = "camera", Fn = CamWin }, MI.S,
-                new MI { Hd = "Màn của bản trước" },
-                new MI { T = "Sản xuất (lưới camera, AUTO)", Icon = "monitor", Fn = () => ShowLegacy("run") },
+                new MI { Hd = "Duyệt và truy vết" },
                 new MI { T = "Duyệt ca (Claude)", Icon = "review", Fn = () => ShowLegacy("review") },
                 new MI { T = "Lịch sử / truy vết", Icon = "history", Fn = () => ShowLegacy("history") },
                 new MI { T = "Thống kê", Icon = "stats", Fn = () => ShowLegacy("stats") }));
@@ -909,16 +908,15 @@ namespace VisionApp.UI.Demo
             var on = page != null;
             W.Workspace.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             W.LegacyHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            W.LegacyRun.Visibility = page == "run" ? Visibility.Visible : Visibility.Collapsed;
             W.LegacyReview.Visibility = page == "review" ? Visibility.Visible : Visibility.Collapsed;
             W.LegacyHistory.Visibility = page == "history" ? Visibility.Visible : Visibility.Collapsed;
             W.LegacyStats.Visibility = page == "stats" ? Visibility.Visible : Visibility.Collapsed;
-            W.LegacyTitle.Text = page == "run" ? "Sản xuất (bản trước)" : page == "review" ? "Duyệt ca" : page == "history" ? "Lịch sử / truy vết" : page == "stats" ? "Thống kê" : "";
+            W.LegacyTitle.Text = page == "review" ? "Duyệt ca" : page == "history" ? "Lịch sử / truy vết" : page == "stats" ? "Thống kê" : "";
             var vm = W.Vm;
             if (page == "review") vm.IsReviewPage = true;
             else if (page == "history") vm.IsHistoryPage = true;
             else if (page == "stats") vm.IsStatsPage = true;
-            else vm.IsRunPage = true;
+            else { vm.IsReviewPage = false; vm.IsHistoryPage = false; vm.IsStatsPage = false; }
         }
 
         // ---------------- phím tắt ----------------

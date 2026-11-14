@@ -31,6 +31,7 @@ namespace VisionApp.UI.Demo
                 CommLog(level == "err" ? "ERR" : "INFO", "PLC", text);
             }));
             Prod.DevicesChanged += () => W.Dispatcher.BeginInvoke(new Action(UpdDeviceStatus));
+            AppServices.DeviceLog = (level, text) => W.Dispatcher.BeginInvoke(new Action(() => Log(text, level == "info" ? (bool?)null : false)));
             W.Closed += (_, __) => Prod.Stop();
         }
 
@@ -56,7 +57,6 @@ namespace VisionApp.UI.Demo
                 UpdRunUI(); UpdDeviceStatus();
                 return;
             }
-            if (W.Vm.Run.IsAuto) { Toast("Màn Sản xuất (bản trước) đang AUTO – dừng ở đó trước"); return; }
             if (!Views.LoginWindow.Ensure(W, "operator", "Chạy sản xuất cần đăng nhập.")) return;
             if (AppServices.Plc == null || !AppServices.Plc.IsEnabled)
             {

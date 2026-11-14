@@ -5,7 +5,7 @@ using VisionApp.Flow.Runtime;
 
 namespace VisionApp.UI.Services
 {
-    /// <summary>Nơi chạy sản xuất nhận trigger PLC: màn Run cũ (RunViewModel) hoặc màn VisionMaster (Demo/Bridge/VmProduction).</summary>
+    /// <summary>Nơi chạy sản xuất nhận trigger PLC (màn VisionMaster: Demo/Bridge/VmProduction).</summary>
     public interface IPlcHost
     {
         void Log(string level, string text);

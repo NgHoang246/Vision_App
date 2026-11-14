@@ -75,6 +75,6 @@ namespace VisionApp.UI.Demo.Bridge
         }
 
         public static BitmapSource ToSource(object img) =>
-            img == null ? null : FlowEditorViewModel.ToBitmapSource(img as FrameInput ?? new FrameInput(0, img));
+            img == null ? null : Controls.ImageUtil.ToBitmapSource(img as FrameInput ?? new FrameInput(0, img));
     }
 }

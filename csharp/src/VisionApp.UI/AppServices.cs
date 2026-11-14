@@ -46,7 +46,7 @@ namespace VisionApp.UI
             return d;
         }
 
-        /// <summary>Lưu cấu hình mới và tạo lại PLC (camera tạo lại ở RunViewModel.ReloadCameras).</summary>
+        /// <summary>Lưu cấu hình mới, tạo lại PLC, đóng camera cũ (lần chụp sau tạo theo cấu hình mới).</summary>
         public static void SaveDevices(VisionApp.Devices.DeviceSettings d)
         {
             d.Save(DevicesFile);
@@ -61,7 +61,7 @@ namespace VisionApp.UI
             _plc = d.Plc.Enabled ? new Services.ModbusPlcRunner(d.Plc) : null;
         }
 
-        /// <summary>Ghi log thiết bị lên màn Run (gán từ RunViewModel).</summary>
+        /// <summary>Ghi log thiết bị lên nhật ký của màn chính (gán từ DemoApp).</summary>
         public static Action<string, string> DeviceLog { get; set; } = (_, __) => { };
 
         /// <summary>Camera cho một kênh theo Cài đặt › Camera: giả lập / thư mục ảnh / MVS.</summary>
