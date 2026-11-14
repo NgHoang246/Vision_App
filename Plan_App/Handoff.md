@@ -191,6 +191,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - `cd csharp; dotnet build VisionApp.sln -p:Platform=x64`
   - `dotnet test tests/VisionApp.Flow.Tests -p:Platform=x64`
   - `csharp/nuget.config` xóa các nguồn NuGet: giữ nguyên file này.
+- **Backend tự chạy (2026-11-15):** mở app mà máy chủ (`VISIONAPP_SERVER`, mặc định http://127.0.0.1:8000) là máy này và chưa có gì nghe ở cổng đó → app chạy `backend/.venv/Scripts/python.exe -m visionapp all --port N` (ẩn, log `<dữ liệu app>/backend.log`), đóng app thì tắt (`Services/BackendLauncher.cs`). Backend chạy sẵn / máy chủ ở máy khác: không đụng tới. Tắt: `VISIONAPP_BACKEND_AUTOSTART=0`; thư mục backend: `VISIONAPP_BACKEND_DIR` (mặc định tìm `backend` ở thư mục cha của exe). Biến môi trường của app (vd `VISIONAPP_DATA_DIR`) truyền sang backend.
 - **Dữ liệu app:** `%LOCALAPPDATA%\VisionApp` (Flows, Tools/*.vpp, devices.json, counters.json).
   - Biến môi trường: `VISIONAPP_APPDATA` (thư mục khác), `VISIONAPP_DEVICES`, `VISIONAPP_SERVER`.
 - **Không động vào dữ liệu thật của người dùng khi test:**

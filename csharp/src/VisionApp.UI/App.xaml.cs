@@ -18,7 +18,15 @@ namespace VisionApp.UI
             };
             AppDomain.CurrentDomain.UnhandledException += (_, args) => Log(args.ExceptionObject as Exception);
             Demo.DemoSettings.ApplyAccent(this); // màu nhấn người dùng chọn (Cài đặt › Giao diện)
+            // Máy chủ là máy này mà backend chưa chạy → tự chạy backend (đóng app thì tắt)
+            Services.BackendLauncher.EnsureRunning(AppServices.ServerUrl, (level, text) => AppServices.DeviceLog(level, text));
             base.OnStartup(e);
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            Services.BackendLauncher.Stop();
+            base.OnExit(e);
         }
 
         public static void Log(Exception ex)
