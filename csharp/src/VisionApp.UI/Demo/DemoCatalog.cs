@@ -68,7 +68,8 @@ namespace VisionApp.UI.Demo
             G("cal", "Hiệu chuẩn", "checker", "#4db6ac", "Chuyển từ pixel sang mm, hiệu chuẩn camera–robot.",
                 T("calboard", "Hiệu chuẩn bàn cờ", "checker"), T("caln", "Hiệu chuẩn N điểm", "points"), T("distort", "Hiệu chuẩn méo", "grid"), T("cammap", "Ánh xạ camera", "transform"), T("loadcal", "Nạp hiệu chuẩn", "open"));
             G("calc", "Tính toán", "sigma", "#e6d36a", "Căn chỉnh, tính tâm xoay, chuyển đổi tọa độ, tính toán biến.",
-                T("align", "Căn chỉnh 1 điểm", "points"), T("rotc", "Tính tâm xoay", "loop"), T("coord", "Chuyển đổi hiệu chuẩn", "transform"), T("scale", "Chuyển đổi tỷ lệ", "ruler"), T("varcalc", "Tính toán biến", "sigma"));
+                T("align", "Căn chỉnh 1 điểm", "points"), T("rotc", "Tính tâm xoay", "loop"), T("coord", "Chuyển đổi hiệu chuẩn", "transform"), T("scale", "Chuyển đổi tỷ lệ", "ruler"), T("varcalc", "Tính toán biến", "sigma"),
+                T("var", "Đọc biến toàn cục", "sigma"));
             G("proc", "Xử lý ảnh", "image", "#90a4ae", "Tiền xử lý ảnh trước khi đưa vào công cụ phân tích.",
                 T("combine", "Ghép ảnh", "layers"), T("morph", "Hình thái học", "morph"), T("binary", "Nhị phân hóa", "binary"), T("filter", "Lọc ảnh", "filter"),
                 T("compute", "Phép toán ảnh", "sigma"), T("clarity", "Đánh giá độ nét", "eye"), T("shade", "Hiệu chỉnh bóng", "contrast"), T("normalize", "Chuẩn hóa ảnh", "histo"));
@@ -79,10 +80,11 @@ namespace VisionApp.UI.Demo
             G("logic", "Logic", "logic", "#f48fb1", "Điều kiện, rẽ nhánh, định dạng chuỗi, script, vòng lặp.",
                 T("cond", "Kiểm tra điều kiện", "logic"), T("branch", "Rẽ nhánh", "branch"), T("branchstr", "Rẽ nhánh chuỗi", "branch"), T("logicop", "Logic", "logic"),
                 T("format", "Định dạng chuỗi", "text"), T("script", "Script", "code"), T("group", "Nhóm", "group"), T("timer", "Đo thời gian", "clock"),
-                T("dataset", "Tập dữ liệu", "csv"), T("savetext", "Lưu văn bản", "save"), T("loop", "Vòng lặp", "loop"));
+                T("dataset", "Tập dữ liệu", "csv"), T("savetext", "Lưu văn bản", "save"), T("loop", "Vòng lặp", "loop"),
+                T("limit", "Kiểm tra giới hạn", "ruler"), T("result", "Kết quả → PLC", "plc"), T("log", "Ghi nhật ký", "text"), T("toolblock", "Job VisionPro (.vpp)", "code"));
             G("comm", "Giao tiếp", "network", "#9fa8da", "Gửi/nhận dữ liệu với PLC, robot, máy tính; lưu ảnh.",
                 T("send", "Gửi dữ liệu", "send"), T("plc", "Gửi PLC", "plc"), T("camio", "IO camera", "plc"), T("parse", "Phân tích giao thức", "code"),
-                T("assemble", "Đóng gói giao thức", "code"), T("save", "Lưu ảnh", "save"));
+                T("assemble", "Đóng gói giao thức", "code"), T("save", "Lưu ảnh", "save"), T("publish", "Gửi máy chủ (Claude)", "send"));
         }
 
         public static readonly Dictionary<string, string> BaseMap = new Dictionary<string, string>

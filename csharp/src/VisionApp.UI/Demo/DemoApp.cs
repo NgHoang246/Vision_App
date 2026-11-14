@@ -27,6 +27,10 @@ namespace VisionApp.UI.Demo
 
         private readonly MainWindow W;
         public DSolution Sol;
+        /// <summary>Nối với engine: mở / lưu luồng theo recipe (FlowDocument, bản nháp / phiên bản).</summary>
+        public Bridge.VmBridge Bridge;
+        /// <summary>Recipe đang mở (= giải pháp). null: giải pháp mẫu chưa lưu, lần Lưu đầu sẽ hỏi tên.</summary>
+        public string Recipe;
         public DFramePose Frame;
         public DNode Sel;
         public DEdge SelEdge;
@@ -52,7 +56,8 @@ namespace VisionApp.UI.Demo
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); };
             t.Start();
-            LoadSolution("demo");
+            Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
+            LoadRecipe(string.IsNullOrWhiteSpace(DemoSettings.Cur.Recipe) ? "ABC-01" : DemoSettings.Cur.Recipe);
             var test = Environment.GetEnvironmentVariable("VISIONAPP_UI_TEST");
             if (string.IsNullOrEmpty(test)) { if (!DemoSettings.Cur.NoWelcome) WelcomeWin(); }
             else W.Dispatcher.BeginInvoke(new Action(() => UiTest(test)), DispatcherPriority.ApplicationIdle);
@@ -135,14 +140,42 @@ namespace VisionApp.UI.Demo
         public void LoadSolution(string kind)
         {
             ClosePanel(null); CloseAllWins();
-            Sol = new DSolution { Name = kind == "demo" ? "Tram_01.vsol" : "GiaiPhapMoi.vsol" };
+            Recipe = null;
+            Sol = new DSolution { Name = kind == "demo" ? "Giải pháp mẫu (chưa lưu)" : "Giải pháp mới (chưa lưu)" };
             Sol.Flows.Add(DSolution.MkFlow("Luồng 1"));
             if (kind == "demo") { SeedFlow(Sol.Flows[0], "demo"); var f2 = DSolution.MkFlow("Luồng 2"); Sol.Flows.Add(f2); SeedFlow(f2, "recog", 2); }
             else SeedFlow(Sol.Flows[0], kind);
+            for (var i = 0; i < Sol.Flows.Count; i++) Sol.Flows[i].Id = "L" + (i + 1);
+            ResetSolutionState();
+            Log($"Giải pháp mẫu · {Sol.Flows.Count} luồng · bấm Lưu để đặt tên recipe");
+        }
+
+        /// <summary>Mở recipe: mỗi luồng là một flow có bản nháp / phiên bản (Flows/&lt;recipe&gt;/&lt;luồng&gt;).</summary>
+        public void LoadRecipe(string recipe)
+        {
+            ClosePanel(null); CloseAllWins();
+            List<DFlow> flows;
+            try { flows = Bridge.LoadRecipe(recipe); }
+            catch (Exception ex) { Toast("Không mở được giải pháp: " + ex.Message); flows = new List<DFlow>(); }
+            Recipe = recipe;
+            Sol = new DSolution { Name = recipe };
+            Sol.Flows.AddRange(flows);
+            if (Sol.Flows.Count == 0)
+            {
+                var f = DSolution.MkFlow("Luồng 1"); f.Id = Bridge.NewFlowId(recipe, Sol.Flows);
+                Sol.Flows.Add(f); SeedFlow(f, "general");
+            }
+            Sol.Nid = Sol.Flows.SelectMany(f => f.Nodes).Select(n => int.TryParse((n.Id ?? "").TrimStart('n'), out var v) ? v : 0).DefaultIfEmpty(0).Max();
+            ResetSolutionState();
+            DemoSettings.Cur.Recipe = recipe; DemoSettings.Save();
+            Log($"Đã mở giải pháp {recipe} · {Sol.Flows.Count} luồng");
+        }
+
+        private void ResetSolutionState()
+        {
             Sel = null; SelEdge = null; _undo.Clear(); _redo.Clear(); Hist.Clear(); HistIdx = null; Cycle = OkCount = NgCount = 0; Comm.Clear(); LastAll = null;
             Frame = DemoFrame.NewFrame(false);
             RenderFlow(); RefreshSel(); UpdRunUI();
-            Log($"Đã mở giải pháp {Sol.Name} · {Sol.Flows.Count} luồng · 3/4 camera kết nối");
         }
 
         // ---------------- hoàn tác / lưu ----------------
@@ -168,25 +201,42 @@ namespace VisionApp.UI.Demo
             return true;
         }
 
+        /// <summary>Lưu bản nháp mọi luồng của recipe (Lưu thành… / giải pháp chưa có tên: hỏi tên recipe).</summary>
         public void SaveFile(bool ask = false)
         {
-            var dlg = new SaveFileDialog { Filter = "Giải pháp (*.vsol)|*.vsol", FileName = Path.GetFileNameWithoutExtension(Sol.Name) + ".vsol" };
-            if (dlg.ShowDialog(W) != true) return;
-            File.WriteAllText(dlg.FileName, Snap());
-            Sol.Name = Path.GetFileName(dlg.FileName); UpdTitle();
-            Log($"Lưu giải pháp {Sol.Name}"); Toast("Đã lưu " + Sol.Name);
+            if (Recipe != null && !ask) { SaveRecipe(); return; }
+            Prompt("Lưu giải pháp", "Tên giải pháp (recipe, vd mã sản phẩm)", Recipe ?? "", v =>
+            {
+                v = v.Trim();
+                if (v.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { Toast("Tên có ký tự không dùng được trong tên thư mục"); return; }
+                if (!string.Equals(v, Recipe, StringComparison.OrdinalIgnoreCase) && Flow.Vm.RecipeStore.Recipes(Bridge.Store.Root).Contains(v, StringComparer.OrdinalIgnoreCase))
+                { Toast($"Đã có giải pháp \"{v}\" – chọn tên khác hoặc mở giải pháp đó"); return; }
+                if (!string.Equals(v, Recipe, StringComparison.OrdinalIgnoreCase)) Bridge.Docs.Clear(); // lưu sang recipe mới: không trộn bản lưu cũ
+                Recipe = v; SaveRecipe();
+            });
         }
 
-        public void OpenFile()
+        private void SaveRecipe()
         {
-            var dlg = new OpenFileDialog { Filter = "Giải pháp (*.vsol)|*.vsol|Tất cả|*.*" };
-            if (dlg.ShowDialog(W) != true) return;
             try
             {
-                Restore(File.ReadAllText(dlg.FileName)); Sol.Name = Path.GetFileName(dlg.FileName); UpdTitle();
-                Log($"Mở giải pháp {Sol.Name}"); Toast("Đã mở " + Sol.Name);
+                var stuck = Bridge.SaveRecipe(Recipe, Sol.Flows);
+                Sol.Name = Recipe; UpdTitle();
+                DemoSettings.Cur.Recipe = Recipe; DemoSettings.Save();
+                Log($"Lưu bản nháp {Sol.Flows.Count} luồng · giải pháp {Recipe}");
+                Toast($"Đã lưu bản nháp · {Recipe} · {Sol.Flows.Count} luồng" + (stuck.Count > 0 ? $" · {string.Join(", ", stuck)} đã kích hoạt nên vẫn giữ bản đang chạy" : ""));
             }
-            catch (Exception) { Toast("Tệp không hợp lệ"); }
+            catch (Exception ex) { Toast("Không lưu được: " + ex.Message); }
+        }
+
+        /// <summary>Mở giải pháp khác: danh sách recipe đã lưu.</summary>
+        public void OpenFile()
+        {
+            var items = Flow.Vm.RecipeStore.Recipes(Bridge.Store.Root)
+                .Select(r => new MI { T = r + (r == Recipe ? "  (đang mở)" : ""), Icon = "open", Fn = () => LoadRecipe(r) }).ToList();
+            if (items.Count == 0) { Toast("Chưa có giải pháp nào được lưu"); return; }
+            items.Insert(0, new MI { Hd = "Mở giải pháp (recipe)" });
+            ShowMenu(items);
         }
 
         // ---------------- luồng: vẽ, chọn, sửa ----------------
@@ -418,7 +468,7 @@ namespace VisionApp.UI.Demo
             }
             menu.Items.Add(Top("Tệp",
                 new MI { T = "Mở…", K = "Ctrl+O", Icon = "open", Fn = OpenFile },
-                new MI { T = "Mở gần đây: Tram_01.vsol", Fn = () => LoadSolution("demo") }, MI.S,
+                new MI { T = "Giải pháp mẫu (chưa lưu)", Fn = () => LoadSolution("demo") }, MI.S,
                 new MI { Hd = "Mở ví dụ" },
                 new MI { T = "Ví dụ: Định vị đo lường", Icon = "ruler", Fn = () => LoadSolution("measure") },
                 new MI { T = "Ví dụ: Phát hiện lỗi", Icon = "warn", Fn = () => LoadSolution("defect") },
@@ -685,7 +735,7 @@ namespace VisionApp.UI.Demo
         private void AddFlow()
         {
             if (!CanEdit()) return;
-            PushUndo(); var f = DSolution.MkFlow("Luồng " + (Sol.Flows.Count + 1)); SeedFlow(f, "general"); Sol.Flows.Add(f);
+            PushUndo(); var f = DSolution.MkFlow("Luồng " + (Sol.Flows.Count + 1)); f.Id = Bridge.NewFlowId(Recipe ?? "_", Sol.Flows); SeedFlow(f, "general"); Sol.Flows.Add(f);
             SwitchFlow(Sol.Flows.Count - 1); Log($"Thêm {f.Name}");
         }
 
@@ -701,7 +751,7 @@ namespace VisionApp.UI.Demo
             if (dlg.ShowDialog(W) != true || !CanEdit()) return;
             try
             {
-                PushUndo(); var f = DSolution.FlowFromJson(File.ReadAllText(dlg.FileName)); f.Id = "f" + Guid.NewGuid().ToString("N").Substring(0, 6); f.View = null;
+                PushUndo(); var f = DSolution.FlowFromJson(File.ReadAllText(dlg.FileName)); f.Id = Bridge.NewFlowId(Recipe ?? "_", Sol.Flows); f.View = null;
                 Sol.Flows.Add(f); SwitchFlow(Sol.Flows.Count - 1); Toast("Đã nhập " + f.Name);
             }
             catch (Exception) { Toast("Tệp luồng không hợp lệ"); }
@@ -717,7 +767,7 @@ namespace VisionApp.UI.Demo
             new MI { T = "Sao chép luồng", Icon = "copy", Fn = () =>
                 {
                     if (!CanEdit()) return;
-                    PushUndo(); var c = DSolution.FlowFromJson(DSolution.FlowJson(f)); c.Id = "f" + Guid.NewGuid().ToString("N").Substring(0, 6); c.Name = f.Name + " (bản sao)"; c.View = null;
+                    PushUndo(); var c = DSolution.FlowFromJson(DSolution.FlowJson(f)); c.Id = Bridge.NewFlowId(Recipe ?? "_", Sol.Flows); c.Name = f.Name + " (bản sao)"; c.View = null;
                     foreach (var n in c.Nodes)
                     {
                         var old = n.Id; n.Id = "n" + (++Sol.Nid);

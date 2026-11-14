@@ -11,6 +11,8 @@ namespace VisionApp.UI.Demo
     {
         public string Accent = "#2F8CFF";
         public bool NoWelcome;
+        /// <summary>Giải pháp (recipe) mở lần trước.</summary>
+        public string Recipe = "ABC-01";
 
         private static string FilePath => AppServices.DataPath("ui-settings.json");
         private static DemoSettings _cur;

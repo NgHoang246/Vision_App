@@ -19,9 +19,11 @@ namespace VisionApp.UI.ViewModels
             Engine = AppServices.HasVisionPro ? "VisionPro 9.0" : "Node giả lập";
             Globals = SampleFlows.Globals();
             var engine = new FlowEngine(registry, Globals) { Recipe = "ABC-01" };
+            Registry = registry; FlowEngine = engine;
 
             // Phiên bản flow lưu tại %LOCALAPPDATA%\VisionApp\Flows\<recipe>\<camera>
             var store = new Flow.Versioning.FlowVersionStore(Environment.GetEnvironmentVariable("VISIONAPP_FLOWS_DIR") ?? AppServices.DataPath("Flows"));
+            Versions = store;
             const string recipe = "ABC-01";
             if (store.Active(recipe, "CAM3") == null && store.LoadDraft(recipe, "CAM3") == null)
             {
@@ -138,6 +140,10 @@ namespace VisionApp.UI.ViewModels
 
         public string Station => "LINE1-ST2";
         public string Recipe => "ABC-01";
+        /// <summary>Registry / engine / kho phiên bản dùng chung (màn kiểu VisionMaster dùng lại, không tạo bộ thứ hai).</summary>
+        public NodeRegistry Registry { get; }
+        public FlowEngine FlowEngine { get; }
+        public Flow.Versioning.FlowVersionStore Versions { get; }
         public string Mode => IsRunPage ? (Run?.ModeText ?? "RUN") : IsSetupPage ? "SETUP" : IsReviewPage ? "DUYỆT" : IsHistoryPage ? "LỊCH SỬ" : IsStatsPage ? "THỐNG KÊ" : "";
         public string Engine { get; }
     }

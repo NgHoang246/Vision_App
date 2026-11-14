@@ -526,16 +526,17 @@ namespace VisionApp.UI.Demo
             }
             var recent = new StackPanel { Margin = new Thickness(22, 0, 0, 0) };
             recent.Children.Add(HStack(new Border { Width = 3, Height = 16, Background = Accent, Margin = new Thickness(0, 0, 8, 0) }, Txt("Mở gần đây", 15, Brushes.White, true)));
-            foreach (var (f, when) in new[] { ("Tram_01.vsol", "Vừa xong"), ("DoKhoangCach.vsol", "Hôm qua"), ("DocMaQR_Line2.vsol", "2 ngày"), ("KiemTraNhan.vsol", "5 ngày") })
+            foreach (var (f, when) in Flow.Vm.RecipeStore.Recipes(Bridge.Store.Root).Take(8)
+                         .Select(r => (r, $"{Flow.Vm.RecipeStore.Flows(Bridge.Store.Root, r).Count} luồng")))
             {
                 var d = new DockPanel { Margin = new Thickness(0, 7, 0, 7), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                 var wt = Txt(when, 12, Muted); DockPanel.SetDock(wt, Dock.Right); d.Children.Add(wt);
                 var nt = Txt(f, 12, Hex("#CFCFCF")); d.Children.Add(nt);
                 d.MouseEnter += (_, __) => nt.Foreground = Accent; d.MouseLeave += (_, __) => nt.Foreground = Hex("#CFCFCF");
-                var ff = f; d.MouseLeftButtonUp += (_, __) => { w.Close(); LoadSolution("demo"); Sol.Name = ff; UpdTitle(); };
+                var ff = f; d.MouseLeftButtonUp += (_, __) => { w.Close(); LoadRecipe(ff); };
                 recent.Children.Add(d);
             }
-            var other = Txt("Mở tệp khác…", 12, Accent); other.Margin = new Thickness(0, 12, 0, 0); other.Cursor = Cursors.Hand;
+            var other = Txt("Mở giải pháp khác…", 12, Accent); other.Margin = new Thickness(0, 12, 0, 0); other.Cursor = Cursors.Hand;
             other.MouseLeftButtonUp += (_, __) => { w.Close(); OpenFile(); };
             recent.Children.Add(other);
             var body = new Grid { Margin = new Thickness(30, 26, 14, 10) };

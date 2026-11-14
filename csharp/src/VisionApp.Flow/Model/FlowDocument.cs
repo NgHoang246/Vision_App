@@ -18,6 +18,8 @@ namespace VisionApp.Flow.Model
         /// Flow cũ không có danh sách này.
         /// </summary>
         public List<FlowEdge> Sequence { get; set; } = new List<FlowEdge>();
+        /// <summary>Thông tin riêng của giao diện (vd luồng bật / tắt, khoảng chạy liên tục). Engine không đọc.</summary>
+        public Dictionary<string, string> Ui { get; set; } = new Dictionary<string, string>();
 
         public FlowNode Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
 

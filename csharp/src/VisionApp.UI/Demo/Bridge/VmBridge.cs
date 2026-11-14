@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Newtonsoft.Json;
+using VisionApp.Flow.Engine;
+using VisionApp.Flow.Model;
+using VisionApp.Flow.Nodes;
+using VisionApp.Flow.Samples;
+using VisionApp.Flow.Serialization;
+using VisionApp.Flow.Versioning;
+using VisionApp.Flow.Vm;
+
+namespace VisionApp.UI.Demo.Bridge
+{
+    /// <summary>
+    /// Nối giao diện kiểu VisionMaster với engine: luồng trên màn (DFlow) ↔ FlowDocument lưu theo recipe (bản nháp / phiên bản).
+    /// FlowDocument là nơi lưu; DFlow chỉ là bản hiển thị. Thông tin riêng của giao diện (ROI giả lập, hiển thị, gán biến…)
+    /// lưu kèm trong tham số "vm" của node nên mở lại không mất.
+    /// </summary>
+    public sealed class VmBridge
+    {
+        public const string MetaKey = "vm";
+        private static readonly JsonSerializerSettings Js = new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore, Culture = CultureInfo.InvariantCulture };
+
+        public VmBridge(NodeRegistry registry, FlowVersionStore store)
+        {
+            Registry = registry; Store = store;
+            ToolMap.RegisterPlaceholders(registry);
+        }
+
+        public NodeRegistry Registry { get; }
+        public FlowVersionStore Store { get; }
+        /// <summary>Bản lưu gần nhất của từng luồng (giữ tham số engine / ToolSettings không hiện trên màn).</summary>
+        public Dictionary<string, FlowDocument> Docs { get; } = new Dictionary<string, FlowDocument>();
+
+        // ---------------- DFlow → FlowDocument ----------------
+
+        public FlowDocument ToDocument(DFlow fl)
+        {
+            Docs.TryGetValue(fl.Id, out var prev);
+            var doc = new FlowDocument { Name = fl.Name, CameraId = fl.Id };
+            doc.Ui["enabled"] = fl.Enabled ? "1" : "0";
+            doc.Ui["stopOnNg"] = fl.StopOnNG ? "1" : "0";
+            doc.Ui["interval"] = fl.Interval.ToString(CultureInfo.InvariantCulture);
+            foreach (var n in fl.Nodes)
+            {
+                var type = ToolMap.EngineType(n);
+                var old = prev?.Find(n.Id);
+                FlowNode fn;
+                if (old != null && old.Type == type)
+                {
+                    fn = FlowSerializer.FromJson(FlowSerializer.ToJson(new FlowDocument { Nodes = { old } })).Nodes[0]; // giữ tham số engine
+                }
+                else fn = Registry.TryGet(type, out _) ? SampleFlows.NewNode(Registry, type, n.Id, 0, 0) : new FlowNode { Id = n.Id, Type = type };
+                fn.Id = n.Id; fn.Name = n.Name; fn.X = n.X; fn.Y = n.Y; fn.Disabled = !n.Enabled;
+                ApplySource(n, fn);
+                fn.Params[MetaKey] = JsonConvert.SerializeObject(n, Js);
+                doc.Nodes.Add(fn);
+            }
+            foreach (var e in fl.Edges) doc.Sequence.Add(new FlowEdge { From = e.From, To = e.To });
+            // Dây dữ liệu: giữ lựa chọn cũ nếu còn hợp lệ, còn lại tự nối từ module phía trên
+            if (prev != null) doc.Links.AddRange(prev.Links.Select(l => new FlowLink { Id = l.Id, FromNode = l.FromNode, FromPort = l.FromPort, ToNode = l.ToNode, ToPort = l.ToPort }));
+            VmFlow.AutoLinkAll(doc, Registry);
+            return doc;
+        }
+
+        /// <summary>Module "Nguồn ảnh": chọn camera → tham số cam của node camera; ảnh cục bộ → node "Ảnh từ file" (đường dẫn sửa ở hộp tham số).</summary>
+        private static void ApplySource(DNode n, FlowNode fn)
+        {
+            if (fn.Type != "camera") return;
+            var cam = n.Params.TryGetValue(ToolMap.CamParam, out var c) ? ToolMap.CamCode(c) : null;
+            fn.Params["cam"] = cam ?? VisionApp.Flow.Nodes.Simulated.SimCameraNode.RunFrame;
+        }
+
+        // ---------------- FlowDocument → DFlow ----------------
+
+        public DFlow ToDemo(string flowId, FlowDocument doc)
+        {
+            VmFlow.DeriveSequence(doc);
+            Docs[flowId] = doc;
+            var fl = new DFlow { Id = flowId, Name = string.IsNullOrWhiteSpace(doc.Name) ? flowId : doc.Name };
+            if (doc.Ui.TryGetValue("enabled", out var en)) fl.Enabled = en != "0";
+            if (doc.Ui.TryGetValue("stopOnNg", out var sn)) fl.StopOnNG = sn == "1";
+            if (doc.Ui.TryGetValue("interval", out var iv) && int.TryParse(iv, out var ms)) fl.Interval = ms;
+            var order = FlowGraph.Order(doc);
+            foreach (var fn in order.Select(doc.Find).Concat(doc.Nodes.Where(x => !order.Contains(x.Id))).Where(x => x != null))
+            {
+                DNode n = null;
+                if (fn.Params.TryGetValue(MetaKey, out var meta))
+                    try { n = JsonConvert.DeserializeObject<DNode>(meta, Js); } catch { n = null; }
+                if (n == null || n.K == null || !DemoCatalog.Tool.ContainsKey(n.K)) n = Fresh(fn);
+                n.Id = fn.Id; n.Name = fn.Name ?? n.Name; n.X = fn.X; n.Y = fn.Y; n.No = fl.Nodes.Count;
+                if (fn.Disabled) n.Params["Bật module"] = "False"; else n.Params.Remove("Bật module");
+                FromSource(fn, n);
+                fl.Nodes.Add(n);
+                fl.Cnt[n.K] = (fl.Cnt.TryGetValue(n.K, out var c) ? c : 0) + 1;
+            }
+            fl.Seq = fl.Nodes.Count;
+            foreach (var e in doc.Sequence) fl.Edges.Add(new DEdge { Id = "e" + (++fl.Eseq), From = e.From, To = e.To });
+            return fl;
+        }
+
+        /// <summary>Node của flow cũ (dựng bằng flow editor trước): tạo module tương ứng, ROI mặc định.</summary>
+        private static DNode Fresh(FlowNode fn)
+        {
+            var k = ToolMap.DemoKey(fn);
+            var n = new DNode { Id = fn.Id, K = k, Name = fn.Name, Roi = DemoCatalog.DefRoi(k) };
+            foreach (var ck in DemoCatalog.ChecksOf(k)) n.Checks[ck.Key] = new DCheck { On = ck.On, Min = ck.Min, Max = ck.Max };
+            if (DemoCatalog.HasModel(k)) n.Tpl = DemoCatalog.DefRoi("pattern");
+            return n;
+        }
+
+        private static void FromSource(FlowNode fn, DNode n)
+        {
+            if (fn.Type == "imagefile") { n.Params[ToolMap.SrcParam] = ToolMap.SrcLocal; return; }
+            if (fn.Type != "camera") return;
+            n.Params[ToolMap.SrcParam] = ToolMap.SrcCamera;
+            var disp = fn.Params.TryGetValue("cam", out var cam) ? ToolMap.CamDisplay(cam) : null;
+            if (disp != null) n.Params[ToolMap.CamParam] = disp;
+        }
+
+        // ---------------- recipe ----------------
+
+        /// <summary>Mở mọi luồng của recipe: bản nháp, không có thì bản sao của bản đang chạy.</summary>
+        public List<DFlow> LoadRecipe(string recipe)
+        {
+            Docs.Clear();
+            var list = new List<DFlow>();
+            foreach (var id in RecipeStore.Flows(Store.Root, recipe))
+            {
+                var doc = Store.LoadDraft(recipe, id);
+                if (doc == null)
+                {
+                    var active = Store.Active(recipe, id);
+                    if (active == null) continue;
+                    doc = FlowSerializer.Clone(Store.LoadVersion(recipe, id, active.Version));
+                }
+                if (string.IsNullOrEmpty(doc.CameraId)) doc.CameraId = id;
+                list.Add(ToDemo(id, doc));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Lưu bản nháp mọi luồng. Luồng đã bị xóa khỏi màn: chưa từng kích hoạt thì xóa hẳn; đã kích hoạt thì chỉ bỏ bản nháp
+        /// (bản đang chạy giữ nguyên, sẽ hiện lại khi mở). Trả về tên các luồng đã kích hoạt không xóa được.
+        /// </summary>
+        public List<string> SaveRecipe(string recipe, IEnumerable<DFlow> flows)
+        {
+            var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var fl in flows)
+            {
+                var doc = ToDocument(fl);
+                Store.SaveDraft(recipe, fl.Id, doc);
+                Docs[fl.Id] = doc;
+                keep.Add(fl.Id);
+            }
+            var stuck = new List<string>();
+            foreach (var id in RecipeStore.Flows(Store.Root, recipe).Where(id => !keep.Contains(id)))
+            {
+                if (Store.Active(recipe, id) == null)
+                {
+                    try { System.IO.Directory.Delete(System.IO.Path.Combine(Store.Root, recipe, id), true); } catch { /* đang mở bởi chương trình khác */ }
+                }
+                else { Store.DiscardDraft(recipe, id); stuck.Add(id); }
+                Docs.Remove(id);
+            }
+            return stuck;
+        }
+
+        /// <summary>Mã luồng mới chưa dùng trong recipe và trên màn: L1, L2…</summary>
+        public string NewFlowId(string recipe, IEnumerable<DFlow> onScreen)
+        {
+            var used = new HashSet<string>(RecipeStore.Flows(Store.Root, recipe).Concat(onScreen.Select(f => f.Id)), StringComparer.OrdinalIgnoreCase);
+            for (var i = 1; ; i++) if (!used.Contains("L" + i)) return "L" + i;
+        }
+    }
+}
