@@ -166,7 +166,8 @@ namespace VisionApp.Flow.Engine
                 if (p.Type == PortType.Flow)
                 {
                     hasFlow = true;
-                    if (l == null) { flowErr = $"Chưa nối đầu vào \"{p.Label}\""; continue; }
+                    // Chế độ VisionMaster: module luôn chạy theo dây thứ tự, cổng Flow không nối = chạy
+                    if (l == null) { if (Vm.VmFlow.IsVm(d)) flowOn = true; else flowErr = $"Chưa nối đầu vào \"{p.Label}\""; continue; }
                     if (R.TryGetValue(l.FromNode, out var fs) && fs.Output(l.FromPort) is bool b && b) flowOn = true;
                     continue;
                 }

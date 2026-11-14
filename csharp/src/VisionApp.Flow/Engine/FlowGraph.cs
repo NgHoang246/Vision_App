@@ -117,13 +117,16 @@ namespace VisionApp.Flow.Engine
         public static Report Validate(FlowDocument d, NodeRegistry reg)
         {
             var r = new Report();
-            if (!d.Nodes.Any(n => n.Type == "result")) r.Errors.Add("Flow chưa có node Kết quả");
+            var vm = Vm.VmFlow.IsVm(d); // kiểu VisionMaster: kết luận theo module, không cần node Kết quả / nhánh
+            if (!vm && !d.Nodes.Any(n => n.Type == "result")) r.Errors.Add("Flow chưa có node Kết quả");
+            if (vm && !d.Nodes.Any(n => !n.Disabled && !FlowEngine.IsPlaceholder(n))) r.Errors.Add("Luồng chưa có module nào chạy thật");
             foreach (var n in d.Nodes)
             {
                 if (!reg.TryGet(n.Type, out var t)) { r.Errors.Add($"\"{n.Name}\": loại node \"{n.Type}\" không có trong thư viện"); continue; }
-                foreach (var p in t.Inputs.Where(p => !p.Optional))
+                if (FlowEngine.IsPlaceholder(n)) r.Warnings.Add($"\"{n.Name}\" là module giả lập (chưa có engine), không tính vào OK/NG");
+                foreach (var p in t.Inputs.Where(p => !p.Optional && !(vm && p.Type == PortType.Flow)))
                     if (d.LinkInto(n.Id, p.Id) == null) r.Errors.Add($"\"{n.Name}\": chưa nối cổng \"{p.Label}\"");
-                if (n.Type == "condition" || n.Type == "switch")
+                if (!vm && (n.Type == "condition" || n.Type == "switch"))
                     foreach (var o in t.Outputs.Where(o => o.Type == PortType.Flow))
                         if (!FlowGraph.ReachesResult(d, n.Id, o.Id)) r.Errors.Add($"\"{n.Name}\": nhánh \"{o.Label}\" chưa kết thúc bằng node Kết quả");
                 if (n.Disabled) r.Warnings.Add($"\"{n.Name}\" đang tắt");
