@@ -20,6 +20,12 @@ namespace VisionApp.Flow.Model
         public List<FlowEdge> Sequence { get; set; } = new List<FlowEdge>();
         /// <summary>Thông tin riêng của giao diện (vd luồng bật / tắt, khoảng chạy liên tục). Engine không đọc.</summary>
         public Dictionary<string, string> Ui { get; set; } = new Dictionary<string, string>();
+        /// <summary>
+        /// Thư mục cấu hình tool (.vpp) của đúng bản này (Flows/&lt;recipe&gt;/&lt;luồng&gt;/draft/tools hoặc vN/tools). Kho phiên bản gán khi đọc;
+        /// không lưu vào JSON. Trống: flow cũ / tạm → dùng thư mục Tools chung như trước.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string ToolDir { get; set; }
 
         public FlowNode Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
 

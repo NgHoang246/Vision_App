@@ -165,6 +165,9 @@ namespace VisionApp.UI.Demo
                 var f = DSolution.MkFlow("Luồng 1"); f.Id = Bridge.NewFlowId(recipe, Sol.Flows);
                 Sol.Flows.Add(f); SeedFlow(f, "general");
             }
+            var gv = Bridge.LoadGlobals(recipe);
+            if (gv != null) Sol.Gvars = gv;
+            Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
             Sol.Nid = Sol.Flows.SelectMany(f => f.Nodes).Select(n => int.TryParse((n.Id ?? "").TrimStart('n'), out var v) ? v : 0).DefaultIfEmpty(0).Max();
             ResetSolutionState();
             DemoSettings.Cur.Recipe = recipe; DemoSettings.Save();
@@ -221,6 +224,8 @@ namespace VisionApp.UI.Demo
             try
             {
                 var stuck = Bridge.SaveRecipe(Recipe, Sol.Flows);
+                Bridge.SaveGlobals(Recipe, Sol.Gvars);
+                Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
                 Sol.Name = Recipe; UpdTitle();
                 DemoSettings.Cur.Recipe = Recipe; DemoSettings.Save();
                 Log($"Lưu bản nháp {Sol.Flows.Count} luồng · giải pháp {Recipe}");

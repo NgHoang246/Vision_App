@@ -57,15 +57,27 @@ namespace VisionApp.Flow.VisionPro
 
         public string Folder { get; }
 
-        private static string KeyOf(FlowDocument d, FlowNode n) => $"{d.CameraId}_{n.Id}";
-        private string PathOf(string key) => Path.Combine(Folder, key + ".vpp");
+        /// <summary>
+        /// Khóa tool: đường dẫn trong thư mục tool của đúng bản flow (bản nháp / vN) nếu có; flow cũ / tạm: "&lt;camera&gt;_&lt;node&gt;" trong thư mục chung.
+        /// </summary>
+        private static string KeyOf(FlowDocument d, FlowNode n) =>
+            string.IsNullOrEmpty(d.ToolDir) ? $"{d.CameraId}_{n.Id}" : Path.Combine(d.ToolDir, n.Id);
+        private string PathOf(string key) => Path.IsPathRooted(key) ? key + ".vpp" : Path.Combine(Folder, key + ".vpp");
+        /// <summary>File .vpp dùng chung kiểu cũ (trước khi tách theo phiên bản): đọc tạm khi bản chưa có tool riêng.</summary>
+        private string LegacyPath(FlowDocument d, FlowNode n) => Path.Combine(Folder, $"{d.CameraId}_{n.Id}.vpp");
+
+        private object LoadFile(FlowDocument d, FlowNode n, string path)
+        {
+            if (File.Exists(path)) return CogSerializer.LoadObjectFromFile(path);
+            var legacy = LegacyPath(d, n);
+            return !string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy) ? CogSerializer.LoadObjectFromFile(legacy) : null;
+        }
 
         public T Get<T>(FlowDocument d, FlowNode n) where T : class, new()
         {
             var key = KeyOf(d, n);
             if (_tools.TryGetValue(key, out var o) && o is T t) return t;
-            var path = PathOf(key);
-            t = File.Exists(path) ? CogSerializer.LoadObjectFromFile(path) as T : null;
+            t = LoadFile(d, n, PathOf(key)) as T;
             t = t ?? new T();
             _tools[key] = t;
             return t;
@@ -76,8 +88,7 @@ namespace VisionApp.Flow.VisionPro
         {
             var key = KeyOf(d, n);
             if (_tools.TryGetValue(key, out var o) && o is T t) return t;
-            var path = PathOf(key);
-            t = File.Exists(path) ? CogSerializer.LoadObjectFromFile(path) as T : null;
+            t = LoadFile(d, n, PathOf(key)) as T;
             t = t ?? loader();
             _tools[key] = t;
             return t;
@@ -88,7 +99,10 @@ namespace VisionApp.Flow.VisionPro
         public void Save(FlowDocument d, FlowNode n)
         {
             var key = KeyOf(d, n);
-            if (_tools.TryGetValue(key, out var o)) SaveTool(o, PathOf(key));
+            if (!_tools.TryGetValue(key, out var o)) return;
+            var path = PathOf(key);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            SaveTool(o, path);
         }
 
         /// <summary>
@@ -124,7 +138,7 @@ namespace VisionApp.Flow.VisionPro
         internal NodeRegistry Registry { get; set; }
 
         private readonly Dictionary<string, bool> _migrated = new Dictionary<string, bool>();
-        private string MarkerOf(string key) => Path.Combine(Folder, key + ".params-migrated");
+        private string MarkerOf(string key) => (Path.IsPathRooted(key) ? key : Path.Combine(Folder, key)) + ".params-migrated";
 
         /// <summary>
         /// Tham số cũ trong flow JSON đã được chuyển vào tool này (đánh dấu bằng file cạnh .vpp). Sau đó các khóa cũ còn sót
@@ -133,13 +147,15 @@ namespace VisionApp.Flow.VisionPro
         public bool IsMigrated(FlowDocument d, FlowNode n)
         {
             var key = KeyOf(d, n);
-            if (!_migrated.TryGetValue(key, out var m)) _migrated[key] = m = File.Exists(MarkerOf(key));
+            if (!_migrated.TryGetValue(key, out var m))
+                _migrated[key] = m = File.Exists(MarkerOf(key)) || File.Exists(Path.Combine(Folder, $"{d.CameraId}_{n.Id}.params-migrated"));
             return m;
         }
 
         public void MarkMigrated(FlowDocument d, FlowNode n)
         {
             var key = KeyOf(d, n);
+            Directory.CreateDirectory(Path.GetDirectoryName(MarkerOf(key)));
             File.WriteAllText(MarkerOf(key), DateTime.Now.ToString("o"));
             _migrated[key] = true;
         }

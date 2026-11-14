@@ -52,13 +52,55 @@ namespace VisionApp.Flow.Versioning
             return File.Exists(p) ? JsonConvert.DeserializeObject<FlowVersionInfo>(File.ReadAllText(p)) : null;
         }
 
-        public FlowDocument LoadVersion(string recipe, string camera, int version) =>
-            FlowSerializer.Load(Path.Combine(Dir(recipe, camera), $"v{version}.flow.json"));
+        public FlowDocument LoadVersion(string recipe, string camera, int version)
+        {
+            var doc = FlowSerializer.Load(Path.Combine(Dir(recipe, camera), $"v{version}.flow.json"));
+            doc.ToolDir = ToolDir(recipe, camera, version);
+            return doc;
+        }
+
+        /// <summary>Thư mục cấu hình tool (.vpp) của bản nháp (<paramref name="version"/> null) hoặc của phiên bản vN.</summary>
+        public string ToolDir(string recipe, string camera, int? version) =>
+            Path.Combine(Dir(recipe, camera), version == null ? "draft" : "v" + version, "tools");
+
+        /// <summary>
+        /// Bản nháp mới dựng từ một bản (vd bản đang chạy): bản sao trỏ tới thư mục tool của bản nháp; thư mục đó chưa có tool
+        /// thì chép tool của bản gốc sang, để sửa bản nháp không đụng tới bản đang chạy.
+        /// </summary>
+        public FlowDocument DraftFrom(string recipe, string camera, FlowDocument source)
+        {
+            var draft = FlowSerializer.Clone(source);
+            draft.ToolDir = ToolDir(recipe, camera, null);
+            if (!string.IsNullOrEmpty(source.ToolDir) && !string.Equals(source.ToolDir, draft.ToolDir, StringComparison.OrdinalIgnoreCase)
+                && (!Directory.Exists(draft.ToolDir) || !Directory.EnumerateFiles(draft.ToolDir).Any()))
+                CopyTools(source.ToolDir, draft.ToolDir);
+            return draft;
+        }
+
+        /// <summary>Xóa cấu hình tool của các node không còn trong bản nháp.</summary>
+        public void PruneDraftTools(string recipe, string camera, IEnumerable<string> nodeIds)
+        {
+            var dir = ToolDir(recipe, camera, null);
+            if (!Directory.Exists(dir)) return;
+            var keep = new HashSet<string>(nodeIds, StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.EnumerateFiles(dir).ToList())
+                if (!keep.Contains(Path.GetFileNameWithoutExtension(f))) File.Delete(f);
+        }
+
+        private static void CopyTools(string from, string to)
+        {
+            if (string.IsNullOrEmpty(from) || !Directory.Exists(from)) return;
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.EnumerateFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+        }
 
         public FlowDocument LoadDraft(string recipe, string camera)
         {
             var p = Path.Combine(Dir(recipe, camera), "draft.flow.json");
-            return File.Exists(p) ? FlowSerializer.Load(p) : null;
+            if (!File.Exists(p)) return null;
+            var doc = FlowSerializer.Load(p);
+            doc.ToolDir = ToolDir(recipe, camera, null);
+            return doc;
         }
 
         public void SaveDraft(string recipe, string camera, FlowDocument doc) =>
@@ -90,6 +132,8 @@ namespace VisionApp.Flow.Versioning
             var flowPath = Path.Combine(dir, $"v{info.Version}.flow.json");
             if (File.Exists(flowPath)) throw new IOException($"Bản v{info.Version} đã tồn tại");
             FlowSerializer.Save(doc, flowPath);
+            // Tool của bản được kích hoạt (thường là bản nháp) chép thành bộ tool riêng của vN — bản đang chạy chỉ đọc bộ này
+            CopyTools(string.IsNullOrEmpty(doc.ToolDir) ? ToolDir(recipe, camera, null) : doc.ToolDir, ToolDir(recipe, camera, info.Version));
             File.WriteAllText(Path.Combine(dir, $"v{info.Version}.meta.json"), JsonConvert.SerializeObject(info, Formatting.Indented));
             File.WriteAllText(Path.Combine(dir, "active.json"), JsonConvert.SerializeObject(new { version = info.Version }));
             DiscardDraft(recipe, camera);

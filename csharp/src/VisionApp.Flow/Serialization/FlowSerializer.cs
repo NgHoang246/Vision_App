@@ -27,7 +27,13 @@ namespace VisionApp.Flow.Serialization
             return doc;
         }
 
-        public static FlowDocument Clone(FlowDocument doc) => FromJson(ToJson(doc));
+        /// <summary>Bản sao (giữ cả thư mục tool của bản gốc).</summary>
+        public static FlowDocument Clone(FlowDocument doc)
+        {
+            var c = FromJson(ToJson(doc));
+            c.ToolDir = doc.ToolDir;
+            return c;
+        }
 
         public static void Save(FlowDocument doc, string path) => File.WriteAllText(path, ToJson(doc));
         public static FlowDocument Load(string path) => FromJson(File.ReadAllText(path));

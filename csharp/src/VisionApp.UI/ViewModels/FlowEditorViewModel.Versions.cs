@@ -84,7 +84,8 @@ namespace VisionApp.UI.ViewModels
 
             var before = ActiveInfo;
             var info = Versions.Activate(Recipe, CameraId, Document, user.Id, note, applyNow ? "now" : "shift");
-            BaseDocument = FlowSerializer.Clone(Document);
+            // Đọc lại từ kho: bản đang chạy trỏ tới bộ tool riêng của vN (không dùng chung tool với bản nháp)
+            BaseDocument = Versions.LoadVersion(Recipe, CameraId, info.Version);
             ActiveInfo = info;
             IsDirty = false;
             LastCompare = null;

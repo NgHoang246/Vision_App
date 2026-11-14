@@ -36,7 +36,8 @@ namespace VisionApp.UI.ViewModels
                 var active = store.Active(recipe, cam);
                 var baseDoc = active == null ? null : store.LoadVersion(recipe, cam, active.Version);
                 var draft = store.LoadDraft(recipe, cam)
-                            ?? (baseDoc != null ? Flow.Serialization.FlowSerializer.Clone(baseDoc) : SampleFlows.Empty(registry, cam, name));
+                            ?? (baseDoc != null ? store.DraftFrom(recipe, cam, baseDoc) : SampleFlows.Empty(registry, cam, name));
+                if (draft.ToolDir == null) draft.ToolDir = store.ToolDir(recipe, cam, null);
                 var vm = new FlowEditorViewModel(cam, name, engine, draft);
                 vm.AttachVersions(store, recipe, baseDoc, active);
                 return vm;

@@ -153,7 +153,13 @@ namespace VisionApp.UI.Demo
             {
                 Id = "gv", Title = "Biến toàn cục", Icon = "var", W = 1000, H = 560, Body = body,
                 FootLeft = Txt("Liên kết kết quả module tại tab Ảnh ▸ Kết quả (cột Biến toàn cục)", 12, Muted),
-                Foot = new UIElement[] { Btn("Lưu", () => { w.Close(); RenderTree(); Toast("Đã lưu biến toàn cục"); }, primary: true) },
+                Foot = new UIElement[] { Btn("Lưu", () =>
+                {
+                    w.Close(); RenderTree();
+                    VisionApp.UI.Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
+                    if (Recipe != null) { try { this.Bridge.SaveGlobals(Recipe, Sol.Gvars); Toast("Đã lưu biến toàn cục của " + Recipe); } catch (Exception ex) { Toast("Không lưu được: " + ex.Message); } }
+                    else Toast("Đã cập nhật biến toàn cục · lưu giải pháp để giữ lại");
+                }, primary: true) },
             });
         }
 

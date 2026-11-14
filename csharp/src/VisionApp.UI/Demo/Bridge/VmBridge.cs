@@ -33,13 +33,15 @@ namespace VisionApp.UI.Demo.Bridge
         public FlowVersionStore Store { get; }
         /// <summary>Bản lưu gần nhất của từng luồng (giữ tham số engine / ToolSettings không hiện trên màn).</summary>
         public Dictionary<string, FlowDocument> Docs { get; } = new Dictionary<string, FlowDocument>();
+        /// <summary>Recipe đang mở (để luồng mới biết thư mục tool của bản nháp).</summary>
+        public string Recipe { get; set; }
 
         // ---------------- DFlow → FlowDocument ----------------
 
         public FlowDocument ToDocument(DFlow fl)
         {
             Docs.TryGetValue(fl.Id, out var prev);
-            var doc = new FlowDocument { Name = fl.Name, CameraId = fl.Id };
+            var doc = new FlowDocument { Name = fl.Name, CameraId = fl.Id, ToolDir = prev?.ToolDir ?? (Recipe != null ? Store.ToolDir(Recipe, fl.Id, null) : null) };
             doc.Ui["enabled"] = fl.Enabled ? "1" : "0";
             doc.Ui["stopOnNg"] = fl.StopOnNG ? "1" : "0";
             doc.Ui["interval"] = fl.Interval.ToString(CultureInfo.InvariantCulture);
@@ -126,6 +128,7 @@ namespace VisionApp.UI.Demo.Bridge
         public List<DFlow> LoadRecipe(string recipe)
         {
             Docs.Clear();
+            Recipe = recipe;
             var list = new List<DFlow>();
             foreach (var id in RecipeStore.Flows(Store.Root, recipe))
             {
@@ -134,9 +137,10 @@ namespace VisionApp.UI.Demo.Bridge
                 {
                     var active = Store.Active(recipe, id);
                     if (active == null) continue;
-                    doc = FlowSerializer.Clone(Store.LoadVersion(recipe, id, active.Version));
+                    doc = Store.DraftFrom(recipe, id, Store.LoadVersion(recipe, id, active.Version));
                 }
                 if (string.IsNullOrEmpty(doc.CameraId)) doc.CameraId = id;
+                if (doc.ToolDir == null) doc.ToolDir = Store.ToolDir(recipe, id, null);
                 list.Add(ToDemo(id, doc));
             }
             return list;
@@ -149,10 +153,13 @@ namespace VisionApp.UI.Demo.Bridge
         public List<string> SaveRecipe(string recipe, IEnumerable<DFlow> flows)
         {
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.Equals(Recipe, recipe, StringComparison.OrdinalIgnoreCase)) { Recipe = recipe; foreach (var d in Docs.Values) d.ToolDir = null; }
             foreach (var fl in flows)
             {
                 var doc = ToDocument(fl);
+                if (doc.ToolDir == null) doc.ToolDir = Store.ToolDir(recipe, fl.Id, null);
                 Store.SaveDraft(recipe, fl.Id, doc);
+                Store.PruneDraftTools(recipe, fl.Id, doc.Nodes.Select(n => n.Id)); // xóa node → xóa .vpp của node đó
                 Docs[fl.Id] = doc;
                 keep.Add(fl.Id);
             }
@@ -167,6 +174,38 @@ namespace VisionApp.UI.Demo.Bridge
                 Docs.Remove(id);
             }
             return stuck;
+        }
+
+        // ---------------- biến toàn cục (theo recipe) ----------------
+
+        public string GlobalsPath(string recipe) => System.IO.Path.Combine(Store.Root, recipe, "globals.json");
+
+        /// <summary>Biến toàn cục đã lưu của recipe (null: chưa lưu lần nào → dùng bộ mặc định).</summary>
+        public List<DGvar> LoadGlobals(string recipe)
+        {
+            var p = GlobalsPath(recipe);
+            if (!System.IO.File.Exists(p)) return null;
+            try { return JsonConvert.DeserializeObject<List<DGvar>>(System.IO.File.ReadAllText(p), Js); }
+            catch { return null; }
+        }
+
+        public void SaveGlobals(string recipe, List<DGvar> vars)
+        {
+            var p = GlobalsPath(recipe);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+            System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(vars, Formatting.Indented, Js));
+        }
+
+        /// <summary>Đưa biến toàn cục của giải pháp vào engine (node Đọc biến, liên kết 🔗, biểu thức dùng "Var.Ten").</summary>
+        public static void SyncEngine(IEnumerable<DGvar> vars, IList<GlobalVariable> engine)
+        {
+            engine.Clear();
+            foreach (var g in vars.Where(g => !string.IsNullOrWhiteSpace(g.Name)))
+                engine.Add(new GlobalVariable
+                {
+                    Name = g.Name.Trim(), Value = g.Val ?? "",
+                    Type = g.Type == "string" ? PortType.String : g.Type == "bool" ? PortType.Bool : PortType.Number,
+                });
         }
 
         /// <summary>Mã luồng mới chưa dùng trong recipe và trên màn: L1, L2…</summary>
