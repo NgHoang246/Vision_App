@@ -75,14 +75,6 @@ namespace VisionApp.UI
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
     }
 
-    /// <summary>true khi hai giá trị là cùng một đối tượng (tab luồng = camera đang chọn).</summary>
-    public sealed class SameObjectConverter : IMultiValueConverter
-    {
-        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
-            values != null && values.Length == 2 && values[0] != null && ReferenceEquals(values[0], values[1]);
-        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
-    }
-
     public sealed class BoolToVisibilityConverter : IValueConverter
     {
         public bool Invert { get; set; }

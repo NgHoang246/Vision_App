@@ -84,7 +84,7 @@ namespace VisionApp.UI.ViewModels
             {
                 editor.MarkDirty(false);
                 node.RefreshDescription();
-                editor.Message = $"\"{node.Name}\": tham số cũ đã chuyển vào tool · từ giờ chỉnh trong hộp tham số (bấm đúp node)";
+                editor.Message = $"\"{node.Name}\": tham số cũ đã chuyển vào tool · từ giờ chỉnh trong panel bên phải";
             }
             return new ToolSettingsViewModel(editor, node, settings, all);
         }
@@ -111,7 +111,7 @@ namespace VisionApp.UI.ViewModels
         public ToolSettingsViewModel Tool { get; }
         /// <summary>Nút mở cửa sổ chỉnh tool (ẩn khi panel đang nằm trong chính cửa sổ đó).</summary>
         public bool CanOpenToolWindow => HasTool && !_editor.IsToolWindowOpen;
-        public ICommand OpenToolWindowCommand => new RelayCommand(() => _editor.OpenLargeToolWindow(Node));
+        public ICommand OpenToolWindowCommand => new RelayCommand(() => _editor.OpenToolWindow(Node));
         public bool HasTool => Tool != null;
         public string EditorButtonText => HasTool ? "Nâng cao (editor VisionPro)…" : "Mở editor VisionPro đầy đủ…";
 

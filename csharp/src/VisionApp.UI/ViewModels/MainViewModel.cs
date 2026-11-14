@@ -66,42 +66,7 @@ namespace VisionApp.UI.ViewModels
             AppServices.Rfid.StatusChanged += () => OnPropertyChanged(nameof(RfidText));
             // Mở app: vào màn Run (sản xuất); Setup cần quyền Kỹ sư
             _isRunPage = true;
-
-            // Thanh trạng thái: đồng hồ + chấm camera / PLC làm mới mỗi giây
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            timer.Tick += (_, __) => RefreshStatusBar();
-            timer.Start();
-            RefreshStatusBar();
         }
-
-        // ---------------- thanh trạng thái (vùng 6) ----------------
-
-        public ObservableCollection<StatusDot> CameraDots { get; } = new ObservableCollection<StatusDot>();
-        [ObservableProperty] private string _clock = "";
-        [ObservableProperty] private bool _plcOk;
-        [ObservableProperty] private string _plcTip = "";
-
-        private void RefreshStatusBar()
-        {
-            Clock = DateTime.Now.ToString("HH:mm:ss");
-            var plc = AppServices.Plc;
-            PlcOk = plc != null && plc.IsConnected;
-            PlcTip = plc?.StatusText ?? "PLC chưa cấu hình (AUTO dùng trigger giả lập)";
-            var tiles = Run?.Tiles;
-            if (tiles == null) return;
-            while (CameraDots.Count > tiles.Count) CameraDots.RemoveAt(CameraDots.Count - 1);
-            for (var i = 0; i < tiles.Count; i++)
-            {
-                var cam = tiles[i].Channel.Camera;
-                var dot = new StatusDot(tiles[i].CameraId, cam != null && cam.IsConnected, cam?.StatusText ?? "chưa mở camera");
-                if (i < CameraDots.Count) { if (!CameraDots[i].SameAs(dot)) CameraDots[i] = dot; }
-                else CameraDots.Add(dot);
-            }
-        }
-
-        /// <summary>Camera đang chỉnh ở màn Thiết lập (thanh công cụ chính điều khiển camera này).</summary>
-        public FlowEditorViewModel Active => IsSetupPage ? SelectedCamera : null;
-        partial void OnSelectedCameraChanged(FlowEditorViewModel value) => OnPropertyChanged(nameof(Active));
 
         public Services.SessionService Session => AppServices.Session;
         public ReviewViewModel Review { get; }
@@ -123,7 +88,7 @@ namespace VisionApp.UI.ViewModels
 
         partial void OnIsHistoryPageChanged(bool value) { if (value && History.Rows.Count == 0) _ = History.SearchAsync(); OnPropertyChanged(nameof(Mode)); }
         partial void OnIsStatsPageChanged(bool value) { Stats.SetActive(value); OnPropertyChanged(nameof(Mode)); }
-        partial void OnIsSetupPageChanged(bool value) { OnPropertyChanged(nameof(Mode)); OnPropertyChanged(nameof(Active)); }
+        partial void OnIsSetupPageChanged(bool value) => OnPropertyChanged(nameof(Mode));
         partial void OnIsRunPageChanged(bool value) => OnPropertyChanged(nameof(Mode));
         partial void OnIsReviewPageChanged(bool value) => OnPropertyChanged(nameof(Mode));
 
@@ -140,15 +105,5 @@ namespace VisionApp.UI.ViewModels
         public string Recipe => "ABC-01";
         public string Mode => IsRunPage ? (Run?.ModeText ?? "RUN") : IsSetupPage ? "SETUP" : IsReviewPage ? "DUYỆT" : IsHistoryPage ? "LỊCH SỬ" : IsStatsPage ? "THỐNG KÊ" : "";
         public string Engine { get; }
-    }
-
-    /// <summary>Một chấm trạng thái trên thanh trạng thái (camera).</summary>
-    public sealed class StatusDot
-    {
-        public StatusDot(string name, bool ok, string tip) { Name = name; Ok = ok; Tip = tip; }
-        public string Name { get; }
-        public bool Ok { get; }
-        public string Tip { get; }
-        public bool SameAs(StatusDot o) => o != null && o.Name == Name && o.Ok == Ok && o.Tip == Tip;
     }
 }

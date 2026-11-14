@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="clr-namespace:VisionApp.UI.ViewModels">
 
-    <!-- Một tham số của tool (dùng ở hộp tham số nổi và cửa sổ chỉnh tool) -->
+    <!-- Một tham số của tool (dùng ở panel bên phải và cửa sổ chỉnh tool) -->
     <DataTemplate x:Key="ToolFieldTemplate" DataType="{x:Type vm:ToolFieldViewModel}">
             <Grid Margin="0,0,0,6" ToolTip="{Binding Tip}">
                 <Grid.ColumnDefinitions>
@@ -50,25 +50,25 @@
             </Grid>
         </DataTemplate>
 
-    <!-- ===== Tab "Tham số cơ bản": tên, đầu vào, tham số, cài đặt tool, vùng ROI, điều kiện ===== -->
-    <DataTemplate x:Key="InspectorBasicTemplate" DataType="{x:Type vm:InspectorViewModel}">
+    <!-- Panel tham số của node đang chọn (Plan.md mục 10.12: liên kết 🔗, điều kiện dạng bảng) -->
+    <DataTemplate x:Key="InspectorTemplate" DataType="{x:Type vm:InspectorViewModel}">
         <StackPanel>
-            <TextBox Text="{Binding Node.Name, UpdateSourceTrigger=LostFocus}" FontWeight="SemiBold" FontSize="13" ToolTip="Tên module" />
+            <TextBox Text="{Binding Node.Name, UpdateSourceTrigger=LostFocus}" FontWeight="SemiBold" FontSize="13" ToolTip="Tên node" />
             <TextBlock Text="{Binding TypeLine}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
 
             <!-- Đầu vào -->
-            <TextBlock Text="Ảnh / dữ liệu đầu vào" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="ĐẦU VÀO" Style="{StaticResource SectionTitle}" />
             <ItemsControl ItemsSource="{Binding Inputs}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="104" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="8" Height="8" Fill="{Binding PortType, Converter={StaticResource PortBrush}}" Margin="0,0,6,0" />
-                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}" />
+                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}" FontSize="12" />
                             </StackPanel>
                             <TextBlock x:Name="Src" Grid.Column="1" Text="{Binding Source}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                         </Grid>
@@ -83,7 +83,7 @@
 
             <!-- Tham số -->
             <StackPanel Visibility="{Binding HasParams, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Tham số" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="THAM SỐ" Style="{StaticResource SectionTitle}" />
                 <ItemsControl ItemsSource="{Binding Params}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:ParamViewModel}">
@@ -131,13 +131,17 @@
             <!-- Cài đặt tool: đọc/ghi thẳng vào tool, chạy lại ngay khi đổi -->
             <StackPanel Visibility="{Binding HasTool, Converter={StaticResource BoolToVis}}">
                 <StackPanel DataContext="{Binding Tool}">
-                    <TextBlock Text="Cài đặt tool" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="CÀI ĐẶT TOOL" Style="{StaticResource SectionTitle}" />
                     <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}" />
                     <ItemsControl ItemsSource="{Binding BasicFields}" ItemTemplate="{StaticResource ToolFieldTemplate}" />
+                    <Expander Header="Nâng cao" Margin="0,2,0,4" Foreground="{StaticResource MutedBrush}"
+                              Visibility="{Binding HasAdvanced, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding AdvancedFields}" ItemTemplate="{StaticResource ToolFieldTemplate}" Margin="0,6,0,0" />
+                    </Expander>
 
                     <StackPanel Visibility="{Binding HasRegions, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Vùng ROI" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="VÙNG (ROI)" Style="{StaticResource SectionTitle}" />
                         <ItemsControl ItemsSource="{Binding Regions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:RoiItemViewModel}">
@@ -173,12 +177,20 @@
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11"
                                    Text="Trên khung ảnh: kéo vùng để di chuyển · kéo góc để đổi cỡ · kéo chấm tròn để xoay (Shift: bước 15°) · phím mũi tên: dịch 1 px" />
                     </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Actions}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ToolActionViewModel}">
+                                <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip="{Binding Tip}" Margin="0,0,0,4" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </StackPanel>
 
             <!-- Điều kiện -->
             <StackPanel Visibility="{Binding IsCondition, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Điều kiện" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="ĐIỀU KIỆN" Style="{StaticResource SectionTitle}" />
                 <ItemsControl ItemsSource="{Binding Rules}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:RuleViewModel}">
@@ -218,76 +230,36 @@
                 <TextBlock Text="Với Bool, nhập &quot;đúng&quot; hoặc &quot;sai&quot;." Style="{StaticResource Muted}" Margin="0,4,0,0" />
             </StackPanel>
 
-        </StackPanel>
-    </DataTemplate>
-
-    <!-- ===== Tab "Tham số chạy": tham số nâng cao của tool, thao tác (Train…), gỡ lỗi ===== -->
-    <DataTemplate x:Key="InspectorRunTemplate" DataType="{x:Type vm:InspectorViewModel}">
-        <StackPanel>
-            <StackPanel Visibility="{Binding HasTool, Converter={StaticResource BoolToVis}}">
-                <StackPanel DataContext="{Binding Tool}">
-                    <StackPanel Visibility="{Binding HasAdvanced, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Tham số nâng cao" Style="{StaticResource SectionTitle}" Margin="0,4,0,6" />
-                        <ItemsControl ItemsSource="{Binding AdvancedFields}" ItemTemplate="{StaticResource ToolFieldTemplate}" />
-                    </StackPanel>
-                    <TextBlock Text="Thao tác" Style="{StaticResource SectionTitle}" />
-                    <ItemsControl ItemsSource="{Binding Actions}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:ToolActionViewModel}">
-                                <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip="{Binding Tip}" Margin="0,0,0,4" HorizontalAlignment="Left" MinWidth="160" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </StackPanel>
-
-            <TextBlock Text="Gỡ lỗi" Style="{StaticResource SectionTitle}" />
-            <CheckBox Style="{StaticResource Switch}" Content="Breakpoint (F9)" IsChecked="{Binding Node.IsBreakpoint}" Margin="0,4" />
-            <CheckBox Style="{StaticResource Switch}" Content="Tắt module (bỏ qua khi chạy)" IsChecked="{Binding Node.IsDisabled}" Margin="0,4" />
-
-            <TextBlock Text="Công cụ khác" Style="{StaticResource SectionTitle}" />
-            <Button Content="⤢ Mở cửa sổ chỉnh tool lớn…" Command="{Binding OpenToolWindowCommand}" HorizontalAlignment="Left" MinWidth="220"
-                    ToolTip="Ảnh lớn + toàn bộ tham số" Visibility="{Binding CanOpenToolWindow, Converter={StaticResource BoolToVis}}" />
-            <Button Content="{Binding EditorButtonText}" Margin="0,6,0,0" Command="{Binding OpenVisionProEditorCommand}" HorizontalAlignment="Left" MinWidth="220"
-                    Visibility="{Binding HasVisionProEditor, Converter={StaticResource BoolToVis}}" />
-        </StackPanel>
-    </DataTemplate>
-
-    <!-- ===== Tab "Kết quả": lần chạy gần nhất của module ===== -->
-    <DataTemplate x:Key="InspectorResultTemplate" DataType="{x:Type vm:InspectorViewModel}">
-        <StackPanel>
-            <TextBlock Text="Lần chạy gần nhất" Style="{StaticResource SectionTitle}" Margin="0,4,0,6" />
+            <!-- Kết quả lần chạy cuối -->
+            <TextBlock Text="LẦN CHẠY GẦN NHẤT" Style="{StaticResource SectionTitle}" />
             <TextBlock Text="{Binding LastSummary}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextWrapping="Wrap" />
-            <TextBlock Text="Đầu ra" Style="{StaticResource SectionTitle}" />
-            <ItemsControl ItemsSource="{Binding Outputs}">
+            <ItemsControl ItemsSource="{Binding Details}" Margin="0,4,0,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border BorderBrush="#2E2E30" BorderThickness="0,0,0,1" Padding="0,4">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
-                                <TextBlock Text="{Binding Key}" Foreground="{StaticResource MutedBrush}" />
-                            </DockPanel>
-                        </Border>
+                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11.5" Margin="0,1"><Run Text="{Binding Key, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Value, Mode=OneWay}" /></TextBlock>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="Chi tiết" Style="{StaticResource SectionTitle}" />
-            <ItemsControl ItemsSource="{Binding Details}">
+            <ItemsControl ItemsSource="{Binding Outputs}" Margin="0,4,0,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11.5" Margin="0,1" TextWrapping="Wrap"><Run Text="{Binding Key, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Value, Mode=OneWay}" /></TextBlock>
+                        <DockPanel Margin="0,1">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                            <TextBlock Text="{Binding Key}" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                        </DockPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </StackPanel>
-    </DataTemplate>
 
-    <!-- Toàn bộ tham số trong một cột (cửa sổ chỉnh tool lớn) -->
-    <DataTemplate x:Key="InspectorTemplate" DataType="{x:Type vm:InspectorViewModel}">
-        <StackPanel>
-            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource InspectorBasicTemplate}" />
-            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource InspectorRunTemplate}" Margin="0,8,0,0" />
-            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource InspectorResultTemplate}" Margin="0,8,0,0" />
+            <Button Content="⤢ Mở cửa sổ chỉnh tool…" Margin="0,12,0,0" Command="{Binding OpenToolWindowCommand}" FontWeight="SemiBold"
+                    ToolTip="Ảnh lớn + toàn bộ tham số (hoặc bấm đúp vào node)"
+                    Visibility="{Binding CanOpenToolWindow, Converter={StaticResource BoolToVis}}" />
+            <Button Content="{Binding EditorButtonText}" Margin="0,6,0,0" Command="{Binding OpenVisionProEditorCommand}"
+                    Visibility="{Binding HasVisionProEditor, Converter={StaticResource BoolToVis}}" />
+
+            <TextBlock Text="GỠ LỖI" Style="{StaticResource SectionTitle}" />
+            <CheckBox Content="Breakpoint (F9)" IsChecked="{Binding Node.IsBreakpoint}" />
+            <CheckBox Content="Tắt node (bỏ qua khi chạy)" IsChecked="{Binding Node.IsDisabled}" />
         </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

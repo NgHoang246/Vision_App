@@ -180,7 +180,7 @@ namespace VisionApp.UI.ViewModels
             foreach (var n in Document.Nodes)
             {
                 if (!Registry.TryGet(n.Type, out var type)) continue;
-                var vm = new NodeViewModel(this, n, type) { Index = Nodes.Count };
+                var vm = new NodeViewModel(this, n, type);
                 vm.IsSelected = selected.Contains(n.Id);
                 Nodes.Add(vm);
             }
@@ -254,7 +254,6 @@ namespace VisionApp.UI.ViewModels
             var rep = FlowValidator.Validate(Document, Registry);
             FlowErrors.Clear(); foreach (var e in rep.Errors) FlowErrors.Add(e);
             FlowWarnings.Clear(); foreach (var w in rep.Warnings) FlowWarnings.Add(w);
-            OnPropertyChanged(nameof(CheckTabText)); OnPropertyChanged(nameof(IsFlowValid));
         }
 
         public string BindingLabel(ParamBinding b)

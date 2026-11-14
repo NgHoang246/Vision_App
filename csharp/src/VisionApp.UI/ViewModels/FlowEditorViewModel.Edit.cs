@@ -65,17 +65,13 @@ namespace VisionApp.UI.ViewModels
         public event System.Action ToolWindowRequested;
         public bool IsToolWindowOpen { get; set; }
 
-        /// <summary>
-        /// Bấm đúp node: mở hộp tham số nổi trên khu vực luồng (như VisionMaster), ROI vẽ trên khung ảnh bên phải.
-        /// Node chỉ cấu hình được bằng editor VisionPro (ToolBlock…) thì mở editor gốc.
-        /// </summary>
+        /// <summary>Bấm đúp node: cửa sổ chỉnh tool của app; node chưa có panel (ToolBlock…) thì mở editor VisionPro gốc.</summary>
         public void OpenToolWindow(NodeViewModel node)
         {
             if (node == null || IsToolWindowOpen) return;
             Select(node);
-            var onlyVisionPro = Inspector?.HasTool != true && !(Inspector?.HasParams ?? false) && !(Inspector?.IsCondition ?? false) && node.Type.HasVisionProEditor;
-            if (onlyVisionPro) Inspector?.OpenVisionProEditorCommand.Execute(null);
-            else IsPanelOpen = true;
+            if (Inspector?.HasTool == true) ToolWindowRequested?.Invoke();
+            else if (node.Type.HasVisionProEditor) Inspector?.OpenVisionProEditorCommand.Execute(null);
         }
 
         public void Select(NodeViewModel node)

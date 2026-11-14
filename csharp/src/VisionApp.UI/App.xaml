@@ -7,7 +7,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- Theme có sẵn của Nodify cho canvas, sau đó theme của app ghi đè màu -->
                 <ResourceDictionary Source="pack://application:,,,/Nodify;component/Themes/Dark.xaml" />
-                <ResourceDictionary Source="Themes/Icons.xaml" />
                 <ResourceDictionary Source="Themes/Dark.xaml" />
                 <ResourceDictionary Source="Themes/Converters.xaml" />
             </ResourceDictionary.MergedDictionaries>

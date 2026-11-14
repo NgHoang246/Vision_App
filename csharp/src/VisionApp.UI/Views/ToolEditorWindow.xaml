@@ -4,7 +4,7 @@
         xmlns:controls="clr-namespace:VisionApp.UI.Controls"
         Title="{Binding Inspector.Node.Name, StringFormat='Chỉnh tool · {0}'}" Width="1480" Height="900" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterOwner" Background="{StaticResource PanelBrush}" FontFamily="{StaticResource UiFont}" FontSize="13">
-    <!-- Cửa sổ chỉnh tool của app: ảnh lớn + panel cài đặt (cùng dữ liệu với hộp tham số nổi của flow editor) -->
+    <!-- Cửa sổ chỉnh tool của app: ảnh lớn + panel cài đặt (cùng dữ liệu với panel bên phải của flow editor) -->
     <Window.Resources>
         <ResourceDictionary Source="InspectorTemplate.xaml" />
     </Window.Resources>
@@ -96,7 +96,7 @@
 
             <GridSplitter Grid.Column="1" Width="6" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Background="{StaticResource LineBrush}" />
 
-            <!-- Panel cài đặt (cùng template với hộp tham số nổi của flow editor) -->
+            <!-- Panel cài đặt (cùng template với panel bên phải của flow editor) -->
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="12,8">
                 <ContentControl Content="{Binding Inspector}" ContentTemplate="{StaticResource InspectorTemplate}" />
             </ScrollViewer>

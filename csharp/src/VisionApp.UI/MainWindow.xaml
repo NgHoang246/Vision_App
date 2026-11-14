@@ -3,123 +3,150 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:VisionApp.UI.ViewModels"
         xmlns:views="clr-namespace:VisionApp.UI.Views"
-        xmlns:demo="clr-namespace:VisionApp.UI.Demo"
-        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="VisionApp" Width="1600" Height="940" MinWidth="1100" MinHeight="680"
-        WindowStartupLocation="CenterScreen" WindowState="Maximized"
-        Background="{StaticResource AppBrush}" FontFamily="{StaticResource UiFont}" FontSize="12">
-    <!-- Giao diện theo demo đã chốt: Plan_App/Demo/visionmaster-ui.html (9 vùng). Nội dung dựng trong Demo/DemoApp*.cs. -->
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="28" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
-    </shell:WindowChrome.WindowChrome>
+        Title="Vision App" Width="1600" Height="940" MinWidth="1280" MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBrush}" FontFamily="{StaticResource UiFont}" FontSize="13">
     <Window.DataContext>
         <vm:MainViewModel />
     </Window.DataContext>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:FlowEditorViewModel}">
+            <views:FlowEditorView />
+        </DataTemplate>
+        <Style x:Key="NavButton" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent" Height="58">
+                            <Border x:Name="Bg" Background="Transparent" />
+                            <Border x:Name="Bar" Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" Visibility="Collapsed" Margin="0,6" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{StaticResource FgBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CamTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1,1,1,0" CornerRadius="5,5,0,0" Padding="12,5" Margin="0,0,2,0">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{StaticResource PanelBrush}" />
+                                <Setter TargetName="B" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource FgBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
-    <Grid x:Name="Root">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="28" />
-            <RowDefinition Height="42" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="24" />
         </Grid.RowDefinitions>
 
-        <!-- ① Thanh menu (kiêm thanh tiêu đề cửa sổ) -->
-        <Border Background="{StaticResource Panel3Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-            <DockPanel x:Name="MenuBar" Margin="6,0,0,0" />
+        <!-- Thanh trạng thái -->
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,6">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <TextBlock Text="{Binding Engine}" Foreground="{StaticResource AccentBrush}" Margin="0,0,14,0" ToolTip="Engine chạy node" />
+                    <Button x:Name="UserButton" Content="{Binding UserText}" Click="OnUserClick" Height="24" Margin="0,0,14,0" ToolTip="Đăng nhập / đổi người dùng / đăng xuất" />
+                    <TextBlock Text="VI / EN" Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="VISION APP" FontWeight="Bold" Margin="0,0,16,0" />
+                    <TextBlock Foreground="{StaticResource MutedBrush}" Margin="0,0,16,0"><Run Text="Trạm " /><Run Text="{Binding Station, Mode=OneWay}" Foreground="{StaticResource FgBrush}" /></TextBlock>
+                    <TextBlock Foreground="{StaticResource MutedBrush}" Margin="0,0,16,0"><Run Text="Recipe " /><Run Text="{Binding Recipe, Mode=OneWay}" Foreground="{StaticResource FgBrush}" /></TextBlock>
+                    <Border Background="{StaticResource WarnSoftBrush}" CornerRadius="3" Padding="8,1" Margin="0,0,16,0">
+                        <TextBlock Text="{Binding Mode}" Foreground="{StaticResource WarnBrush}" FontWeight="SemiBold" FontSize="11" />
+                    </Border>
+                    <TextBlock Text="● PLC   ● Server   ● Claude" Foreground="{StaticResource OkBrush}" FontSize="12" ToolTip="Trạng thái kết nối (giả lập)" />
+                    <TextBlock Text="{Binding RfidText}" ToolTip="{Binding RfidTip}" FontSize="12" Margin="10,0,0,0" Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+            </DockPanel>
         </Border>
 
-        <!-- ① Thanh công cụ -->
-        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,0">
-            <DockPanel x:Name="ToolBar" LastChildFill="False" />
-        </Border>
-
-        <!-- Vùng làm việc 9 vùng -->
-        <Grid x:Name="Workspace" Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="62" />
-                <ColumnDefinition Width="57*" MinWidth="380" />
-                <ColumnDefinition Width="4" />
-                <ColumnDefinition Width="43*" MinWidth="360" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- ② Hộp công cụ -->
+            <!-- Thanh điều hướng: bản đầu chỉ có Setup › Flow -->
             <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                    <StackPanel x:Name="Toolbox" />
-                </ScrollViewer>
+                <StackPanel>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="{Binding IsRunPage}" ToolTip="Sản xuất (F5 chạy tất cả)"><TextBlock Text="▶&#10;Run" TextAlignment="Center" FontSize="11" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></RadioButton>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="{Binding IsSetupPage}" PreviewMouseLeftButtonDown="OnSetupNav" ToolTip="Cần quyền Kỹ sư"><TextBlock Text="⚙&#10;Setup" TextAlignment="Center" FontSize="11" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></RadioButton>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="{Binding IsReviewPage}" ToolTip="Ca chờ người duyệt">
+                        <Grid>
+                            <TextBlock Text="✔&#10;Duyệt" TextAlignment="Center" FontSize="11" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <Border Background="{StaticResource WarnBrush}" CornerRadius="8" Padding="5,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-14,0"
+                                    Visibility="{Binding PendingBadge, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding PendingBadge}" Foreground="#14110A" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="{Binding IsHistoryPage}" ToolTip="Lịch sử / truy vết"><TextBlock Text="🕘&#10;Lịch sử" TextAlignment="Center" FontSize="11" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></RadioButton>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="{Binding IsStatsPage}" ToolTip="Thống kê"><TextBlock Text="📊&#10;Thống kê" TextAlignment="Center" FontSize="11" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></RadioButton>
+                </StackPanel>
             </Border>
 
-            <!-- ③ Khu vực luồng -->
-            <DockPanel Grid.Column="1" Background="{StaticResource PanelBrush}">
-                <Border DockPanel.Dock="Top" Height="30" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,0">
-                    <DockPanel x:Name="FlowHeader" />
-                </Border>
-                <!-- ⑧ Thanh công cụ luồng -->
-                <Border DockPanel.Dock="Bottom" Height="26" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="8,0">
-                    <DockPanel x:Name="FlowBar" />
-                </Border>
-                <Grid x:Name="FlowArea">
-                    <demo:DemoFlowCanvas x:Name="Canvas" />
-                    <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" FontSize="13" LineHeight="23"
-                               Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" Visibility="Collapsed"
-                               Text="Kéo công cụ từ hộp công cụ bên trái thả vào đây&#10;hoặc double-click công cụ để thêm nhanh" />
-                    <!-- ⑨ Bản đồ thu nhỏ -->
-                    <demo:DemoMinimap x:Name="Mini" Width="200" Height="130" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                      ToolTip="Bản đồ thu nhỏ – click/kéo để di chuyển" />
-                    <!-- Tổng quan các luồng -->
-                    <Border x:Name="Fov" Background="#F0141416" Visibility="Collapsed">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="FovCards" Margin="12" /></ScrollViewer>
-                    </Border>
-                    <!-- Hộp tham số module (nổi, không chặn) -->
-                    <Canvas x:Name="PanelLayer" ClipToBounds="True" />
-                </Grid>
-            </DockPanel>
+            <views:RunView Grid.Column="1" DataContext="{Binding Run}"
+                           Visibility="{Binding DataContext.IsRunPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+            <views:ReviewView Grid.Column="1" DataContext="{Binding Review}"
+                              Visibility="{Binding DataContext.IsReviewPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+            <views:HistoryView Grid.Column="1" DataContext="{Binding History}"
+                               Visibility="{Binding DataContext.IsHistoryPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+            <views:StatsView Grid.Column="1" DataContext="{Binding Stats}"
+                             Visibility="{Binding DataContext.IsStatsPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
 
-            <GridSplitter Grid.Column="2" Width="4" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
-
-            <Grid Grid.Column="3">
+            <Grid Grid.Column="1" Visibility="{Binding IsSetupPage, Converter={StaticResource BoolToVis}}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="62*" MinHeight="180" />
-                    <RowDefinition Height="4" />
-                    <RowDefinition Height="38*" MinHeight="110" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <!-- ④ Vùng ảnh -->
-                <DockPanel x:Name="ImgPane" Background="{StaticResource PanelBrush}" />
-                <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
-                <!-- ⑤ Vùng kết quả -->
-                <DockPanel x:Name="ResPane" Grid.Row="2" Background="{StaticResource PanelBrush}" />
+                <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8,12,0">
+                    <DockPanel>
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,0,6" FontWeight="SemiBold"><Run Text="SETUP › " Foreground="{StaticResource MutedBrush}" FontWeight="Normal" /><Run Text="Flow" /></TextBlock>
+                        <ItemsControl ItemsSource="{Binding Cameras}" HorizontalAlignment="Right">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource CamTab}" GroupName="cams" Checked="OnCameraChecked" Tag="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding CameraId}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                            <TextBlock Text="{Binding CameraName}" Style="{StaticResource Muted}" Margin="6,1,0,0" />
+                                            <TextBlock Text=" *" Foreground="{StaticResource WarnBrush}" Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </Border>
+                <ContentControl Grid.Row="1" Content="{Binding SelectedCamera}" />
             </Grid>
         </Grid>
-
-        <!-- Các màn của bản trước (sản xuất, duyệt, lịch sử, thống kê): mở từ menu Hệ thống -->
-        <DockPanel x:Name="LegacyHost" Grid.Row="2" Visibility="Collapsed" Background="{StaticResource AppBrush}">
-            <Border DockPanel.Dock="Top" Height="30" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="8,0">
-                <DockPanel>
-                    <Button x:Name="LegacyBack" Content="← Về màn thiết lập" Height="22" Padding="10,0" />
-                    <TextBlock x:Name="LegacyTitle" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" />
-                </DockPanel>
-            </Border>
-            <Grid>
-                <views:RunView x:Name="LegacyRun" DataContext="{Binding Run}" Visibility="Collapsed" />
-                <views:ReviewView x:Name="LegacyReview" DataContext="{Binding Review}" Visibility="Collapsed" />
-                <views:HistoryView x:Name="LegacyHistory" DataContext="{Binding History}" Visibility="Collapsed" />
-                <views:StatsView x:Name="LegacyStats" DataContext="{Binding Stats}" Visibility="Collapsed" />
-            </Grid>
-        </DockPanel>
-
-        <!-- ⑦ / ⑥ Thanh trạng thái -->
-        <Border Grid.Row="3" Background="{StaticResource Panel3Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="6,0">
-            <DockPanel x:Name="StatusBar" />
-        </Border>
-
-        <!-- Lớp phủ: bảng công cụ bung ra, cửa sổ con, thông báo -->
-        <Canvas x:Name="FlyLayer" Grid.RowSpan="4" Panel.ZIndex="90" />
-        <Grid x:Name="WinLayer" Grid.RowSpan="4" Panel.ZIndex="100" />
-        <Border x:Name="ToastBox" Grid.RowSpan="4" Panel.ZIndex="200" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,44"
-                Background="#3A3A3F" BorderBrush="{StaticResource Line2Brush}" BorderThickness="1" CornerRadius="3" Padding="14,7"
-                IsHitTestVisible="False" Opacity="0">
-            <TextBlock x:Name="ToastText" />
-        </Border>
     </Grid>
 </Window>

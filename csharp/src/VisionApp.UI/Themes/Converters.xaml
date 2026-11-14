@@ -6,7 +6,6 @@
     <local:StatusToOpacityConverter x:Key="StatusOpacity" />
     <local:VerdictToBrushConverter x:Key="VerdictBrush" />
     <local:EnumLabelConverter x:Key="EnumLabel" />
-    <local:SameObjectConverter x:Key="SameObject" />
     <local:BoolToVisibilityConverter x:Key="BoolToVis" />
     <local:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
 </ResourceDictionary>

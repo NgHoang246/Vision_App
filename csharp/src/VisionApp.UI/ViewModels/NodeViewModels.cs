@@ -29,10 +29,6 @@ namespace VisionApp.UI.ViewModels
         public string Id => Model.Id;
         public string Icon => Type.Icon;
         public string TypeLine => $"{Type.Label} · {Type.ToolName}";
-        /// <summary>Số thứ tự module (như VisionMaster: "0 Camera", "1 PatMax"…).</summary>
-        public int Index { get; set; }
-        /// <summary>Màu nhóm tool (icon trên node khi chưa chạy).</summary>
-        public System.Windows.Media.Brush CategoryColor => ToolCategories.Color(Type.Category);
         public bool IsResultNode => Model.Type == "result";
         public string ResultText => IsResultNode ? (ResultNode.IsNg(Model) ? "NG" : "OK") : null;
         public ObservableCollection<ConnectorViewModel> Inputs { get; } = new ObservableCollection<ConnectorViewModel>();

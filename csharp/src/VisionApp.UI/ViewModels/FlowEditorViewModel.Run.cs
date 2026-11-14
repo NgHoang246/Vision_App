@@ -56,7 +56,6 @@ namespace VisionApp.UI.ViewModels
                     UpdateWires();
                 }
                 FinishRun();
-                AddHistory();
                 return true;
             }
             finally { IsBusy = false; }
@@ -96,7 +95,7 @@ namespace VisionApp.UI.ViewModels
             var r = _engine.Step(_run);
             node?.Apply(r);
             UpdateWires();
-            if (_run.IsDone) { FinishRun(); AddHistory(); Message = $"Xong · kết quả {VerdictText}"; }
+            if (_run.IsDone) { FinishRun(); Message = $"Xong · kết quả {VerdictText}"; }
             else
             {
                 IsPaused = true;
@@ -250,14 +249,7 @@ namespace VisionApp.UI.ViewModels
                     StatusText = StatusText(st), MsText = ran ? $"{r.Ms:0.#} ms" : "—", Summary = ran ? r.Summary : "",
                 });
             }
-            BuildResultTree();
-            OnPropertyChanged(nameof(TotalMs)); OnPropertyChanged(nameof(ToolMs));
         }
-
-        /// <summary>Thời gian của lần chạy hiện tại (thanh công cụ luồng): tổng / công cụ (node có tool VisionPro).</summary>
-        public string TotalMs => _run == null ? "—" : $"{_run.TotalMs:0.##} ms";
-        public string ToolMs => _run == null ? "—"
-            : $"{_run.Results.Where(kv => Document.Find(kv.Key) is FlowNode n && Registry.TryGet(n.Type, out var t) && t.HasVisionProEditor).Sum(kv => kv.Value.Ms):0.##} ms";
 
         public static string StatusText(NodeStatus s)
         {

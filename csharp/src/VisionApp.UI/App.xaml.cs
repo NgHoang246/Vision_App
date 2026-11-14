@@ -17,7 +17,6 @@ namespace VisionApp.UI
                 args.Handled = true;
             };
             AppDomain.CurrentDomain.UnhandledException += (_, args) => Log(args.ExceptionObject as Exception);
-            Demo.DemoSettings.ApplyAccent(this); // màu nhấn người dùng chọn (Cài đặt › Giao diện)
             base.OnStartup(e);
         }
 
