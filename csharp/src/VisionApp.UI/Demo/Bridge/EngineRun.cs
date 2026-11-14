@@ -16,7 +16,8 @@ namespace VisionApp.UI.Demo.Bridge
     /// </summary>
     public sealed class EngineRun
     {
-        private readonly Dictionary<string, ICamera> _cams = new Dictionary<string, ICamera>(StringComparer.OrdinalIgnoreCase);
+        // Camera dùng chung (AppServices.Cameras) mà màn này đã mở — đóng (bớt tham chiếu) khi đóng app
+        private readonly HashSet<Services.SharedCamera> _opened = new HashSet<Services.SharedCamera>();
         private int _testIndex;
 
         public EngineRun() { FrameImaging.Grab = Grab; }
@@ -24,14 +25,16 @@ namespace VisionApp.UI.Demo.Bridge
         /// <summary>Lần chạy gần nhất của từng luồng (theo mã luồng).</summary>
         public Dictionary<string, FlowRun> Last { get; } = new Dictionary<string, FlowRun>();
 
-        /// <summary>Chụp từ camera CAMn theo Cài đặt › Camera (MVS / thư mục / giả lập); mở lần đầu khi cần.</summary>
+        /// <summary>
+        /// Chụp từ camera CAMn theo Cài đặt › Camera (MVS / thư mục / giả lập). Camera dùng chung với kênh sản xuất và màn cũ
+        /// (một chỗ mở duy nhất); sau khi đổi cài đặt, lần chụp sau tự lấy camera mới.
+        /// </summary>
         public FrameInput Grab(string cam)
         {
-            if (!_cams.TryGetValue(cam, out var c))
+            var c = AppServices.Cameras.Get(cam);
+            lock (_opened)
             {
-                c = AppServices.CreateCamera(cam);
-                c.Open();
-                _cams[cam] = c;
+                if (!_opened.Contains(c)) { _opened.RemoveWhere(x => x.Retired); c.Open(); _opened.Add(c); }
             }
             return c.Grab();
         }
@@ -45,8 +48,11 @@ namespace VisionApp.UI.Demo.Bridge
 
         public void CloseCameras()
         {
-            foreach (var c in _cams.Values) { try { c.Close(); } catch { } }
-            _cams.Clear();
+            lock (_opened)
+            {
+                foreach (var c in _opened) { try { c.Close(); } catch { } }
+                _opened.Clear();
+            }
         }
 
         /// <summary>

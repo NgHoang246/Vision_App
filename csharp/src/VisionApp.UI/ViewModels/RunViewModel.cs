@@ -15,7 +15,7 @@ using VisionApp.Flow.Runtime;
 namespace VisionApp.UI.ViewModels
 {
     /// <summary>Màn Run (S2, Wireframe_UI.md; tham khảo màn chính SmartInspection): lưới camera, AUTO, chạy tất cả, bộ đếm, log.</summary>
-    public sealed partial class RunViewModel : ObservableObject
+    public sealed partial class RunViewModel : ObservableObject, Services.IPlcHost
     {
         private readonly MainViewModel _main;
         private readonly DispatcherTimer _autoTimer;
@@ -81,18 +81,26 @@ namespace VisionApp.UI.ViewModels
         public string ServerStatus => $"Máy chủ: {AppServices.ServerUrl} · gửi {AppServices.Publisher.SentCount}, lỗi {AppServices.Publisher.FailedCount}, chờ {AppServices.Publisher.QueueLength}";
 
         partial void OnZoomedChanged(CameraTileViewModel value) { OnPropertyChanged(nameof(VisibleTiles)); OnPropertyChanged(nameof(Columns)); }
+        private bool _plcOwned;
+
         partial void OnIsAutoChanged(bool value)
         {
             OnPropertyChanged(nameof(ModeText));
             if (value)
             {
-                if (AppServices.Plc != null && AppServices.Plc.IsEnabled) { AppServices.Plc.Start(this); Log("info", "Vào AUTO · lắng nghe trigger PLC"); }
+                if (AppServices.Plc != null && AppServices.Plc.IsRunning)
+                {
+                    Log("err", "PLC đang dùng cho sản xuất ở màn VisionMaster — dừng AUTO ở đó trước");
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() => IsAuto = false));
+                    return;
+                }
+                if (AppServices.Plc != null && AppServices.Plc.IsEnabled) { AppServices.Plc.Start(this); _plcOwned = true; Log("info", "Vào AUTO · lắng nghe trigger PLC"); }
                 else { _autoTimer.Start(); Log("warn", $"Vào AUTO · chưa có PLC, dùng trigger giả lập mỗi {AutoIntervalMs} ms"); }
             }
             else
             {
                 _autoTimer.Stop();
-                AppServices.Plc?.Stop();
+                if (_plcOwned) { AppServices.Plc?.Stop(); _plcOwned = false; }
                 Log("info", "Dừng AUTO");
             }
             foreach (var t in Tiles) t.Refresh();
@@ -214,6 +222,8 @@ namespace VisionApp.UI.ViewModels
         }
 
         public IEnumerable<CameraChannel> Channels => Tiles.Select(t => t.Channel);
+
+        public IReadOnlyList<string> AllCameras() => Tiles.Where(t => t.HasFlow && t.Channel.Enabled).Select(t => t.CameraId).ToList();
 
         private void FinishCycle(IList<ChannelResult> results)
         {

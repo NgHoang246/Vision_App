@@ -145,6 +145,17 @@ namespace VisionApp.Devices
             lock (_io) { if (_port != null && _port.IsOpen) _port.Write(address, value); }
         }
 
+        /// <summary>Ghi thanh ghi từ flow (node "Ghi PLC") khi đang chạy AUTO. Ném lỗi nếu chưa kết nối.</summary>
+        public void WriteRegister(int address, int value)
+        {
+            if (address < 0 || address > 65535) throw new ArgumentOutOfRangeException(nameof(address));
+            lock (_io)
+            {
+                if (_port == null || !_port.IsOpen) throw new InvalidOperationException("PLC chưa kết nối");
+                _port.Write(address, value);
+            }
+        }
+
         private bool EnsureOpen()
         {
             lock (_io)

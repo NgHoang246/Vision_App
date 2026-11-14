@@ -113,12 +113,15 @@ namespace VisionApp.UI.Demo.Bridge
             return doc;
         }
 
-        /// <summary>Module "Nguồn ảnh": chọn camera → tham số cam của node camera; ảnh cục bộ → node "Ảnh từ file" (đường dẫn sửa ở hộp tham số).</summary>
+        /// <summary>
+        /// Module "Nguồn ảnh": chọn camera → tham số cam của node camera (chưa chọn: camera hiện trong ô, mặc định Cam1 — chạy đúng
+        /// như thấy); ảnh cục bộ → node "Ảnh từ file" (đường dẫn sửa ở hộp tham số).
+        /// </summary>
         private static void ApplySource(DNode n, FlowNode fn)
         {
             if (fn.Type != "camera") return;
-            var cam = n.Params.TryGetValue(ToolMap.CamParam, out var c) ? ToolMap.CamCode(c) : null;
-            fn.Params["cam"] = cam ?? VisionApp.Flow.Nodes.Simulated.SimCameraNode.RunFrame;
+            var disp = n.Params.TryGetValue(ToolMap.CamParam, out var c) ? c : DemoCatalog.Cams[0];
+            fn.Params["cam"] = ToolMap.CamCode(disp) ?? "CAM1";
         }
 
         // ---------------- FlowDocument → DFlow ----------------
@@ -140,7 +143,7 @@ namespace VisionApp.UI.Demo.Bridge
                 if (n == null || n.K == null || !DemoCatalog.Tool.ContainsKey(n.K)) n = Fresh(fn);
                 n.Id = fn.Id; n.Name = fn.Name ?? n.Name; n.X = fn.X; n.Y = fn.Y; n.No = fl.Nodes.Count;
                 if (fn.Disabled) n.Params["Bật module"] = "False"; else n.Params.Remove("Bật module");
-                FromSource(fn, n);
+                FromSource(fn, n, flowId);
                 fl.Nodes.Add(n);
                 fl.Cnt[n.K] = (fl.Cnt.TryGetValue(n.K, out var c) ? c : 0) + 1;
             }
@@ -159,12 +162,13 @@ namespace VisionApp.UI.Demo.Bridge
             return n;
         }
 
-        private static void FromSource(FlowNode fn, DNode n)
+        private static void FromSource(FlowNode fn, DNode n, string flowId)
         {
             if (fn.Type == "imagefile") { n.Params[ToolMap.SrcParam] = ToolMap.SrcLocal; return; }
             if (fn.Type != "camera") return;
             n.Params[ToolMap.SrcParam] = ToolMap.SrcCamera;
-            var disp = fn.Params.TryGetValue("cam", out var cam) ? ToolMap.CamDisplay(cam) : null;
+            // Flow CAM1…4 cũ (node camera chưa chọn camera): Nguồn ảnh = camera cùng tên luồng
+            var disp = ToolMap.CamDisplay(fn.Params.TryGetValue("cam", out var cam) ? cam : null) ?? ToolMap.CamDisplay(ProductionPlan.LegacyCamera(flowId));
             if (disp != null) n.Params[ToolMap.CamParam] = disp;
         }
 

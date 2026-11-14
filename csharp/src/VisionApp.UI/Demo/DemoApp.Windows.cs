@@ -165,132 +165,7 @@ namespace VisionApp.UI.Demo
 
         // ---------------- Quản lý giao tiếp ----------------
 
-        private void CommWin()
-        {
-            var tab = "dev"; var sel = 0; var dtab = "rx";
-            var main = new ContentControl();
-            var side = new StackPanel { Background = Hex("#212123") };
-            var tabs = new[] { ("dev", "Thiết bị", "plc"), ("recv", "Nhận", "recv"), ("send", "Gửi", "send"), ("heart", "Heartbeat", "heart"), ("resp", "Phản hồi", "reply") };
-            void Side()
-            {
-                side.Children.Clear();
-                foreach (var (k, l, ic) in tabs)
-                {
-                    var on = k == tab; var kk = k;
-                    var it = new Border
-                    {
-                        Padding = new Thickness(4, 14, 4, 14), BorderThickness = new Thickness(2, 0, 0, 0), BorderBrush = on ? Accent : Brushes.Transparent, Background = on ? PanelBg : Brushes.Transparent, Cursor = Cursors.Hand,
-                        Child = VStack(Icon(ic, 22, on ? Accent : Hex("#AAAAAA")), Txt(l, 11.5, on ? Accent : Hex("#AAAAAA"))),
-                    };
-                    foreach (FrameworkElement c in ((StackPanel)it.Child).Children) c.HorizontalAlignment = HorizontalAlignment.Center;
-                    it.MouseLeftButtonUp += (_, __) => { tab = kk; Side(); Render(); };
-                    side.Children.Add(it);
-                }
-            }
-            void Render()
-            {
-                if (tab == "dev")
-                {
-                    var d = sel < Sol.Devices.Count ? Sol.Devices[sel] : null;
-                    var list = new StackPanel();
-                    var add = IconBtn("plus", "Thêm thiết bị", null);
-                    add.Click += (_, __) => ShowMenu(new[] { "TCP Client", "TCP Server", "UDP", "Serial", "Modbus", "PLC (Mitsubishi MC)", "PLC (Siemens S7)" }.Select(t => new MI
-                    {
-                        T = t, Fn = () => { Sol.Devices.Add(new DDevice { Name = t, Type = t, Ip = t == "Serial" ? "COM1" : "192.168.1.30", Port = t == "Serial" ? 9600 : 8000, Upload = true, Recon = true }); sel = Sol.Devices.Count - 1; Render(); },
-                    }), add, PlacementMode.Bottom);
-                    var lh = new DockPanel { Margin = new Thickness(14, 10, 10, 6) }; DockPanel.SetDock(add, Dock.Right); lh.Children.Add(add); lh.Children.Add(Txt("Danh sách thiết bị", 12.5, Brushes.White, true));
-                    list.Children.Add(lh);
-                    for (var i = 0; i < Sol.Devices.Count; i++)
-                    {
-                        var x = Sol.Devices[i]; var ii = i;
-                        var row = new DockPanel { Margin = new Thickness(10, 7, 10, 7) };
-                        var swt = Switch(x.On, v => { x.On = v; }); DockPanel.SetDock(swt, Dock.Right); row.Children.Add(swt);
-                        row.Children.Add(VStack(Txt($"{i + 1} {x.Name}"), Txt(x.Type, 11, Muted)));
-                        var rb = new Border { Background = i == sel ? AccentSoft : Brushes.Transparent, BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = row, Cursor = Cursors.Hand };
-                        rb.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject o && IsInside(o, swt)) return; sel = ii; Render(); };
-                        list.Children.Add(rb);
-                    }
-                    var right = new DockPanel();
-                    if (d != null)
-                    {
-                        var ps = new StackPanel(); ps.Children.Add(Section("Thiết lập tham số · " + d.Type));
-                        if (d.Type == "Serial")
-                        {
-                            foreach (var (l, v, o) in new[] { ("Cổng", "COM3", new[] { "COM1", "COM3", "COM5" }), ("Tốc độ baud", "115200", new[] { "9600", "19200", "57600", "115200" }), ("Số bit dữ liệu", "8", new[] { "7", "8" }), ("Parity", "None", new[] { "None", "Odd", "Even" }), ("Stop bit", "1", new[] { "1", "2" }) })
-                                ps.Children.Add(Row(l, Combo(o, v)));
-                        }
-                        else
-                        {
-                            ps.Children.Add(Row(d.Type == "TCP Server" ? "IP cục bộ" : "IP đích", Input(d.Ip, v => d.Ip = v)));
-                            ps.Children.Add(Row("Cổng", Input(d.Port.ToString(), v => { if (int.TryParse(v, out var pp)) d.Port = pp; })));
-                            ps.Children.Add(Row("Tải dữ liệu lên", Switch(d.Upload, v => d.Upload = v)));
-                            ps.Children.Add(Row("Tự kết nối lại", Switch(d.Recon, v => d.Recon = v)));
-                            var endIn = Input("\\r\\n", null, 90); endIn.Margin = new Thickness(8, 0, 6, 0);
-                            ps.Children.Add(Row("Ký tự kết thúc", HStack(Switch(true), endIn, Btn("\\r", null, small: true), new Border { Width = 4 }, Btn("\\n", null, small: true), new Border { Width = 4 }, Btn("\\r\\n", null, small: true))));
-                        }
-                        DockPanel.SetDock(ps, Dock.Top); right.Children.Add(ps);
-                        var dataTabs = Tabs(new[] { "Dữ liệu nhận", "Dữ liệu gửi" }, dtab == "rx" ? 0 : 1, i => { dtab = i == 0 ? "rx" : "tx"; Render(); }, 32);
-                        var test = Btn("Gửi thử", () => { CommLog("TX", $"{d.Ip}:{d.Port}", "TEST"); CommLog("RX", $"{d.Ip}:{d.Port}", "ACK"); dtab = "tx"; Render(); }, small: true);
-                        var dh = new DockPanel { Background = Panel2 }; DockPanel.SetDock(test, Dock.Right); test.Margin = new Thickness(0, 0, 6, 0); dh.Children.Add(test); dh.Children.Add(dataTabs);
-                        var lines = Comm.Where(c => c.Dir == (dtab == "rx" ? "RX" : "TX")).Take(80).ToList();
-                        var dataBox = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
-                        if (lines.Count == 0) dataBox.Children.Add(Txt("Chưa có dữ liệu – chạy luồng có module “Gửi dữ liệu”.", 11.5, Muted));
-                        foreach (var c in lines) dataBox.Children.Add(HStack(Txt($"[{c.T}] {c.Ep} ", 11.5, Muted, mono: true), Txt(c.Msg, 11.5, null, mono: true)));
-                        var df = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-                        var clr = Btn("Xóa", () => { Comm.Clear(); Render(); }, small: true); DockPanel.SetDock(clr, Dock.Right); df.Children.Add(clr);
-                        df.Children.Add(new CheckBox { Content = "Hiển thị Hex", VerticalAlignment = VerticalAlignment.Center });
-                        var data = new DockPanel { Margin = new Thickness(14, 12, 14, 12) };
-                        DockPanel.SetDock(dh, Dock.Top); data.Children.Add(dh);
-                        DockPanel.SetDock(df, Dock.Bottom); data.Children.Add(df);
-                        data.Children.Add(new Border { Background = Hex("#18181A"), BorderBrush = Line, BorderThickness = new Thickness(1), Child = Scroll(dataBox) });
-                        right.Children.Add(data);
-                    }
-                    var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) }); g.ColumnDefinitions.Add(new ColumnDefinition());
-                    var lb = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = Scroll(list) };
-                    g.Children.Add(lb); Grid.SetColumn(right, 1); g.Children.Add(right);
-                    main.Content = g;
-                }
-                else if (tab == "recv")
-                {
-                    var t = new Table(new[] { "STT", "Tên sự kiện", "Kiểu xử lý", "Thiết bị", "Phân cách", "Đầu ra" }, new[] { "50", "*", "*", "*", "80", "*" });
-                    t.AddRow(new object[] { "0", "Nhận trigger", "Phân tích giao thức", "1 TCP Client", ";", "Lệnh, Mã SP" });
-                    t.AddRow(new object[] { "1", "Nhận công thức", "Phân tích giao thức", "3 COM3", ",", "Số công thức" });
-                    main.Content = VStack(Section("Danh sách sự kiện nhận"), t.Grid, new Border { Padding = new Thickness(14, 10, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = Btn("Thêm sự kiện nhận", () => Toast("Demo"), icon: "plus") });
-                }
-                else if (tab == "send")
-                {
-                    var t = new Table(new[] { "STT", "Tên sự kiện", "Kiểu", "Thiết bị", "Tham số" }, new[] { "50", "*", "*", "*", "2*" });
-                    t.AddRow(new object[] { "0", "Gửi kết quả", "Xuất trực tiếp", "1 TCP Client", "{KetQua};{MaQR};{KhoangCach}" });
-                    main.Content = VStack(Section("Danh sách sự kiện gửi"), t.Grid, new Border { Padding = new Thickness(14, 10, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = Btn("Thêm sự kiện gửi", () => Toast("Demo"), icon: "plus") });
-                }
-                else if (tab == "heart")
-                {
-                    var t = new Table(new[] { "Thiết bị", "Kiểu", "Nội dung gửi", "Chu kỳ (ms)", "Bật" }, new[] { "*", "*", "*", "*", "84" }, new[] { false, false, false, false, true });
-                    for (var i = 0; i < Sol.Devices.Count; i++) t.AddRow(new object[] { $"{i + 1} {Sol.Devices[i].Name}", "Chuỗi", "HB", "1000", Switch(i == 0) }, center: new[] { false, false, false, false, true });
-                    main.Content = VStack(Section("Heartbeat"), t.Grid);
-                }
-                else
-                {
-                    var n = new DNode();
-                    main.Content = VStack(Section("Cấu hình phản hồi"),
-                        Field(new DField("Thiết bị giao tiếp", "sel", "1 TCP Client", Sol.Devices.Select((d, i) => $"{i + 1} {d.Name}").ToArray()), n),
-                        Field(new DField("Ký tự trigger", "txt", "T1"), n),
-                        Field(new DField("Điều khiển luồng", "sel", "Chạy Luồng 1", Sol.Flows.Select(f => "Chạy " + f.Name).ToArray()), n),
-                        Field(new DField("Phản hồi camera", "chk", true), n),
-                        Field(new DField("Nội dung phản hồi", "txt", "OK"), n));
-                }
-            }
-            Side(); Render();
-            var body = new Grid(); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) }); body.ColumnDefinitions.Add(new ColumnDefinition());
-            body.Children.Add(new Border { Background = Hex("#212123"), BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = side });
-            Grid.SetColumn(main, 1); body.Children.Add(main);
-            OpenWin(new WinOpts { Id = "comm", Title = "Quản lý giao tiếp", Icon = "network", W = 1060, H = 640, Body = body });
-        }
-
         // ---------------- Camera / Bộ điều khiển / Trigger ----------------
-
-        private static readonly bool[] CamOn = { true, true, true, false };
-        private static readonly string[] CamModel = { "MV-CS050-10GM", "MV-CS050-10GM", "MV-CA013-21UM", "MV-CS050-10GM" };
 
         private static Grid VTabs(StackPanel side, UIElement main)
         {
@@ -309,37 +184,6 @@ namespace VisionApp.UI.Demo
             };
             b.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject d && d is FrameworkElement fe && fe.TemplatedParent is CheckBox) return; click(); };
             return b;
-        }
-
-        private void CamWin()
-        {
-            var sel = 0; var side = new StackPanel(); var main = new ContentControl();
-            void Render()
-            {
-                side.Children.Clear();
-                for (var i = 0; i < 4; i++)
-                {
-                    var ii = i;
-                    side.Children.Add(VTab(HStack(Dot(CamOn[i] ? Ok : Ng), Txt($"Cam{i + 1}", 12, i == sel ? Brushes.White : Hex("#BBBBBB"))), i == sel, () => { sel = ii; Render(); }));
-                }
-                var n = new DNode(); var c = sel;
-                var st = CamOn[c] ? Badge(true) : HStack(Txt("Mất kết nối  ", 12, Ng), Btn("Kết nối lại", () => { CamOn[c] = true; Render(); Toast($"Cam{c + 1} đã kết nối lại"); }, small: true));
-                if (CamOn[c]) ((TextBlock)((Border)st).Child).Text = "Đã kết nối";
-                var p = VStack(Section("Thông tin"), Field(new DField("Tên", "txt", $"Cam{c + 1}"), n), Field(new DField("Giao tiếp", "txt", c == 2 ? "USB3" : "GigE"), n),
-                    Field(new DField("Địa chỉ", "txt", DemoCatalog.Cams[c].Split('·')[1].Trim().Replace("GigE ", "").Replace("USB3 ", "")), n), Field(new DField("Model", "txt", CamModel[c]), n),
-                    Row("Trạng thái", st), Section("Thông số chụp"));
-                foreach (var f in new[] { new DField("Phơi sáng (µs)", "num", 5000), new DField("Độ lợi (dB)", "num", 0), new DField("Chế độ trigger", "sel", "Kích hoạt mềm", new[] { "Liên tục", "Kích hoạt mềm", "Kích hoạt cứng (Line0)" }),
-                    new DField("Cạnh trigger", "sel", "Sườn lên", new[] { "Sườn lên", "Sườn xuống" }), new DField("Định dạng pixel", "sel", "Mono8", new[] { "Mono8", "BayerRG8", "RGB8" }), new DField("Tốc độ khung tối đa (fps)", "num", 30) })
-                    p.Children.Add(Field(f, n));
-                main.Content = Scroll(p);
-            }
-            Render();
-            Win w = null;
-            w = OpenWin(new WinOpts
-            {
-                Id = "cam", Title = "Quản lý camera", Icon = "camera", W = 860, H = 560, Body = VTabs(side, main), FootLeft = Txt("Tối đa 4 camera / trạm", 12, Muted),
-                Foot = new UIElement[] { Btn("Chụp thử", () => { Frame = DemoFrame.NewFrame(true); HistIdx = null; UpdHistBadge(); View.Redraw(); UpdStatus(); Toast($"Đã chụp 1 ảnh từ Cam{sel + 1}"); }, icon: "camera"), Btn("Đóng", () => w.Close(), primary: true) },
-            });
         }
 
         private void LightWin()
@@ -362,21 +206,6 @@ namespace VisionApp.UI.Demo
             }
             Render();
             OpenWin(new WinOpts { Id = "light", Title = "Quản lý bộ điều khiển", Icon = "bulb", W = 760, H = 460, Body = VTabs(side, main) });
-        }
-
-        private void TrigWin()
-        {
-            var t = new Table(new[] { "STT", "Sự kiện trigger", "Kiểu", "Cấu hình trigger", "Bật" }, new[] { "50", "*", "100", "*", "84" }, new[] { false, false, false, false, true });
-            var c = new[] { false, false, false, false, true };
-            t.AddRow(new object[] { "1", "Chuỗi “T1” từ 1 TCP Client", "Giao tiếp", $"Chạy {Sol.Flows[0].Name} một lần", Switch(true) }, center: c);
-            if (Sol.Flows.Count > 1) t.AddRow(new object[] { "2", "IO Line0 sườn lên (Cam2)", "IO camera", $"Chạy {Sol.Flows[1].Name} một lần", Switch(true) }, center: c);
-            t.AddRow(new object[] { "3", "Chuỗi “STOP”", "Giao tiếp", "Dừng tất cả luồng", Switch(false) }, center: c);
-            var tabs = new Border { Height = 32, Background = Panel2, BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = Tabs(new[] { "Sự kiện trigger", "Trigger chuỗi" }, 0, _ => { }, 32) };
-            OpenWin(new WinOpts
-            {
-                Id = "trig", Title = "Trigger toàn cục", Icon = "trigger", W = 860, H = 420,
-                Body = VStack(tabs, t.Grid, new Border { Padding = new Thickness(14, 10, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, Child = Btn("Thêm trigger", () => Toast("Demo"), icon: "plus") }),
-            });
         }
 
         // ---------------- Script ----------------
@@ -553,64 +382,6 @@ namespace VisionApp.UI.Demo
             no.Checked += (_, __) => { DemoSettings.Cur.NoWelcome = true; DemoSettings.Save(); };
             no.Unchecked += (_, __) => { DemoSettings.Cur.NoWelcome = false; DemoSettings.Save(); };
             w = OpenWin(new WinOpts { Id = "wel", Title = "VisionApp", Icon = "locate", IconBrush = Accent, W = 840, H = 450, Body = body, FootLeft = no, Foot = new UIElement[] { Btn("Bỏ qua", () => w.Close()) } });
-        }
-
-        // ---------------- Giao diện vận hành ----------------
-
-        private void OpWin()
-        {
-            var view = new DemoImageView { GetOverlays = () => Sol.F.Nodes.SelectMany(NodeOv), GetRoiNode = () => null };
-            var big = new Border { Height = 150, CornerRadius = new CornerRadius(3), Background = Hex("#3A3A3E") };
-            var bigT = new TextBlock { Text = "—", FontSize = 56, FontWeight = FontWeights.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            big.Child = bigT;
-            TextBlock StatVal() => new TextBlock { FontSize = 20, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
-            var tT = StatVal(); var tP = StatVal(); var tO = StatVal(); var tN = StatVal();
-            Border Stat(string l, TextBlock v, Brush c = null) => new Border { Background = Hex("#2A2A2D"), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 8, 8), Child = VStack(Txt(l, 12, c ?? Fg), v) };
-            var stats = new UniformGrid { Columns = 2 };
-            stats.Children.Add(Stat("Tổng", tT)); stats.Children.Add(Stat("Tỷ lệ OK", tP)); stats.Children.Add(Stat("OK", tO, Ok)); stats.Children.Add(Stat("NG", tN, Ng));
-            var vars = new ContentControl();
-            var ms = Txt("", 12, Muted);
-            Button BigBtn(string ic, string tip, Action a)
-            {
-                var b = new Button { ToolTip = tip, Height = 96, Background = Hex("#2F2F33"), BorderBrush = Line2, Margin = new Thickness(0, 0, 12, 0), Content = Icon(ic, 44, Hex("#DDDDDD"), ic != "playLoop") };
-                b.Click += (_, __) => a(); return b;
-            }
-            var bLoop = BigBtn("playLoop", "Chạy liên tục (F6)", () => RunLoop());
-            var btns = new UniformGrid { Columns = 3 };
-            btns.Children.Add(BigBtn("play", "Chạy một lần (F5)", () => { if (!Cont) RunOnce(); })); btns.Children.Add(bLoop); btns.Children.Add(BigBtn("stop", "Dừng (Esc)", StopRun));
-            void Upd()
-            {
-                if (Cycle > 0) { bigT.Text = LastAll == true ? "OK" : "NG"; big.Background = LastAll == true ? Hex("#1F9D55") : Hex("#E5383B"); }
-                tT.Text = Cycle.ToString(); tO.Text = OkCount.ToString(); tN.Text = NgCount.ToString(); tP.Text = Cycle > 0 ? $"{OkCount * 100.0 / Cycle:0.0}%" : "—";
-                ms.Text = $"Thời gian: {(Sol.F.LastMs ?? 0):0.00} ms · 3/4 camera";
-                var t = new Table(new[] { "Biến", "Giá trị" }, new[] { "*", "*" });
-                foreach (var g in Sol.Gvars) t.AddRow(new object[] { g.Name, g.Val });
-                vars.Content = t.Grid;
-                bLoop.BorderBrush = Cont ? Accent : Line2;
-                view.Redraw();
-            }
-            var side = new DockPanel { Margin = new Thickness(12, 0, 0, 0) };
-            DockPanel.SetDock(big, Dock.Top); side.Children.Add(big);
-            stats.Margin = new Thickness(0, 12, 0, 0); DockPanel.SetDock(stats, Dock.Top); side.Children.Add(stats);
-            DockPanel.SetDock(ms, Dock.Bottom); side.Children.Add(ms);
-            side.Children.Add(new Border { Background = Hex("#2A2A2D"), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 4, 0, 8), Child = Scroll(vars) });
-            var imgB = new Grid { Background = Hex("#141414") };
-            imgB.Children.Add(view);
-            var res = Txt("1280 * 960", 12, Hex("#DDDDDD")); res.HorizontalAlignment = HorizontalAlignment.Right; res.VerticalAlignment = VerticalAlignment.Top; res.Margin = new Thickness(0, 6, 8, 0); imgB.Children.Add(res);
-            var left = new DockPanel(); btns.Margin = new Thickness(0, 12, -12, 0); DockPanel.SetDock(btns, Dock.Bottom); left.Children.Add(btns);
-            left.Children.Add(new Border { BorderBrush = Line2, BorderThickness = new Thickness(1), Child = imgB });
-            var body = new Grid { Margin = new Thickness(12) };
-            body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
-            body.Children.Add(left); Grid.SetColumn(side, 1); body.Children.Add(side);
-            Action hook = Upd;
-            _hooks.Add(hook); Upd();
-            OpenWin(new WinOpts
-            {
-                Id = "op", Title = "Giao diện vận hành", Icon = "monitor", W = 1240, H = 780, Body = body,
-                FootLeft = Txt("Màn hình cho công nhân vận hành – chỉ chạy/dừng và xem kết quả", 12, Muted),
-                Foot = new UIElement[] { Btn("Chỉnh sửa bố cục", () => Toast("Trình thiết kế giao diện vận hành (demo)"), icon: "edit"), Btn("Xuất chương trình", () => Toast("Xuất chương trình .exe (demo)")) },
-                OnClose = () => _hooks.Remove(hook),
-            });
         }
     }
 }

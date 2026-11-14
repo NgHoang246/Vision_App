@@ -96,6 +96,17 @@ namespace VisionApp.Flow.Runtime
         /// <summary>Lỗi trước khi chạy được flow (mất camera, chưa có flow…).</summary>
         public string Error { get; set; }
         public string Source { get; set; } = "manual"; // manual / file / auto / plc
+        /// <summary>Kênh sản xuất nhiều luồng: kết quả từng luồng. Run = luồng quyết định kết luận.</summary>
+        public List<FlowRunResult> Runs { get; } = new List<FlowRunResult>();
+    }
+
+    public sealed class FlowRunResult
+    {
+        public string FlowId { get; set; }
+        public string FlowName { get; set; }
+        public int Version { get; set; }
+        public FlowRun Run { get; set; }
+        public FlowVerdict Verdict { get; set; }
     }
 
     /// <summary>Một kênh kiểm tra: camera + flow đang kích hoạt + bộ đếm. Chạy tuần tự (khóa) để an toàn với tool VisionPro.</summary>

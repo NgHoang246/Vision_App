@@ -97,7 +97,7 @@ namespace VisionApp.UI.Demo
             if (!NeedRecipe()) return;
             if (!LoginWindow.Ensure(W, "engineer", "Kích hoạt luồng cần quyền Kỹ sư.")) return;
             OnSessionChanged();
-            ActivateWindow.Open(W, Host(f));
+            if (ActivateWindow.Open(W, Host(f))) OnActivated(Bridge.Active(f), f);
             UpdVersionLabels();
         }
 

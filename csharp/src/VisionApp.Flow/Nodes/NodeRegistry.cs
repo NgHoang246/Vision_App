@@ -42,6 +42,7 @@ namespace VisionApp.Flow.Nodes
             r.Register(new PublishNode());
             r.Register(new SaveImageNode());
             r.Register(new LogNode());
+            r.Register(new PlcWriteNode());
             return r;
         }
 

@@ -54,10 +54,11 @@ namespace VisionApp.UI.Demo
             W.PreviewKeyDown += OnKey;
             W.LegacyBack.Click += (_, __) => ShowLegacy(null);
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); UpdVersionLabels(); };
+            t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); UpdVersionLabels(); UpdDeviceStatus(); };
             t.Start();
             Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
             Eng = new Bridge.EngineRun();
+            InitProduction();
             W.Closed += (_, __) => Eng.CloseCameras();
             HookSession();
             LoadRecipe(string.IsNullOrWhiteSpace(DemoSettings.Cur.Recipe) ? "ABC-01" : DemoSettings.Cur.Recipe);
@@ -541,7 +542,8 @@ namespace VisionApp.UI.Demo
             B("trig", "Trigger", "trigger", "Trigger toàn cục", TrigWin); B("script", "Script", "code", "Script toàn cục", () => ScriptWin(null)); S();
             B("runOnce", "Chạy 1 lần", "play", "F5", () => { if (!Cont) RunOnce(); }, Ok);
             B("runLoop", "Liên tục", "playLoop", "F6", () => RunLoop(), Accent);
-            B("stop", "Dừng", "stop", "Esc", StopRun, Ng); S();
+            B("stop", "Dừng", "stop", "Esc", StopRun, Ng);
+            B("auto", "AUTO", "plc", "Sản xuất: chạy theo trigger PLC", ToggleAuto); S();
             B("opui", "Vận hành", "monitor", "Giao diện vận hành", OpWin); B("settings", "Cài đặt", "gear", "Cài đặt hệ thống", SettingsWin);
             tb.Children.Add(left);
 
@@ -572,7 +574,8 @@ namespace VisionApp.UI.Demo
         public void UpdRunUI()
         {
             if (_tb.Count == 0) return;
-            _tb["runOnce"].IsEnabled = !Cont; _tb["runLoop"].IsEnabled = !Cont; _tb["stop"].IsEnabled = Cont;
+            _tb["runOnce"].IsEnabled = !Cont && !Auto; _tb["runLoop"].IsEnabled = !Cont && !Auto; _tb["stop"].IsEnabled = Cont;
+            var au = _tb["auto"]; au.Content = Auto ? "AUTO đang chạy" : "AUTO"; au.Background = Auto ? Ok : null;
             var l = _tb["lock"]; l.Tag = Sol.Locked ? "lock" : "unlock"; l.Content = Sol.Locked ? "Đã khóa" : "Khóa";
             l.Background = Sol.Locked ? Accent : null;
             UpdStatus(); UpdFlowBar();
@@ -875,14 +878,8 @@ namespace VisionApp.UI.Demo
             var sb = W.StatusBar; sb.Children.Clear();
             var right = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(right, Dock.Right); sb.Children.Add(right);
-            for (var i = 0; i < 4; i++)
-            {
-                var on = i < 3;
-                var it = Item(HStack(Dot(on ? Ok : Ng), Txt($"Cam{i + 1}"), on ? null : Txt(" mất kết nối", 12, Ng)));
-                it.ToolTip = $"{DemoCatalog.Cams[i]} · {(on ? "Đã kết nối" : "Mất kết nối")}";
-                right.Children.Add(it);
-            }
-            right.Children.Add(Item(HStack(Dot(Ok), Txt("PLC"))));
+            _sbDevices = new StackPanel { Orientation = Orientation.Horizontal };
+            right.Children.Add(_sbDevices);
             _clock = Txt(DateTime.Now.ToString("HH:mm:ss")); _clock.FontFamily = Mono;
             right.Children.Add(new Border { Padding = new Thickness(10, 0, 4, 0), Child = _clock });
             _sbLeft = new StackPanel { Orientation = Orientation.Horizontal };
@@ -898,7 +895,7 @@ namespace VisionApp.UI.Demo
             if (_sbLeft == null || Sol == null) return;
             _sbLeft.Children.Clear();
             var run = Cont || Running;
-            _sbLeft.Children.Add(Item(HStack(Dot(run ? Accent : Ok), Txt(Cont ? "Đang chạy liên tục" : Running ? "Đang chạy" : "Sẵn sàng"))));
+            _sbLeft.Children.Add(Item(HStack(Dot(Auto ? Ok : run ? Accent : Ok), Txt(Auto ? "AUTO · sản xuất theo trigger PLC" : Cont ? "Đang chạy liên tục" : Running ? "Đang chạy" : "Sẵn sàng"))));
             _sbLeft.Children.Add(Item(Txt($"Lần chạy: {Cycle}")));
             var c = HStack(Txt($"OK {OkCount}", 12, Ok), Txt($"   NG {NgCount}", 12, Ng));
             if (Cycle > 0) c.Children.Add(Txt($"   · Tỷ lệ OK {OkCount * 100.0 / Cycle:0.0}%", 12, Muted));

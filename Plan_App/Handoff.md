@@ -1,4 +1,4 @@
-# Handoff — Vision App (cập nhật 2026-11-15, sau bước F)
+# Handoff — Vision App (cập nhật 2026-11-15, sau bước G)
 
 File này tóm tắt trạng thái dự án để bắt đầu session mới. Đọc kèm [Plan.md](Plan.md) (mục 10.11, 10.12) và [csharp/README.md](../csharp/README.md).
 
@@ -7,17 +7,15 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 - **Đang làm:** nối engine thật vào giao diện kiểu VisionMaster (`csharp/src/VisionApp.UI/Demo/`).
   - Plan đã duyệt: `C:\Users\hnguy\.claude\plans\b-y-gi-1-l-curried-matsumoto.md` (7 bước A–G).
   - Nhánh git **`vm-engine`**, mỗi bước một commit; `main` còn ở trước khi nối engine.
-- **Đã xong A–F** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **90 test đạt**.
+- **Đã xong A–G** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **96 test đạt**.
 - **Việc tiếp theo:**
-  - **Bước G — Thiết bị + sản xuất:**
-    - Cửa sổ Camera / Giao tiếp / Trigger đọc / ghi `AppServices.Devices` (devices.json, PlcSettings).
-    - Kênh sản xuất theo camera: PLC trigger CAMn → chạy mọi luồng đang bật có Nguồn ảnh = CAMn trên cùng một ảnh, kết luận gộp ghi thanh ghi CAMn (dùng lại `PlcService`, `RunViewModel.Publish`, bộ đếm).
-    - Màn Vận hành, thanh trạng thái thật, node ghi giá trị lên PLC (`plcwrite`).
-    - Chỉ một nơi mở camera MVS (hiện màn chỉnh mở riêng trong `Bridge/EngineRun`).
-  - **Sau G:** hỏi người dùng trước khi xóa màn cũ (FlowEditorView / Nodify, RunView…).
+  - **Hỏi người dùng trước khi xóa màn cũ** (FlowEditorView / Nodify, RunView, DeviceSettingsWindow…). Màn cũ vẫn mở qua Hệ thống › Màn của bản trước.
+  - Người dùng sẽ tự thử trigger bằng Modbus Poll + `tools/plc_sim.py` (xem mục 5). Chờ phản hồi.
+  - Chưa thử: camera MVS thật, PLC thật, node "Gửi PLC" (plcwrite) trên app, chọn thư mục ảnh khi So sánh luồng dùng camera.
 - **File chính của phần mới:**
   - Engine: `VisionApp.Flow/Vm/VmFlow.cs`, `Engine/FlowEngine.cs` (Checks, VerdictOfModules), `Model/FlowDocument.cs` (Sequence, Checks, Ui, ToolDir), `Versioning/FlowVersionStore.cs` (ToolDir, DraftFrom, PruneDraftTools).
-  - Giao diện: `UI/Demo/Bridge/` (ToolMap, VmBridge, EngineRun, ResultAdapter), `UI/Demo/DemoApp.Panel.Real.cs` (hộp tham số module thật), `DemoApp.Run.cs` (chạy bằng engine), `DemoFrame.cs` (ảnh thật).
+  - Giao diện: `UI/Demo/Bridge/` (ToolMap, VmBridge, EngineRun, ResultAdapter, VmVersionHost, VmProduction), `UI/Demo/DemoApp.Panel.Real.cs` (hộp tham số module thật), `DemoApp.Run.cs` (chạy bằng engine), `DemoApp.Versions.cs` (kích hoạt / so sánh / phân quyền), `DemoApp.Production.cs` (AUTO, Vận hành, thanh trạng thái), `DemoApp.Devices.cs` (Camera / Giao tiếp / Trigger), `DemoFrame.cs` (ảnh thật).
+  - Sản xuất: `VisionApp.Flow/Vm/Production.cs` (ProductionPlan, ProductionChannel), `UI/Services/CameraPool.cs` (camera dùng chung), `UI/Services/PlcRunner.cs` (IPlcHost).
   - Test: `tests/VisionApp.Flow.Tests/` VmEngineTests, VmFlowTests, ToolVersionTests, ToolSettingsTests (VisionPro thật).
 - **Thử trên app (không đụng dữ liệu thật):**
   - Chép `csharp/src/VisionApp.UI/bin/x64/Debug/net48` ra thư mục tạm, đặt `VISIONAPP_APPDATA` = thư mục tạm, chạy app.
@@ -146,15 +144,25 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
       - Phân quyền (`DemoApp.Versions.cs`): sửa / lưu / khóa / hoàn tác cần Kỹ sư (`CanEdit` mở đăng nhập; giữa thao tác chuột thì chỉ báo). Chưa đủ quyền hoặc đang khóa: không kéo module / nối dây / sửa ROI; hộp tham số ở chế độ chỉ xem (dải vàng + nút Đăng nhập / Mở khóa, vẫn Thực thi được). Đổi người dùng / tự đăng xuất → hộp tham số dựng lại theo quyền mới.
       - Sửa lỗi cũ của `FlowComparer`: hai bản dùng chung một ảnh, Fixture VisionPro của bản chạy trước sửa ảnh làm bản sau ra LỖI → mỗi bản đọc ảnh riêng.
       - `FlowVersionStore.Active` / `Meta` / `HasDraft` không tạo thư mục rỗng nữa (trước đây hỏi trạng thái là tạo `Flows/<recipe>/<luồng>` rỗng — dữ liệu thật của người dùng có `ABC-01/CAM1`, `CAM2` rỗng vì vậy).
-  - **Còn lại:**
-    - G: cửa sổ Camera / Giao tiếp / Trigger thật, sản xuất theo trigger PLC (kênh theo camera chạy mọi luồng dùng camera đó), Vận hành, thanh trạng thái, node ghi PLC.
+    - G (2026-11-15, đã thử trên app thật với PLC giả `tools/plc_sim.py`):
+      - Nút AUTO trên thanh công cụ (cần đăng nhập, PLC đã bật): dựng kênh theo camera từ **bản đang chạy vN** của mọi luồng đang bật (`ProductionPlan.Build`). Trigger CAMn → chụp **một** ảnh → chạy mọi luồng có Nguồn ảnh = CAMn → kết luận gộp (LỖI > NG > OK) → `PlcService` ghi thanh ghi của CAMn. Đang AUTO thì khóa Chạy 1 lần / Liên tục; kích hoạt bản mới "áp dụng ngay" thì nạp lại kênh.
+      - Đã thử: D100=3 → D101 1→2, D114=1, D103=1, D100 về 0; D100=99 → D102=1; D100=7 → D101=3. Kết quả từng module hiện trên màn chỉnh, có lịch sử, gửi máy chủ.
+      - `PlcService` dùng chung qua `IPlcHost` (RunViewModel cũ và VmProduction); chỉ một bên AUTO được giữ PLC.
+      - Camera dùng chung `AppServices.Cameras` (SharedCamera đếm tham chiếu, chụp có khóa): màn cũ, màn chỉnh, kênh sản xuất cùng một camera MVS. Lưu cấu hình camera → đóng hết, lần chụp sau tạo theo cấu hình mới.
+      - Cửa sổ Camera (loại sim / thư mục / MVS + quét serial, phơi sáng, gain…, Chụp thử), Giao tiếp (PLC Modbus TCP + Kiểm tra kết nối + Nhật ký), Trigger (mã trigger, thanh ghi riêng / kết quả / mã lỗi từng camera, luồng dùng camera) đọc / ghi `devices.json`; sửa cần Kỹ sư và không đang AUTO. App luôn tạo đủ kênh PLC CAM1…4 khi nạp cấu hình.
+      - Màn Vận hành: OK/NG lớn, bộ đếm, bảng kênh (luồng vN, đếm, gần nhất, nút Trigger tay), nút AUTO, Trigger tay mọi camera (thử khi chưa có PLC).
+      - Thanh trạng thái thật: Cam1–4 (chưa mở / kết nối / lỗi), PLC (số trigger / mất kết nối), Máy chủ (hàng đợi gửi).
+      - Node `plcwrite` (module "Gửi PLC"): ghi giá trị × hệ số vào D (số âm ghi bù hai). Chỉ ghi khi AUTO (`PlcHooks.Write`), chạy thử thì chỉ báo giá trị.
+      - Nguồn ảnh = Camera mà chưa chọn camera → camera hiện trong ô (mặc định Cam1), thấy gì chạy nấy. Luồng CAM1…4 cũ chưa chọn camera → camera cùng tên.
   - **Hạn chế đang biết:**
     - ROI trên khung ảnh chỉ chữ nhật thẳng / tròn; góc xoay nhập số.
     - Camera trong màn chỉnh mở riêng (`EngineRun`), có thể tranh chấp MVS với kênh sản xuất cũ — xử lý ở G.
     - Undo không bao gồm thay đổi trong tool.
     - Thay đổi chỉ nằm trong tool (.vpp, ghi ngay vào draft/tools) không làm tab hiện "*".
     - Trạng thái Khóa chưa lưu theo recipe (mở lại app là mở khóa).
-  - Test: 90 đạt.
+    - Luồng có Nguồn ảnh "Ảnh cục bộ" không chạy trong sản xuất (không gắn camera).
+    - Bộ đếm sản xuất chưa lưu xuống đĩa (mở lại app về 0).
+  - Test: 96 đạt.
 
 ## 4. Lỗi / việc còn tồn
 
@@ -188,6 +196,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - Backend thử chạy cổng **8765**: `VISIONAPP_DATA_DIR=<scratch>\bedata`, `.venv\Scripts\python.exe -m visionapp all --port 8765`, tài khoản `eng` / `123`.
   - App thử: chép build vào thư mục tạm và đặt `VISIONAPP_APPDATA` ra thư mục tạm.
   - `admin` / `123` chỉ dùng cho dev.
+- **Thử trigger PLC không cần PLC thật:** `python tools/plc_sim.py --port 1502` (slave Modbus TCP, in mọi lệnh ghi). App: Giao tiếp › PLC 127.0.0.1:1502, Lưu, AUTO. Modbus Poll (master) kết nối cùng cổng, ghi D100 (địa chỉ 0-based), đọc D101–D117. Hai master không nói chuyện trực tiếp với nhau được, phải qua slave này.
 - **Thử giao diện:** script PowerShell UI Automation (Click-At, Drag, chụp màn hình). PLC giả Modbus TCP viết bằng Python (FC3 / FC6 / FC16).
 - Thông tin cá nhân của người dùng (email) là riêng tư.
 

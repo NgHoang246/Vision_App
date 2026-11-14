@@ -31,6 +31,7 @@ namespace VisionApp.UI.Demo.Bridge
             ["varcalc"] = "expr", ["var"] = "var",
             ["save"] = "saveimg",
             ["limit"] = "limit", ["result"] = "result", ["log"] = "log", ["toolblock"] = "toolblock", ["publish"] = "publish",
+            ["plc"] = "plcwrite",
         };
 
         /// <summary>Engine → module mặc định khi mở flow cũ (node chưa có thông tin giao diện).</summary>
@@ -42,6 +43,7 @@ namespace VisionApp.UI.Demo.Bridge
             ["histogram"] = "histogram", ["idtool"] = "qr", ["ocr"] = "ocr", ["filter"] = "filter", ["convert"] = "colortrans",
             ["condition"] = "cond", ["switch"] = "branchstr", ["expr"] = "varcalc", ["var"] = "var", ["saveimg"] = "save",
             ["limit"] = "limit", ["result"] = "result", ["log"] = "log", ["toolblock"] = "toolblock", ["publish"] = "publish",
+            ["plcwrite"] = "plc",
         };
 
         public const string SrcParam = "Nguồn ảnh", CamParam = "Camera liên kết", SrcLocal = "Ảnh cục bộ", SrcCamera = "Camera";

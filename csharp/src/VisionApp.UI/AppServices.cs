@@ -40,6 +40,8 @@ namespace VisionApp.UI
         private static VisionApp.Devices.DeviceSettings LoadDevices()
         {
             var d = VisionApp.Devices.DeviceSettings.Load(DevicesFile);
+            // Trạm luôn có CAM1…4: bảng kênh PLC thiếu camera nào thì thêm mặc định (mã trigger 1..4, kết quả D110, D112…)
+            foreach (var id in new[] { "CAM1", "CAM2", "CAM3", "CAM4" }) d.Plc.Channel(id);
             ApplyPlc(d);
             return d;
         }
@@ -50,6 +52,7 @@ namespace VisionApp.UI
             d.Save(DevicesFile);
             _devices = d;
             ApplyPlc(d);
+            _cameras?.Reset();
         }
 
         private static void ApplyPlc(VisionApp.Devices.DeviceSettings d)
@@ -64,7 +67,12 @@ namespace VisionApp.UI
         /// <summary>Camera cho một kênh theo Cài đặt › Camera: giả lập / thư mục ảnh / MVS.</summary>
         public static Func<string, Flow.Runtime.ICamera> CameraFactory { get; set; } = DefaultCamera;
 
-        public static Flow.Runtime.ICamera CreateCamera(string cameraId) => CameraFactory(cameraId);
+        private static Services.CameraPool _cameras;
+        /// <summary>Camera dùng chung theo mã: mọi nơi lấy camera qua đây để camera MVS chỉ mở một lần.</summary>
+        public static Services.CameraPool Cameras => _cameras ?? (_cameras = new Services.CameraPool(id => CameraFactory(id), id => Devices.Camera(id).Kind));
+
+        /// <summary>Camera của kênh (dùng chung — xem <see cref="Services.SharedCamera"/>).</summary>
+        public static Flow.Runtime.ICamera CreateCamera(string cameraId) => Cameras.Get(cameraId);
 
         private static Flow.Runtime.ICamera DefaultCamera(string id)
         {

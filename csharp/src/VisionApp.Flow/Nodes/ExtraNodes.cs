@@ -348,3 +348,71 @@ namespace VisionApp.Flow.Nodes
         }
     }
 }
+
+namespace VisionApp.Flow.Nodes
+{
+    /// <summary>
+    /// Đường ghi PLC cho node <see cref="PlcWriteNode"/>. App gán khi bắt đầu chạy sản xuất (AUTO, PLC đã kết nối) và bỏ khi dừng,
+    /// nên chạy thử trong màn chỉnh không bao giờ ghi lên PLC.
+    /// </summary>
+    public static class PlcHooks
+    {
+        /// <summary>Ghi một thanh ghi giữ (địa chỉ, giá trị 0..65535). null: không ở chế độ sản xuất.</summary>
+        public static System.Action<int, int> Write { get; set; }
+    }
+
+    /// <summary>Ghi một giá trị (giá trị đo, số đếm…) vào thanh ghi PLC khi chạy sản xuất.</summary>
+    public sealed class PlcWriteNode : NodeType
+    {
+        public override string Key => "plcwrite";
+        public override string Category => "Kết quả & I/O";
+        public override string Label => "Ghi PLC";
+        public override string Icon => "⇥";
+        public override string ToolName => "Modbus TCP";
+        public override IReadOnlyList<PortSpec> Inputs { get; } = new[] { new PortSpec("val", "Giá trị", PortType.Number, true) };
+        public override IReadOnlyList<PortSpec> Outputs { get; } = new[] { new PortSpec("raw", "Giá trị ghi", PortType.Number) };
+        public override IReadOnlyList<ParamSpec> Params { get; } = new[]
+        {
+            new ParamSpec("reg", "Thanh ghi (D)", ParamKind.Number, "200"),
+            new ParamSpec("scale", "Hệ số nhân", ParamKind.Number, "1"),
+            new ParamSpec("value", "Giá trị khi không nối đầu vào", ParamKind.Number, "0"),
+        };
+
+        public override string Describe(FlowNode n) => $"→ D{ParamDisplay(n, "reg")}";
+
+        /// <summary>Giá trị thanh ghi 16 bit: làm tròn, số âm ghi dạng bù hai, chặn trong khoảng short / ushort.</summary>
+        public static int ToRegister(double v)
+        {
+            var r = Math.Round(v);
+            if (r < short.MinValue) r = short.MinValue;
+            if (r > ushort.MaxValue) r = ushort.MaxValue;
+            return r < 0 ? (ushort)(short)r : (int)r;
+        }
+
+        public override NodeResult Execute(NodeContext ctx)
+        {
+            var reg = (int)Math.Round(ctx.Number("reg"));
+            if (reg < 0 || reg > 65535) return NodeResult.Of(NodeStatus.Error, "Địa chỉ thanh ghi không hợp lệ");
+            var raw = ctx.In("val");
+            double v;
+            if (raw != null)
+            {
+                var d = Fmt.D(raw);
+                if (d == null) return NodeResult.Of(NodeStatus.Error, "Giá trị vào không phải số");
+                v = d.Value;
+            }
+            else v = ctx.Number("value");
+            var word = ToRegister(v * ctx.Number("scale"));
+            NodeResult res;
+            var write = PlcHooks.Write;
+            if (write == null) res = NodeResult.Of(NodeStatus.Ok, $"D{reg} = {word} (chỉ ghi khi chạy sản xuất)", 0.01);
+            else
+            {
+                try { write(reg, word); res = NodeResult.Of(NodeStatus.Ok, $"Đã ghi D{reg} = {word}", 0.5); }
+                catch (Exception ex) { return NodeResult.Of(NodeStatus.Error, $"Không ghi được D{reg}: {ex.Message}"); }
+            }
+            res.Outputs["raw"] = (double)word;
+            return res;
+        }
+    }
+}
