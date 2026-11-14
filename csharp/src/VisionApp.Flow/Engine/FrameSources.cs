@@ -27,5 +27,10 @@ namespace VisionApp.Flow.Engine
         public static Func<object, System.Drawing.Bitmap> ToBitmap { get; set; }
         /// <summary>Đọc 1 file ảnh thành FrameInput (null nếu bản build không có VisionPro) — dùng cho node "Ảnh từ file".</summary>
         public static Func<string, FrameInput> LoadFile { get; set; }
+        /// <summary>
+        /// Chụp một ảnh từ camera theo mã (CAM1…CAM4) — node "Nguồn ảnh" chọn camera. App gán (camera thật / giả lập);
+        /// null thì node dùng ảnh của lần chạy (FrameInput truyền vào engine).
+        /// </summary>
+        public static Func<string, FrameInput> Grab { get; set; }
     }
 }

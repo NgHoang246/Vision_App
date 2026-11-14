@@ -68,6 +68,7 @@ namespace VisionApp.Flow.Engine
             NodeResult res;
             try { res = Execute(run.Document, node, run.Results, run.Frame, run.HoldImage); }
             catch (Exception ex) { res = NodeResult.Of(NodeStatus.Error, "Lỗi: " + ex.Message); }
+            ApplyChecks(node, res);
             if (res.Ms <= 0 && res.Status != NodeStatus.Skipped && res.Status != NodeStatus.Disabled)
                 res.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
             run.Results[id] = res;
@@ -83,8 +84,45 @@ namespace VisionApp.Flow.Engine
             return run;
         }
 
+        /// <summary>Kiểm tra min / max theo cổng ra của node (FlowNode.Checks); ngoài khoảng → NG, ghi dòng chi tiết.</summary>
+        public static void ApplyChecks(FlowNode node, NodeResult res)
+        {
+            if (node?.Checks == null || node.Checks.Count == 0 || res == null) return;
+            if (res.Status != NodeStatus.Ok && res.Status != NodeStatus.Ng) return;
+            foreach (var kv in node.Checks)
+            {
+                var c = kv.Value;
+                if (c == null || !c.On) continue;
+                var v = CheckValue(res.Output(kv.Key));
+                var pass = v.HasValue && v.Value >= c.Min && v.Value <= c.Max;
+                res.Details.Add(new DetailLine(pass, v.HasValue
+                    ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} = {1:0.###} (cho phép {2:0.###} … {3:0.###})", kv.Key, v.Value, c.Min, c.Max)
+                    : $"{kv.Key}: không có giá trị"));
+                if (!pass) res.Status = NodeStatus.Ng;
+            }
+        }
+
+        private static double? CheckValue(object v)
+        {
+            switch (v)
+            {
+                case null: return null;
+                case bool b: return b ? 1 : 0;
+                case string s: return double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (double?)null;
+                case System.Collections.ICollection c: return c.Count;
+                default:
+                    try { return System.Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); }
+                    catch { return null; }
+            }
+        }
+
+        /// <summary>Module chỉ có bản giả lập ("vm:…") — không tính vào kết luận OK/NG.</summary>
+        public static bool IsPlaceholder(FlowNode n) => n.Type != null && n.Type.StartsWith("vm:", System.StringComparison.Ordinal);
+
         public static FlowVerdict VerdictOf(FlowDocument d, IDictionary<string, NodeResult> results)
         {
+            // Flow kiểu VisionMaster (không có node Kết quả): kết luận theo trạng thái các module đã chạy
+            if (!d.Nodes.Any(n => n.Type == "result")) return VerdictOfModules(d, results);
             bool ok = false, ng = false, err = false;
             foreach (var n in d.Nodes)
             {
@@ -96,6 +134,20 @@ namespace VisionApp.Flow.Engine
                 if (r.Status == NodeStatus.Error) err = true;
             }
             return ng ? FlowVerdict.Ng : ok ? FlowVerdict.Ok : err ? FlowVerdict.Error : FlowVerdict.None;
+        }
+
+        /// <summary>Có lỗi → LỖI; có NG → NG; có module chạy OK → OK; không gì chạy → None. Bỏ qua module giả lập / tắt / bỏ qua.</summary>
+        public static FlowVerdict VerdictOfModules(FlowDocument d, IDictionary<string, NodeResult> results)
+        {
+            bool ok = false, ng = false, err = false;
+            foreach (var n in d.Nodes)
+            {
+                if (n.Disabled || IsPlaceholder(n) || !results.TryGetValue(n.Id, out var r)) continue;
+                if (r.Status == NodeStatus.Error) err = true;
+                else if (r.Status == NodeStatus.Ng) ng = true;
+                else if (r.Status == NodeStatus.Ok) ok = true;
+            }
+            return err ? FlowVerdict.Error : ng ? FlowVerdict.Ng : ok ? FlowVerdict.Ok : FlowVerdict.None;
         }
 
         private NodeResult Execute(FlowDocument d, FlowNode n, IDictionary<string, NodeResult> R, FrameInput frame, bool holdImage)

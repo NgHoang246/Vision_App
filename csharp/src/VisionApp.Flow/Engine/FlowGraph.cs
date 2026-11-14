@@ -7,14 +7,18 @@ namespace VisionApp.Flow.Engine
 {
     public static class FlowGraph
     {
+        /// <summary>Mọi ràng buộc thứ tự: dây dữ liệu và dây thứ tự (VisionMaster).</summary>
+        public static IEnumerable<(string From, string To)> Deps(FlowDocument d) =>
+            d.Links.Select(l => (l.FromNode, l.ToNode)).Concat((d.Sequence ?? new List<FlowEdge>()).Select(e => (e.From, e.To)));
+
         /// <summary>Thứ tự chạy (topological sort). Node cùng mức sắp theo vị trí trái → phải, trên → dưới.</summary>
         public static List<string> Order(FlowDocument d, ISet<string> subset = null)
         {
             var ids = d.Nodes.Where(n => subset == null || subset.Contains(n.Id)).Select(n => n.Id).ToList();
             var set = new HashSet<string>(ids);
             var indeg = ids.ToDictionary(i => i, _ => 0);
-            foreach (var l in d.Links)
-                if (set.Contains(l.FromNode) && set.Contains(l.ToNode)) indeg[l.ToNode]++;
+            var deps = Deps(d).Where(e => set.Contains(e.From) && set.Contains(e.To)).ToList();
+            foreach (var e in deps) indeg[e.To]++;
             double Pos(string id) { var n = d.Find(id); return n.X * 10000 + n.Y; }
             var queue = ids.Where(i => indeg[i] == 0).OrderBy(Pos).ToList();
             var order = new List<string>();
@@ -23,8 +27,8 @@ namespace VisionApp.Flow.Engine
                 var i = queue[0];
                 queue.RemoveAt(0);
                 order.Add(i);
-                foreach (var l in d.Links.Where(l => l.FromNode == i && set.Contains(l.ToNode)))
-                    if (--indeg[l.ToNode] == 0) { queue.Add(l.ToNode); queue = queue.OrderBy(Pos).ToList(); }
+                foreach (var e in deps.Where(e => e.From == i))
+                    if (--indeg[e.To] == 0) { queue.Add(e.To); queue = queue.OrderBy(Pos).ToList(); }
             }
             return order;
         }
@@ -39,7 +43,7 @@ namespace VisionApp.Flow.Engine
                 var x = stack.Pop();
                 if (x == to) return true;
                 if (!seen.Add(x)) continue;
-                foreach (var l in d.Links.Where(l => l.FromNode == x)) stack.Push(l.ToNode);
+                foreach (var e in Deps(d).Where(e => e.From == x)) stack.Push(e.To);
             }
             return false;
         }
@@ -51,8 +55,8 @@ namespace VisionApp.Flow.Engine
             while (stack.Count > 0)
             {
                 var x = stack.Pop();
-                foreach (var l in d.Links.Where(l => l.ToNode == x))
-                    if (seen.Add(l.FromNode)) stack.Push(l.FromNode);
+                foreach (var e in Deps(d).Where(e => e.To == x))
+                    if (seen.Add(e.From)) stack.Push(e.From);
             }
             return seen;
         }

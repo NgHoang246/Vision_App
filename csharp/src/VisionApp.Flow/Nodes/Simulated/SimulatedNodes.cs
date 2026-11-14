@@ -27,19 +27,40 @@ namespace VisionApp.Flow.Nodes.Simulated
             new PortSpec("img", "Ảnh", PortType.Image),
             new PortSpec("bright", "Độ sáng TB", PortType.Number),
         };
+        public const string RunFrame = "Ảnh của lần chạy";
+
         public override IReadOnlyList<ParamSpec> Params { get; } = new[]
         {
+            new ParamSpec("cam", "Camera", ParamKind.Choice, RunFrame, null, RunFrame, "CAM1", "CAM2", "CAM3", "CAM4"),
             new ParamSpec("exposure", "Exposure", ParamKind.Number, "800", "µs"),
             new ParamSpec("gain", "Gain", ParamKind.Number, "2", "dB"),
             new ParamSpec("trigger", "Trigger", ParamKind.Choice, "PLC (Ethernet)", null, "PLC (Ethernet)", "Phần mềm"),
         };
         public override string Describe(FlowNode n) => $"Exposure {ParamDisplay(n, "exposure")} µs · {ParamDisplay(n, "trigger")}";
 
+        /// <summary>Camera node chọn ("CAM1"…); null = dùng ảnh của lần chạy (flow cũ / kênh sản xuất đã chụp sẵn).</summary>
+        public static string CameraOf(FlowNode n) =>
+            n.Params.TryGetValue("cam", out var c) && c != null && c.StartsWith("CAM", StringComparison.OrdinalIgnoreCase) ? c : null;
+
+        /// <summary>
+        /// Ảnh cho node: chụp từ camera đã chọn qua <see cref="FrameImaging.Grab"/> (khi app có gán), ngược lại là ảnh của lần chạy.
+        /// Ném lỗi nếu chụp không được.
+        /// </summary>
+        public static FrameInput Source(NodeContext ctx)
+        {
+            var cam = CameraOf(ctx.Node);
+            if (cam == null || FrameImaging.Grab == null) return ctx.Frame;
+            return FrameImaging.Grab(cam) ?? throw new InvalidOperationException($"{cam}: không chụp được ảnh");
+        }
+
         public override NodeResult Execute(NodeContext ctx)
         {
             var r = ctx.Random();
-            var res = NodeResult.Of(NodeStatus.Ok, $"{ctx.Frame.Width}×{ctx.Frame.Height} · Mono8", Sim.Ms(r, 11));
-            res.Outputs["img"] = ctx.Frame;
+            FrameInput frame;
+            try { frame = Source(ctx); }
+            catch (Exception ex) { return NodeResult.Of(NodeStatus.Error, ex.Message); }
+            var res = NodeResult.Of(NodeStatus.Ok, $"{frame.Width}×{frame.Height} · Mono8" + (CameraOf(ctx.Node) is string c ? " · " + c : ""), Sim.Ms(r, 11));
+            res.Outputs["img"] = frame;
             res.Outputs["bright"] = Math.Round(124 + r.NextDouble() * 9, 1);
             return res;
         }

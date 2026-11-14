@@ -13,6 +13,11 @@ namespace VisionApp.Flow.Model
         public string CameraId { get; set; } = "";
         public List<FlowNode> Nodes { get; set; } = new List<FlowNode>();
         public List<FlowLink> Links { get; set; } = new List<FlowLink>();
+        /// <summary>
+        /// Dây thứ tự kiểu VisionMaster (chỉ quyết định thứ tự chạy, không mang dữ liệu). Dữ liệu vẫn đi qua <see cref="Links"/>.
+        /// Flow cũ không có danh sách này.
+        /// </summary>
+        public List<FlowEdge> Sequence { get; set; } = new List<FlowEdge>();
 
         public FlowNode Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
 
@@ -36,6 +41,23 @@ namespace VisionApp.Flow.Model
         public JoinMode Join { get; set; } = JoinMode.And;
         public bool Disabled { get; set; }
         public bool Breakpoint { get; set; }
+        /// <summary>Kiểm tra kết quả theo cổng ra (bật / min / max): ngoài khoảng thì node thành NG.</summary>
+        public Dictionary<string, OutputCheck> Checks { get; set; } = new Dictionary<string, OutputCheck>();
+    }
+
+    /// <summary>Dây thứ tự: <see cref="To"/> chạy sau <see cref="From"/>.</summary>
+    public sealed class FlowEdge
+    {
+        public string From { get; set; }
+        public string To { get; set; }
+    }
+
+    /// <summary>Khoảng cho phép của một cổng ra số (Bool tính 1 / 0, danh sách tính số phần tử).</summary>
+    public sealed class OutputCheck
+    {
+        public bool On { get; set; } = true;
+        public double Min { get; set; }
+        public double Max { get; set; }
     }
 
     public sealed class FlowLink

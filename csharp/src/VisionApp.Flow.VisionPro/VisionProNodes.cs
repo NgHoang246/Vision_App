@@ -160,8 +160,13 @@ namespace VisionApp.Flow.VisionPro
         /// </summary>
         public override NodeResult Execute(NodeContext ctx)
         {
-            if (!(ctx.Frame.Image is ICogImage img)) return _sim.Execute(ctx); // ảnh giả lập → dùng bản giả lập
-            var res = NodeResult.Of(NodeStatus.Ok, $"{img.Width}×{img.Height} · {img.GetType().Name.Replace("CogImage", "")}");
+            // Node chọn camera (CAM1…) thì tự chụp; không chọn thì dùng ảnh của lần chạy như trước
+            FrameInput frame;
+            try { frame = Nodes.Simulated.SimCameraNode.Source(ctx); }
+            catch (Exception ex) { return NodeResult.Of(NodeStatus.Error, ex.Message); }
+            if (!(frame?.Image is ICogImage img)) return _sim.Execute(ctx); // ảnh giả lập → dùng bản giả lập
+            var cam = Nodes.Simulated.SimCameraNode.CameraOf(ctx.Node);
+            var res = NodeResult.Of(NodeStatus.Ok, $"{img.Width}×{img.Height} · {img.GetType().Name.Replace("CogImage", "")}" + (cam != null ? " · " + cam : ""));
             res.Outputs["img"] = img;
             return res;
         }
