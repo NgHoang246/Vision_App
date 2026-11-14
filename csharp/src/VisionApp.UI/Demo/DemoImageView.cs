@@ -33,6 +33,9 @@ namespace VisionApp.UI.Demo
         public Action<string, string> OnTool;
         public Action OnRoi;
         public Action<IDRoiHolder, DRoi> OnRoiDone;
+        /// <summary>Được sửa ROI không (null: luôn được). Không được thì kéo trên ảnh chỉ di chuyển ảnh.</summary>
+        public Func<bool> CanEditRoi;
+        private bool RoiEditable => CanEditRoi == null || CanEditRoi();
 
         public double S = 1, Ox, Oy;
         public string Tool = "pointer", NewShape = "rect";
@@ -107,11 +110,12 @@ namespace VisionApp.UI.Demo
             else if (e.ChangedButton == MouseButton.Left && Tool == "roi")
             {
                 if (n == null) { DemoApp.Toast("Chọn một module có ROI (và đang ở chế độ Vẽ) trước"); return; }
+                if (!RoiEditable) { DemoApp.Toast(DemoApp.I?.ReadOnlyReason ?? "Chỉ xem"); SetTool("pointer"); return; }
                 var a = ToImg(p); d = new Drag { K = "new", A = a, B = a, N = n };
             }
             else if (e.ChangedButton == MouseButton.Left)
             {
-                var h = HitRoi(p);
+                var h = RoiEditable ? HitRoi(p) : null;
                 d = h != null ? new Drag { K = "roi", H = h, St = ToImg(p), R0 = n.Roi.Clone(), N = n } : pan;
             }
             if (d == null) return;
@@ -128,7 +132,7 @@ namespace VisionApp.UI.Demo
             {
                 if (Tool == "pointer")
                 {
-                    var h = HitRoi(p);
+                    var h = RoiEditable ? HitRoi(p) : null;
                     Cursor = h as string == "move" ? Cursors.SizeAll : h is int i ? (i == 0 || i == 2 ? Cursors.SizeNWSE : Cursors.SizeNESW) : Cursors.Arrow;
                 }
                 var a = ToImg(p);

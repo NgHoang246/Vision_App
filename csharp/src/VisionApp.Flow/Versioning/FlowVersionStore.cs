@@ -36,11 +36,17 @@ namespace VisionApp.Flow.Versioning
             return d;
         }
 
+        /// <summary>Thư mục của luồng, không tạo mới (chỉ để đọc / kiểm tra).</summary>
+        private string Peek(string recipe, string camera) => Path.Combine(Root, Safe(recipe), Safe(camera));
+
+        /// <summary>Luồng có bản nháp đã lưu (draft.flow.json) không.</summary>
+        public bool HasDraft(string recipe, string camera) => File.Exists(Path.Combine(Peek(recipe, camera), "draft.flow.json"));
+
         private static string Safe(string s) => string.Concat((s ?? "_").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
         public FlowVersionInfo Active(string recipe, string camera)
         {
-            var p = Path.Combine(Dir(recipe, camera), "active.json");
+            var p = Path.Combine(Peek(recipe, camera), "active.json");
             if (!File.Exists(p)) return null;
             var v = JsonConvert.DeserializeObject<Dictionary<string, int>>(File.ReadAllText(p))["version"];
             return Meta(recipe, camera, v);
@@ -48,7 +54,7 @@ namespace VisionApp.Flow.Versioning
 
         public FlowVersionInfo Meta(string recipe, string camera, int version)
         {
-            var p = Path.Combine(Dir(recipe, camera), $"v{version}.meta.json");
+            var p = Path.Combine(Peek(recipe, camera), $"v{version}.meta.json");
             return File.Exists(p) ? JsonConvert.DeserializeObject<FlowVersionInfo>(File.ReadAllText(p)) : null;
         }
 

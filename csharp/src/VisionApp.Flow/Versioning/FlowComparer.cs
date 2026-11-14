@@ -60,10 +60,11 @@ namespace VisionApp.Flow.Versioning
             for (var i = 1; i <= n; i++)
             {
                 if (ct.IsCancellationRequested) { res.Cancelled = true; break; }
-                var frame = source.Get(i);
                 var label = labeled?.Label(i);
-                var rb = engine.RunToEnd(baseDoc, frame);
-                var rd = engine.RunToEnd(draftDoc, frame);
+                // Mỗi bản đọc ảnh riêng: tool có thể sửa ảnh vào (vd Fixture VisionPro thêm hệ tọa độ vào ảnh),
+                // dùng chung một ảnh thì bản chạy sau bị ảnh hưởng bởi bản chạy trước
+                var rb = engine.RunToEnd(baseDoc, source.Get(i));
+                var rd = engine.RunToEnd(draftDoc, source.Get(i));
                 Add(res.Base, rb, label);
                 Add(res.Draft, rd, label);
                 res.Count++;

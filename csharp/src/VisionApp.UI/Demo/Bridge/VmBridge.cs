@@ -36,6 +36,46 @@ namespace VisionApp.UI.Demo.Bridge
         /// <summary>Recipe đang mở (để luồng mới biết thư mục tool của bản nháp).</summary>
         public string Recipe { get; set; }
 
+        // ---------------- trạng thái lưu / phiên bản ----------------
+
+        // Nội dung (JSON FlowDocument) lúc mở / lưu nháp / kích hoạt gần nhất của từng luồng: khác nội dung hiện tại = chưa lưu
+        private readonly Dictionary<string, string> _saved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // So sánh gần nhất của từng luồng, kèm nội dung lúc so sánh (sửa luồng sau đó thì kết quả hết hiệu lực)
+        private readonly Dictionary<string, (string Json, CompareResult Result)> _compare = new Dictionary<string, (string, CompareResult)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Giải pháp mẫu chưa lưu: bỏ mọi thông tin của recipe đang mở.</summary>
+        public void Reset() { Docs.Clear(); _saved.Clear(); _compare.Clear(); Recipe = null; }
+
+        private string Json(DFlow fl) => FlowSerializer.ToJson(ToDocument(fl));
+
+        public void MarkSaved(DFlow fl) => _saved[fl.Id] = Json(fl);
+
+        /// <summary>Luồng có thay đổi chưa lưu nháp (luồng mới chưa lưu lần nào cũng tính là chưa lưu).</summary>
+        public bool IsDirty(DFlow fl) => !_saved.TryGetValue(fl.Id, out var s) || s != Json(fl);
+
+        public void SetCompare(DFlow fl, CompareResult r) => _compare[fl.Id] = (Json(fl), r);
+
+        public CompareResult LastCompare(DFlow fl) =>
+            _compare.TryGetValue(fl.Id, out var c) && c.Json == Json(fl) ? c.Result : null;
+
+        /// <summary>Bản đang chạy của luồng (null: chưa kích hoạt / giải pháp chưa lưu).</summary>
+        public FlowVersionInfo Active(DFlow fl) => Recipe == null ? null : Store.Active(Recipe, fl.Id);
+
+        /// <summary>Chữ phiên bản trên tab luồng: "v3", "v3 → nháp*", "nháp*" (* = chưa lưu) và giải thích đầy đủ.</summary>
+        public (string Short, string Long, bool Running) VersionLabel(DFlow fl)
+        {
+            if (Recipe == null) return ("chưa lưu", "Giải pháp chưa lưu – bấm Lưu để đặt tên recipe", false);
+            var a = Active(fl);
+            var dirty = IsDirty(fl);
+            var star = dirty ? "*" : "";
+            if (a == null)
+                return ("nháp" + star, $"Chưa kích hoạt lần nào · bản nháp v{Store.NextVersion(Recipe, fl.Id)}" + (dirty ? " (có thay đổi chưa lưu)" : ""), false);
+            var draft = dirty || Store.HasDraft(Recipe, fl.Id);
+            var run = $"v{a.Version} đang chạy · kích hoạt {a.ActivatedAt:dd/MM HH:mm} bởi {a.ActivatedBy}" + (string.IsNullOrWhiteSpace(a.Note) ? "" : $" · \"{a.Note}\"");
+            if (!draft) return ($"v{a.Version}", run, true);
+            return ($"v{a.Version} → nháp{star}", run + $"\nĐang sửa bản nháp v{Store.NextVersion(Recipe, fl.Id)}" + (dirty ? " (có thay đổi chưa lưu)" : " (đã lưu nháp, chưa kích hoạt)"), true);
+        }
+
         // ---------------- DFlow → FlowDocument ----------------
 
         /// <summary>
@@ -133,7 +173,7 @@ namespace VisionApp.UI.Demo.Bridge
         /// <summary>Mở mọi luồng của recipe: bản nháp, không có thì bản sao của bản đang chạy.</summary>
         public List<DFlow> LoadRecipe(string recipe)
         {
-            Docs.Clear();
+            Docs.Clear(); _saved.Clear(); _compare.Clear();
             Recipe = recipe;
             var list = new List<DFlow>();
             foreach (var id in RecipeStore.Flows(Store.Root, recipe))
@@ -147,7 +187,9 @@ namespace VisionApp.UI.Demo.Bridge
                 }
                 if (string.IsNullOrEmpty(doc.CameraId)) doc.CameraId = id;
                 if (doc.ToolDir == null) doc.ToolDir = Store.ToolDir(recipe, id, null);
-                list.Add(ToDemo(id, doc));
+                var fl = ToDemo(id, doc);
+                MarkSaved(fl);
+                list.Add(fl);
             }
             return list;
         }
@@ -182,6 +224,7 @@ namespace VisionApp.UI.Demo.Bridge
                 Store.SaveDraft(recipe, fl.Id, doc);
                 Store.PruneDraftTools(recipe, fl.Id, doc.Nodes.Select(n => n.Id)); // xóa node → xóa .vpp của node đó
                 Docs[fl.Id] = doc;
+                MarkSaved(fl);
                 keep.Add(fl.Id);
             }
             var stuck = new List<string>();

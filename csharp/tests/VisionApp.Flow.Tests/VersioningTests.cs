@@ -57,6 +57,27 @@ namespace VisionApp.Flow.Tests
             Assert.All(r.Changes, c => Assert.NotNull(c.DraftCorrect));
         }
 
+        /// <summary>Đếm số lần đọc ảnh: mỗi bản phải chạy trên ảnh đọc riêng (tool VisionPro như Fixture sửa ảnh vào).</summary>
+        private sealed class CountingSource : IFrameSource
+        {
+            private readonly SimulatedFrameSource _inner = new SimulatedFrameSource();
+            public int Gets;
+            public string Name => "đếm";
+            public int Count => 5;
+            public FrameInput Get(int index) { Gets++; return _inner.Get(index); }
+        }
+
+        [Fact]
+        public void Compare_GivesEachVersionItsOwnFrame()
+        {
+            var engine = new FlowEngine(_reg, SampleFlows.Globals());
+            var src = new CountingSource();
+            var r = FlowComparer.Compare(engine, SampleFlows.Cam3(_reg), SampleFlows.Cam3(_reg), src, 5);
+            Assert.Equal(5, r.Count);
+            Assert.Equal(10, src.Gets);
+            Assert.Empty(r.Changes);
+        }
+
         [Fact]
         public void Compare_CanBeCancelled()
         {

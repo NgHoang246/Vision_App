@@ -11,8 +11,16 @@ using VisionApp.Flow.Versioning;
 namespace VisionApp.UI.ViewModels
 {
     // Phiên bản flow: nháp → so sánh → kích hoạt (Plan.md mục 10.11 F4, demo HTML).
-    public sealed partial class FlowEditorViewModel
+    public sealed partial class FlowEditorViewModel : IFlowVersionHost
     {
+        string IFlowVersionHost.FlowLabel => CameraId;
+
+        void IFlowVersionHost.OpenImage(int index)
+        {
+            ImageIndex = index;
+            RunCommand.Execute(null);
+        }
+
         public string Recipe { get; private set; } = "ABC-01";
         public FlowVersionStore Versions { get; private set; }
 

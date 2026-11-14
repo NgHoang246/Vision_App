@@ -14,7 +14,7 @@ namespace VisionApp.UI.Views
     {
         public const int MaxImages = 160;
         public const double FalseAlarmTarget = 0.02;
-        private readonly FlowEditorViewModel _vm;
+        private readonly IFlowVersionHost _vm;
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
 
         private sealed class ChangeItem
@@ -24,16 +24,24 @@ namespace VisionApp.UI.Views
             public Brush Brush { get; set; }
         }
 
-        public CompareWindow(FlowEditorViewModel vm)
+        /// <summary>Mở cửa sổ so sánh (cần có bản đang chạy và bộ ảnh).</summary>
+        public static void Open(Window owner, IFlowVersionHost vm)
+        {
+            if (vm.ActiveInfo == null) { MessageBox.Show(owner, "Luồng chưa có bản đang chạy để so sánh.", "So sánh"); return; }
+            if (vm.FrameSource == null || vm.FrameSource.Count == 0) { MessageBox.Show(owner, "Không có bộ ảnh để so sánh.", "So sánh"); return; }
+            new CompareWindow(vm) { Owner = owner }.Show();
+        }
+
+        public CompareWindow(IFlowVersionHost vm)
         {
             InitializeComponent();
             _vm = vm;
             var a = vm.ActiveInfo;
-            TitleText.Text = $"So sánh v{a?.Version} ↔ v{vm.DraftVersion} nháp · {vm.CameraId}";
+            TitleText.Text = $"So sánh v{a?.Version} ↔ v{vm.DraftVersion} nháp · {vm.FlowLabel}";
             BaseHeader.Text = $"v{a?.Version} đang chạy";
             DraftHeader.Text = $"v{vm.DraftVersion} nháp";
             var labeled = vm.FrameSource is ILabeledFrameSource;
-            SourceText.Text = $"Nguồn ảnh: {vm.FrameSource.Name} · tối đa {Math.Min(MaxImages, vm.ImageCount)} ảnh" +
+            SourceText.Text = $"Nguồn ảnh: {vm.FrameSource.Name} · tối đa {Math.Min(MaxImages, vm.FrameSource.Count)} ảnh" +
                               (labeled ? " · có nhãn OK/NG (golden set)" : " · chưa có nhãn: chỉ liệt kê ảnh đổi kết quả (thêm labels.csv vào thư mục để tính tỉ lệ)");
             Loaded += async (_, __) => await Run();
             Closed += (_, __) => _cts.Cancel();
@@ -101,8 +109,7 @@ namespace VisionApp.UI.Views
         private void OnOpenChange(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (!(ChangesList.SelectedItem is ChangeItem item)) return;
-            _vm.ImageIndex = item.Change.Index;
-            _vm.RunCommand.Execute(null);
+            _vm.OpenImage(item.Change.Index);
             Close();
         }
 

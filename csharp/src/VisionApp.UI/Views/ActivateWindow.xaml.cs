@@ -10,7 +10,7 @@ namespace VisionApp.UI.Views
     /// <summary>Kích hoạt bản nháp (wireframe S4-i): kiểm tra hợp lệ, cảnh báo so sánh, ghi chú bắt buộc, áp dụng ngay / khi đổi ca.</summary>
     public partial class ActivateWindow : Window
     {
-        private readonly FlowEditorViewModel _vm;
+        private readonly IFlowVersionHost _vm;
         private bool _hasErrors;
 
         private sealed class Check
@@ -21,22 +21,22 @@ namespace VisionApp.UI.Views
             public Brush Fg { get; set; }
         }
 
-        private ActivateWindow(FlowEditorViewModel vm)
+        private ActivateWindow(IFlowVersionHost vm)
         {
             InitializeComponent();
             _vm = vm;
-            TitleText.Text = $"Kích hoạt flow {vm.CameraId} · {vm.Recipe} v{vm.DraftVersion}";
+            TitleText.Text = $"Kích hoạt luồng {vm.FlowLabel} · {vm.Recipe} v{vm.DraftVersion}";
             WhoText.Text = $"Người kích hoạt: {AppServices.Session.DisplayText} · ghi vào audit log";
-            NowRadio.Content = $"Ngay (kênh {vm.CameraId} dừng khoảng 1 giây)";
+            NowRadio.Content = $"Ngay (luồng {vm.FlowLabel} dừng khoảng 1 giây)";
             GoButton.Content = $"Kích hoạt v{vm.DraftVersion}";
             BuildChecks();
         }
 
-        /// <summary>Mở cửa sổ kích hoạt; yêu cầu quyền Kỹ sư (Plan.md mục 10.2).</summary>
-        public static void Open(Window owner, FlowEditorViewModel vm)
+        /// <summary>Mở cửa sổ kích hoạt; yêu cầu quyền Kỹ sư (Plan.md mục 10.2). true: đã kích hoạt.</summary>
+        public static bool Open(Window owner, IFlowVersionHost vm)
         {
-            if (!LoginWindow.Ensure(owner, "engineer", "Kích hoạt flow cần quyền Kỹ sư.")) return;
-            new ActivateWindow(vm) { Owner = owner }.ShowDialog();
+            if (!LoginWindow.Ensure(owner, "engineer", "Kích hoạt luồng cần quyền Kỹ sư.")) return false;
+            return new ActivateWindow(vm) { Owner = owner }.ShowDialog() == true;
         }
 
         private void BuildChecks()
@@ -50,9 +50,14 @@ namespace VisionApp.UI.Views
                 Fg = kind == "warn" ? R("WarnBrush") : Brushes.White,
             });
 
-            var rep = FlowValidator.Validate(_vm.Document, _vm.Registry);
+            var doc = _vm.Document;
+            var rep = FlowValidator.Validate(doc, _vm.Registry);
             _hasErrors = !rep.IsValid;
-            if (rep.IsValid) { Add("ok", "Mọi nhánh đều kết thúc bằng node Kết quả"); Add("ok", "Không còn cổng bắt buộc chưa nối"); }
+            if (rep.IsValid)
+            {
+                if (doc.Nodes.Exists(n => n.Type == "result")) Add("ok", "Mọi nhánh đều kết thúc bằng node Kết quả");
+                Add("ok", "Không còn cổng bắt buộc chưa nối");
+            }
             foreach (var e in rep.Errors) Add("ng", e);
             foreach (var w in rep.Warnings) Add("warn", w);
 
@@ -71,7 +76,7 @@ namespace VisionApp.UI.Views
                     if (c.Draft.Recall < c.Base.Recall) Add("warn", $"Bắt lỗi giảm: {c.Base.Recall:P1} → {c.Draft.Recall:P1}");
                 }
             }
-            else Add("ok", "Bản đầu tiên của camera này");
+            else Add("ok", "Bản đầu tiên của luồng này");
             if (_vm.IsDirty) Add("warn", "Có thay đổi chưa lưu nháp — sẽ được kích hoạt theo nội dung đang mở");
 
             Checks.ItemsSource = list;
@@ -84,7 +89,7 @@ namespace VisionApp.UI.Views
         private void OnCompare(object sender, RoutedEventArgs e)
         {
             Close();
-            new CompareWindow(_vm) { Owner = Owner }.Show();
+            CompareWindow.Open(Owner, _vm);
         }
 
         private async void OnGo(object sender, RoutedEventArgs e)

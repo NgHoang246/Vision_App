@@ -64,6 +64,13 @@ namespace VisionApp.Flow.Nodes
             return null;
         }
 
+        /// <summary>
+        /// Đặt ảnh hiện tại của node chế độ thư mục (vị trí từ 0, theo <see cref="ListImages"/>); lần chạy giữ ảnh (HoldImage) kế tiếp
+        /// sẽ đọc đúng ảnh này. Dùng khi mở ảnh đổi kết quả từ cửa sổ So sánh.
+        /// </summary>
+        public static void Seek(string flowId, string nodeId, string path, int index) =>
+            Cursor[$"{flowId}|{nodeId}|{(path ?? "").Trim().Trim('"').ToLowerInvariant()}"] = Math.Max(0, index);
+
         /// <summary>Danh sách file ảnh trong thư mục, sắp theo tên.</summary>
         public static List<string> ListImages(string folder) =>
             Directory.EnumerateFiles(folder)

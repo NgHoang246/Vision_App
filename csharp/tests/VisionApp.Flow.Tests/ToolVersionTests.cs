@@ -19,6 +19,25 @@ namespace VisionApp.Flow.Tests
         private static string TempRoot() => Path.Combine(Path.GetTempPath(), "vatools_" + Guid.NewGuid().ToString("N"));
 
         [Fact]
+        public void Store_ReadOnlyChecks_DoNotCreateFolders_AndHasDraftFollowsActivate()
+        {
+            var root = TempRoot();
+            var store = new FlowVersionStore(root);
+            // Hỏi trạng thái của luồng chưa lưu (nhãn phiên bản trên tab, mỗi giây) không được tạo thư mục rỗng
+            Assert.Null(store.Active("R", "L9"));
+            Assert.False(store.HasDraft("R", "L9"));
+            Assert.False(Directory.Exists(Path.Combine(root, "R", "L9")));
+
+            var doc = new FlowDocument { CameraId = "L1", Nodes = { new FlowNode { Id = "n1", Type = "blob" } } };
+            store.SaveDraft("R", "L1", doc);
+            Assert.True(store.HasDraft("R", "L1"));
+            var v1 = store.Activate("R", "L1", store.LoadDraft("R", "L1"), "eng", "bản đầu", "now");
+            Assert.False(store.HasDraft("R", "L1"));
+            Assert.Equal(v1.Version, store.Active("R", "L1").Version);
+            Assert.Equal(2, store.NextVersion("R", "L1"));
+        }
+
+        [Fact]
         public void Store_AssignsToolDirs_CopiesOnActivate_AndDraftFrom()
         {
             var root = TempRoot();

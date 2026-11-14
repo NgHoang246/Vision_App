@@ -54,11 +54,12 @@ namespace VisionApp.UI.Demo
             W.PreviewKeyDown += OnKey;
             W.LegacyBack.Click += (_, __) => ShowLegacy(null);
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); };
+            t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); UpdVersionLabels(); };
             t.Start();
             Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
             Eng = new Bridge.EngineRun();
             W.Closed += (_, __) => Eng.CloseCameras();
+            HookSession();
             LoadRecipe(string.IsNullOrWhiteSpace(DemoSettings.Cur.Recipe) ? "ABC-01" : DemoSettings.Cur.Recipe);
             var test = Environment.GetEnvironmentVariable("VISIONAPP_UI_TEST");
             if (string.IsNullOrEmpty(test)) { if (!DemoSettings.Cur.NoWelcome) WelcomeWin(); }
@@ -142,7 +143,7 @@ namespace VisionApp.UI.Demo
         public void LoadSolution(string kind)
         {
             ClosePanel(null); CloseAllWins();
-            Recipe = null;
+            Recipe = null; Bridge?.Reset();
             Sol = new DSolution { Name = kind == "demo" ? "Giải pháp mẫu (chưa lưu)" : "Giải pháp mới (chưa lưu)" };
             Sol.Flows.Add(DSolution.MkFlow("Luồng 1"));
             if (kind == "demo") { SeedFlow(Sol.Flows[0], "demo"); var f2 = DSolution.MkFlow("Luồng 2"); Sol.Flows.Add(f2); SeedFlow(f2, "recog", 2); }
@@ -198,18 +199,13 @@ namespace VisionApp.UI.Demo
         }
 
         public void PushUndo() { _undo.Push(Snap()); _redo.Clear(); }
-        public void Undo() { if (_undo.Count == 0) { Toast("Không còn thao tác để hoàn tác"); return; } _redo.Push(Snap()); Restore(_undo.Pop()); Toast("Đã hoàn tác"); }
-        public void Redo() { if (_redo.Count == 0) { Toast("Không còn thao tác để làm lại"); return; } _undo.Push(Snap()); Restore(_redo.Pop()); Toast("Đã làm lại"); }
-
-        public bool CanEdit()
-        {
-            if (Sol.Locked) { Toast("Giải pháp đang khóa – bấm “Khóa” để mở khóa chỉnh sửa"); return false; }
-            return true;
-        }
+        public void Undo() { if (!CanEdit()) return; if (_undo.Count == 0) { Toast("Không còn thao tác để hoàn tác"); return; } _redo.Push(Snap()); Restore(_undo.Pop()); Toast("Đã hoàn tác"); }
+        public void Redo() { if (!CanEdit()) return; if (_redo.Count == 0) { Toast("Không còn thao tác để làm lại"); return; } _undo.Push(Snap()); Restore(_redo.Pop()); Toast("Đã làm lại"); }
 
         /// <summary>Lưu bản nháp mọi luồng của recipe (Lưu thành… / giải pháp chưa có tên: hỏi tên recipe).</summary>
         public void SaveFile(bool ask = false)
         {
+            if (!Views.LoginWindow.Ensure(W, "engineer", "Lưu giải pháp cần quyền Kỹ sư.")) return;
             if (Recipe != null && !ask) { SaveRecipe(); return; }
             Prompt("Lưu giải pháp", "Tên giải pháp (recipe, vd mã sản phẩm)", Recipe ?? "", v =>
             {
@@ -231,6 +227,7 @@ namespace VisionApp.UI.Demo
                 Sol.Name = Recipe; UpdTitle();
                 DemoSettings.Cur.Recipe = Recipe; DemoSettings.Save();
                 Log($"Lưu bản nháp {Sol.Flows.Count} luồng · giải pháp {Recipe}");
+                UpdVersionLabels();
                 Toast($"Đã lưu bản nháp · {Recipe} · {Sol.Flows.Count} luồng" + (stuck.Count > 0 ? $" · {string.Join(", ", stuck)} đã kích hoạt nên vẫn giữ bản đang chạy" : ""));
             }
             catch (Exception ex) { Toast("Không lưu được: " + ex.Message); }
@@ -260,7 +257,7 @@ namespace VisionApp.UI.Demo
         private void UpdEmpty() => W.EmptyHint.Visibility = Sol.F.Nodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         private TextBlock _title;
-        private void UpdTitle() { if (_title != null) _title.Text = $"{Sol.Name} — {Sol.F.Name}{(Sol.Locked ? " · đã khóa" : "")}"; }
+        private void UpdTitle() { if (_title != null) _title.Text = $"{Sol.Name} — {Sol.F.Name}{(Sol.Locked ? " · đã khóa" : !AppServices.Session.AtLeast("engineer") ? " · chỉ xem" : "")}"; }
 
         public void Select(DNode n)
         {
@@ -567,7 +564,8 @@ namespace VisionApp.UI.Demo
 
         private void ToggleLock()
         {
-            Sol.Locked = !Sol.Locked; UpdRunUI(); UpdTitle();
+            if (!Views.LoginWindow.Ensure(W, "engineer", "Khóa / mở khóa giải pháp cần quyền Kỹ sư.")) return;
+            Sol.Locked = !Sol.Locked; OnSessionChanged();
             Toast(Sol.Locked ? "Đã khóa giải pháp – chỉ chạy, không chỉnh sửa" : "Đã mở khóa giải pháp");
         }
 
@@ -710,7 +708,7 @@ namespace VisionApp.UI.Demo
                 _flowTabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 0) };
                 h.Children.Add(_flowTabs);
             }
-            _flowTabs.Children.Clear();
+            _flowTabs.Children.Clear(); _verLabels.Clear();
             for (var i = 0; i < Sol.Flows.Count; i++)
             {
                 var idx = i; var f = Sol.Flows[i]; var on = i == Sol.Cur;
@@ -722,15 +720,15 @@ namespace VisionApp.UI.Demo
                 {
                     Padding = new Thickness(10, 0, 4, 0), BorderThickness = new Thickness(0, 0, 0, 2), BorderBrush = on ? Accent : Brushes.Transparent,
                     Background = on ? new SolidColorBrush(Color.FromArgb(10, 255, 255, 255)) : Brushes.Transparent, Cursor = Cursors.Hand,
-                    ToolTip = "Chuột phải: menu luồng · Double-click: đổi tên", Child = HStack(name, run, loop),
                 };
+                tab.Child = HStack(name, VersionTag(f, tab), run, loop);
                 tab.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) RenameFlow(f); else if (idx != Sol.Cur) SwitchFlow(idx); };
                 tab.MouseRightButtonUp += (_, e) => { FlowMenu(f); e.Handled = true; };
                 _flowTabs.Children.Add(tab);
             }
             var add = IconBtn("plus", "Thêm luồng", AddFlow); add.VerticalAlignment = VerticalAlignment.Center;
             _flowTabs.Children.Add(add);
-            UpdTitle();
+            UpdTitle(); UpdVersionLabels();
         }
 
         public void SwitchFlow(int i)
@@ -767,6 +765,10 @@ namespace VisionApp.UI.Demo
 
         private void FlowMenu(DFlow f) => ShowMenu(new[]
         {
+            new MI { Hd = Bridge.VersionLabel(f).Long.Split('\n')[0] },
+            new MI { T = "Kích hoạt…", Icon = "check", Dis = Recipe == null, Fn = () => ActivateFlow(f) },
+            new MI { T = "So sánh với bản đang chạy…", Icon = "stats", Dis = Bridge.Active(f) == null, Fn = () => CompareFlow(f) },
+            MI.S,
             new MI { T = "Xuất luồng", Icon = "save", Fn = () =>
                 {
                     var dlg = new SaveFileDialog { Filter = "Luồng (*.vflow)|*.vflow", FileName = f.Name + ".vflow" };
@@ -790,9 +792,9 @@ namespace VisionApp.UI.Demo
                 } },
             MI.S,
             new MI { T = $"Khoảng chạy liên tục: {f.Interval} ms", Icon = "clock", Fn = () =>
-                Prompt("Khoảng chạy liên tục", "Khoảng nghỉ giữa 2 lần chạy (ms)", f.Interval.ToString(), v => { if (int.TryParse(v, out var ms)) f.Interval = Math.Max(0, ms); }) },
-            new MI { T = "Dừng luồng khi gặp NG", Check = f.StopOnNG, Fn = () => { f.StopOnNG = !f.StopOnNG; Toast(f.StopOnNG ? "Luồng sẽ dừng tại module NG đầu tiên" : "Luồng chạy hết dù có NG"); } },
-            new MI { T = f.Enabled ? "Tắt luồng" : "Bật luồng", Icon = f.Enabled ? "stop" : "play", Fn = () => { f.Enabled = !f.Enabled; RenderTabs(); RenderFov(); UpdStatus(); } },
+                { if (CanEdit()) Prompt("Khoảng chạy liên tục", "Khoảng nghỉ giữa 2 lần chạy (ms)", f.Interval.ToString(), v => { if (int.TryParse(v, out var ms)) f.Interval = Math.Max(0, ms); }); } },
+            new MI { T = "Dừng luồng khi gặp NG", Check = f.StopOnNG, Fn = () => { if (!CanEdit()) return; f.StopOnNG = !f.StopOnNG; Toast(f.StopOnNG ? "Luồng sẽ dừng tại module NG đầu tiên" : "Luồng chạy hết dù có NG"); } },
+            new MI { T = f.Enabled ? "Tắt luồng" : "Bật luồng", Icon = f.Enabled ? "stop" : "play", Fn = () => { if (!CanEdit()) return; f.Enabled = !f.Enabled; RenderTabs(); RenderFov(); UpdStatus(); } },
             MI.S,
             new MI { T = "Đổi tên", K = "Double-click", Icon = "edit", Fn = () => RenameFlow(f) },
         });
@@ -811,7 +813,7 @@ namespace VisionApp.UI.Demo
                 var body = HStack(IconBtn("play", "Chạy một lần", () => RunOnce(new List<DFlow> { f })), IconBtn("playLoop", "Chạy liên tục", () => RunLoop(new List<DFlow> { f })), Sep(18), Txt($"{f.Nodes.Count} module", 12, Muted));
                 body.Margin = new Thickness(10);
                 var foot = new DockPanel { Margin = new Thickness(10, 8, 10, 8) };
-                var swt = Switch(f.Enabled, v => { f.Enabled = v; RenderTabs(); UpdStatus(); });
+                var swt = Switch(f.Enabled, v => { if (!CanEdit()) { RenderFov(); return; } f.Enabled = v; RenderTabs(); UpdStatus(); });
                 DockPanel.SetDock(swt, Dock.Right); foot.Children.Add(swt);
                 foot.Children.Add(Txt($"{f.Runs} lần\n{(f.LastMs ?? 0):0.00} ms", 12, Muted, wrap: true));
                 box.Children.Add(new Border

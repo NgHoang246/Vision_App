@@ -95,6 +95,7 @@ namespace VisionApp.UI.Demo
                 OnZoom = s => _imgZoom.Text = Math.Round(s * 100) + "%",
                 OnTool = (t, sh) => { foreach (var kv in _toolBtns) kv.Value.IsChecked = t == "roi" ? kv.Key == (sh == "circle" ? "roic" : "roi") : kv.Key == t; },
                 OnRoi = UpdPanelRoi,
+                CanEditRoi = () => EditAllowed,
                 OnRoiDone = (n, old) => { if (RealRoiDone(n)) return; var cur = n.Roi; n.Roi = old; PushUndo(); n.Roi = cur; UpdPanelRoi(); },
             };
             wrap.Children.Add(View);

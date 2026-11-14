@@ -1,4 +1,4 @@
-# Handoff — Vision App (cập nhật 2026-11-15)
+# Handoff — Vision App (cập nhật 2026-11-15, sau bước F)
 
 File này tóm tắt trạng thái dự án để bắt đầu session mới. Đọc kèm [Plan.md](Plan.md) (mục 10.11, 10.12) và [csharp/README.md](../csharp/README.md).
 
@@ -7,12 +7,8 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 - **Đang làm:** nối engine thật vào giao diện kiểu VisionMaster (`csharp/src/VisionApp.UI/Demo/`).
   - Plan đã duyệt: `C:\Users\hnguy\.claude\plans\b-y-gi-1-l-curried-matsumoto.md` (7 bước A–G).
   - Nhánh git **`vm-engine`**, mỗi bước một commit; `main` còn ở trước khi nối engine.
-- **Đã xong A–E** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **88 test đạt**.
+- **Đã xong A–F** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **90 test đạt**.
 - **Việc tiếp theo:**
-  - **Bước F — Kích hoạt / So sánh / Khóa / phân quyền trên màn mới:**
-    - Menu tab Luồng: "Kích hoạt…", "So sánh…". Dùng lại `Views/ActivateWindow` + `CompareWindow`; cần adapter vì 2 cửa sổ này nhận `FlowEditorViewModel`. Gọi `FlowVersionStore.Activate` với `Bridge.Docs[luồng]` (ToolDir = draft → tool tự chép sang vN).
-    - Hiện phiên bản đang chạy / "bản nháp chưa lưu" trên tab.
-    - Khóa giải pháp + sửa tham số cần quyền Kỹ sư (`AppServices.Session.User.AtLeast("engineer")`, `LoginWindow.Ensure`); kiểm tra cả trong hộp tham số và khi kéo ROI.
   - **Bước G — Thiết bị + sản xuất:**
     - Cửa sổ Camera / Giao tiếp / Trigger đọc / ghi `AppServices.Devices` (devices.json, PlcSettings).
     - Kênh sản xuất theo camera: PLC trigger CAMn → chạy mọi luồng đang bật có Nguồn ảnh = CAMn trên cùng một ảnh, kết luận gộp ghi thanh ghi CAMn (dùng lại `PlcService`, `RunViewModel.Publish`, bộ đếm).
@@ -143,14 +139,22 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - C: `.vpp` theo bản (draft/tools, vN/tools; sửa lỗi #1), biến toàn cục `Flows/<recipe>/globals.json`.
     - D: chạy bằng FlowEngine thật, ảnh thật, kết quả / đồ họa / lịch sử (Bridge/EngineRun, ResultAdapter).
     - E: hộp tham số của module thật đọc / ghi ToolSettings (đầu vào, tiêu chí, tham số tool, vùng ROI nhiều vùng, Train, Checks, Nâng cao…) — `Demo/DemoApp.Panel.Real.cs`.
+    - F (2026-11-15, đã thử trên app thật):
+      - Chuột phải tab luồng: dòng phiên bản, "Kích hoạt…", "So sánh với bản đang chạy…". `ActivateWindow` / `CompareWindow` nhận `ViewModels/IFlowVersionHost` (FlowEditorViewModel cũ và `Demo/Bridge/VmVersionHost` cùng cài đặt).
+      - Kích hoạt ghi vN + chép draft/tools → vN/tools, ghi audit. So sánh: bộ ảnh = thư mục của module "Ảnh từ file" (chế độ một file: thư mục chứa file), luồng dùng camera thì hỏi chọn thư mục; module Nguồn ảnh của hai bản đổi thành "ảnh của lần chạy". Bấm đúp ảnh đổi kết quả: nhảy tới ảnh đó (`ImageFileNode.Seek`) và chạy lại luồng — **chưa thử trên app**.
+      - Tab hiện phiên bản: "v2" (xanh, đang chạy, không có nháp), "v2 → nháp*", "nháp*" (* = chưa lưu; so JSON FlowDocument với lần mở / lưu / kích hoạt gần nhất, `VmBridge.IsDirty`). Cập nhật mỗi giây.
+      - Phân quyền (`DemoApp.Versions.cs`): sửa / lưu / khóa / hoàn tác cần Kỹ sư (`CanEdit` mở đăng nhập; giữa thao tác chuột thì chỉ báo). Chưa đủ quyền hoặc đang khóa: không kéo module / nối dây / sửa ROI; hộp tham số ở chế độ chỉ xem (dải vàng + nút Đăng nhập / Mở khóa, vẫn Thực thi được). Đổi người dùng / tự đăng xuất → hộp tham số dựng lại theo quyền mới.
+      - Sửa lỗi cũ của `FlowComparer`: hai bản dùng chung một ảnh, Fixture VisionPro của bản chạy trước sửa ảnh làm bản sau ra LỖI → mỗi bản đọc ảnh riêng.
+      - `FlowVersionStore.Active` / `Meta` / `HasDraft` không tạo thư mục rỗng nữa (trước đây hỏi trạng thái là tạo `Flows/<recipe>/<luồng>` rỗng — dữ liệu thật của người dùng có `ABC-01/CAM1`, `CAM2` rỗng vì vậy).
   - **Còn lại:**
-    - F: Kích hoạt / So sánh / Khóa / phân quyền trên màn mới.
     - G: cửa sổ Camera / Giao tiếp / Trigger thật, sản xuất theo trigger PLC (kênh theo camera chạy mọi luồng dùng camera đó), Vận hành, thanh trạng thái, node ghi PLC.
   - **Hạn chế đang biết:**
     - ROI trên khung ảnh chỉ chữ nhật thẳng / tròn; góc xoay nhập số.
     - Camera trong màn chỉnh mở riêng (`EngineRun`), có thể tranh chấp MVS với kênh sản xuất cũ — xử lý ở G.
     - Undo không bao gồm thay đổi trong tool.
-  - Test: 88 đạt.
+    - Thay đổi chỉ nằm trong tool (.vpp, ghi ngay vào draft/tools) không làm tab hiện "*".
+    - Trạng thái Khóa chưa lưu theo recipe (mở lại app là mở khóa).
+  - Test: 90 đạt.
 
 ## 4. Lỗi / việc còn tồn
 

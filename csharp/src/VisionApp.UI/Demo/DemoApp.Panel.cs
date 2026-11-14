@@ -247,6 +247,22 @@ namespace VisionApp.UI.Demo
                 var adv = Btn("Nâng cao…", RealAdvanced, small: true); adv.ToolTip = "Mở editor VisionPro gốc (tham số chưa có trong hộp)"; adv.Margin = new Thickness(0, 0, 8, 0);
                 btns.Children.Insert(0, adv);
             }
+            // Chỉ xem (khóa / chưa đủ quyền Kỹ sư): vẫn Thực thi / xem kết quả, không sửa tham số
+            Border roBar = null;
+            if (!EditAllowed)
+            {
+                pages.IsEnabled = false;
+                foreach (var b in btns.Children.OfType<Button>().Where(b => b != cont && b != exec)) b.IsEnabled = false;
+                var unlock = Btn(Sol.Locked ? "Mở khóa" : "Đăng nhập…", () =>
+                {
+                    if (Sol.Locked) ToggleLock();
+                    else if (Views.LoginWindow.Ensure(W, "engineer", "Sửa tham số cần quyền Kỹ sư.")) OnSessionChanged();
+                }, small: true);
+                var rd = new DockPanel { Margin = new Thickness(12, 0, 12, 0) };
+                DockPanel.SetDock(unlock, Dock.Right); rd.Children.Add(unlock);
+                var why = Txt(ReadOnlyReason, 12, Hex("#E0B050")); why.VerticalAlignment = VerticalAlignment.Center; rd.Children.Add(why);
+                roBar = new Border { Height = 34, Background = Hex("#2A2620"), BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = rd };
+            }
             var foot = new DockPanel { Margin = new Thickness(12, 0, 12, 0) };
             DockPanel.SetDock(btns, Dock.Right); foot.Children.Add(btns); foot.Children.Add(P.Msg);
             var footB = new Border { Height = 44, Background = Panel2, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
@@ -256,6 +272,7 @@ namespace VisionApp.UI.Demo
             DockPanel.SetDock(accentTop, Dock.Top); dock.Children.Add(accentTop);
             DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
             DockPanel.SetDock(tabBar, Dock.Top); dock.Children.Add(tabBar);
+            if (roBar != null) { DockPanel.SetDock(roBar, Dock.Top); dock.Children.Add(roBar); }
             DockPanel.SetDock(footB, Dock.Bottom); dock.Children.Add(footB);
             dock.Children.Add(Scroll(pages));
             var box = new Border

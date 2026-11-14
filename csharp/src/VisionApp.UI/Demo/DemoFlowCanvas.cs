@@ -122,7 +122,7 @@ namespace VisionApp.UI.Demo
             if (e.ChangedButton != MouseButton.Left) return;
 
             var port = OutPortAt(w);
-            if (port != null && App.CanEdit())
+            if (port != null && App.CanEdit(prompt: false))
             {
                 _mode = Mode.Link; _linkFrom = port; _tmp = w; CaptureMouse(); InvalidateVisual(); e.Handled = true; return;
             }
@@ -131,7 +131,7 @@ namespace VisionApp.UI.Demo
             {
                 App.Select(node);
                 if (e.ClickCount == 2) { App.OpenPanel(node); e.Handled = true; return; }
-                if (!App.Sol.Locked) { _mode = Mode.Move; _dragNode = node; _start = p; _origin = new Point(node.X, node.Y); _moved = false; CaptureMouse(); }
+                if (App.EditAllowed) { _mode = Mode.Move; _dragNode = node; _start = p; _origin = new Point(node.X, node.Y); _moved = false; CaptureMouse(); }
                 e.Handled = true; return;
             }
             var edge = EdgeAt(w);
