@@ -1,0 +1,50 @@
+# Cấu hình sản xuất (Plan.md mục 8): PostgreSQL + Redis + API + worker Claude.
+# Chưa chạy thử (máy dev chưa có Docker). Chạy: docker compose --env-file ../.env up -d --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: visionapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doi_mat_khau}
+      POSTGRES_DB: visionapp
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visionapp"]
+      interval: 5s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    restart: unless-stopped
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    env_file: ../.env
+    environment:
+      VISIONAPP_DATABASE_URL: postgresql+psycopg://visionapp:${POSTGRES_PASSWORD:-doi_mat_khau}@db:5432/visionapp
+      VISIONAPP_REDIS_URL: redis://redis:6379/0
+    volumes: [images:/data]
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+    restart: unless-stopped
+
+  claude_worker:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: ["python", "-m", "visionapp", "worker", "--workers", "2"]
+    env_file: ../.env
+    environment:
+      VISIONAPP_DATABASE_URL: postgresql+psycopg://visionapp:${POSTGRES_PASSWORD:-doi_mat_khau}@db:5432/visionapp
+      VISIONAPP_REDIS_URL: redis://redis:6379/0
+    volumes: [images:/data]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  images:

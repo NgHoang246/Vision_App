@@ -1,0 +1,618 @@
+<UserControl x:Class="VisionApp.UI.Views.FlowEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nodify="https://miroiu.github.io/nodify"
+             xmlns:vm="clr-namespace:VisionApp.UI.ViewModels"
+             xmlns:controls="clr-namespace:VisionApp.UI.Controls"
+             Focusable="True">
+    <!-- Màn Thiết lập theo demo đã chốt (Plan_App/Demo/visionmaster-ui.html):
+         ② hộp công cụ · ③ khu vực luồng (tab camera = luồng) · ⑧ thanh công cụ luồng · ⑨ bản đồ thu nhỏ
+         ④ vùng ảnh (Ảnh / Kết quả) · ⑤ vùng kết quả · hộp tham số nổi khi bấm đúp node. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="InspectorTemplate.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Chip trạng thái OK / NG (chữ màu + nền mờ) -->
+            <Style x:Key="StatusChip" TargetType="Border">
+                <Setter Property="CornerRadius" Value="2" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="MinWidth" Value="40" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="PaneHeader" TargetType="Border">
+                <Setter Property="Height" Value="30" />
+                <Setter Property="Background" Value="{StaticResource Panel2Brush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+                <Setter Property="Padding" Value="6,0" />
+            </Style>
+            <Style x:Key="BarText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,0,14,0" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RunCommand}" />
+        <KeyBinding Key="F10" Command="{Binding StepCommand}" />
+        <KeyBinding Key="F9" Command="{Binding ToggleBreakpointCommand}" />
+        <KeyBinding Key="Delete" Command="{Binding DeleteSelectionCommand}" />
+        <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}" />
+        <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoCommand}" />
+        <KeyBinding Key="D" Modifiers="Control" Command="{Binding DuplicateCommand}" />
+        <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveDraftCommand}" />
+    </UserControl.InputBindings>
+
+    <Grid x:Name="Root" Background="{StaticResource AppBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="62" />
+            <ColumnDefinition Width="1.3*" MinWidth="420" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="*" MinWidth="380" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ② Hộp công cụ: cột icon theo nhóm -->
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                <ItemsControl x:Name="GroupList" ItemsSource="{Binding ToolGroups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ToolGroup}">
+                            <Border x:Name="G" Height="58" Background="Transparent" BorderBrush="Transparent" BorderThickness="2,0,0,0" Cursor="Hand"
+                                    ToolTip="{Binding Name}" Tag="{Binding}"
+                                    MouseEnter="OnGroupEnter" MouseLeave="OnGroupLeave" MouseLeftButtonUp="OnGroupClick">
+                                <StackPanel VerticalAlignment="Center">
+                                    <controls:IconView Kind="{Binding Icon}" Brush="{Binding Color}" Width="20" Height="20" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding ShortName}" FontSize="10" TextAlignment="Center" TextWrapping="Wrap" Margin="2,4,2,0" Foreground="#B5B5B5" />
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger SourceName="G" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="G" Property="Background" Value="{StaticResource Panel2Brush}" />
+                                    <Setter TargetName="G" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ③ Khu vực luồng -->
+        <DockPanel Grid.Column="1" Background="{StaticResource PanelBrush}">
+            <!-- Tab luồng = camera; mỗi tab có nút chạy riêng -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Padding="4,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border CornerRadius="2" Padding="8,1" Margin="0,0,8,0" MaxWidth="360" ToolTip="{Binding VersionText}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource WarnSoftBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActiveClean}" Value="True"><Setter Property="Background" Value="{StaticResource AccentSoftBrush}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding VersionText}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Button Style="{StaticResource IconButton}" Tag="fit" Click="OnFit" ToolTip="Vừa khung (Ctrl+0)" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding DataContext.Cameras, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:FlowEditorViewModel}">
+                                <RadioButton Style="{StaticResource TabRadio}" GroupName="flows" Height="30" Tag="{Binding}" Click="OnFlowTab"
+                                             ToolTip="{Binding VersionText}" Padding="0">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource SameObject}" Mode="OneWay">
+                                            <Binding />
+                                            <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding CameraId}" FontWeight="SemiBold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                        <TextBlock Text="{Binding CameraName}" Margin="6,0,0,0" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text=" *" Foreground="{StaticResource WarnBrush}" Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
+                                        <Button Style="{StaticResource IconButton}" Tag="play" Width="20" Height="20" Margin="6,0,0,0" Foreground="{StaticResource OkBrush}"
+                                                Command="{Binding RunCommand}" ToolTip="Chạy luồng này một lần" />
+                                        <Button Style="{StaticResource IconButton}" Tag="playLoop" Width="20" Height="20" Foreground="{StaticResource OkBrush}"
+                                                Command="{Binding RunLoopCommand}" ToolTip="Chạy liên tục qua thư mục ảnh" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+
+            <!-- ⑧ Thanh công cụ luồng -->
+            <Border DockPanel.Dock="Bottom" Height="26" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="8,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ToggleButton x:Name="MiniToggle" Style="{StaticResource IconToggle}" Tag="map" IsChecked="True" ToolTip="Bản đồ thu nhỏ" Margin="0,0,6,0" />
+                        <Button Style="{StaticResource IconButton}" Tag="zoomOut" Click="OnZoomOut" ToolTip="Thu nhỏ" />
+                        <Slider Width="90" Minimum="0.3" Maximum="2" VerticalAlignment="Center" Margin="2,0"
+                                Value="{Binding ViewportZoom, ElementName=Editor, Mode=TwoWay}" />
+                        <Button Style="{StaticResource IconButton}" Tag="zoomIn" Click="OnZoomIn" ToolTip="Phóng to" />
+                        <TextBlock Width="42" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"
+                                   Text="{Binding ViewportZoom, ElementName=Editor, StringFormat={}{0:P0}}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource OkBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Fill" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding IsLooping}" Value="True"><Setter Property="Fill" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Style="{StaticResource BarText}"><Run Text="Luồng: " /><Run Text="{Binding TotalMs, Mode=OneWay}" Foreground="{StaticResource FgBrush}" /></TextBlock>
+                        <TextBlock Style="{StaticResource BarText}"><Run Text="Công cụ: " /><Run Text="{Binding ToolMs, Mode=OneWay}" Foreground="{StaticResource FgBrush}" /></TextBlock>
+                        <TextBlock Style="{StaticResource BarText}" Text="{Binding Message}" TextTrimming="CharacterEllipsis" MaxWidth="460" ToolTip="{Binding Message}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <!-- Canvas node (Nodify) -->
+                <nodify:NodifyEditor x:Name="Editor"
+                                     ItemsSource="{Binding Nodes}"
+                                     Connections="{Binding Connections}"
+                                     PendingConnection="{Binding PendingConnection}"
+                                     DisconnectConnectorCommand="{Binding DisconnectConnectorCommand}"
+                                     AllowDrop="True" Drop="OnEditorDrop" DragOver="OnEditorDragOver"
+                                     Background="{StaticResource BgBrush}">
+                    <nodify:NodifyEditor.ItemContainerStyle>
+                        <Style TargetType="{x:Type nodify:ItemContainer}">
+                            <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            <Setter Property="Opacity" Value="{Binding Status, Converter={StaticResource StatusOpacity}}" />
+                            <Setter Property="SelectedBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="HighlightBrush" Value="{StaticResource AccentBrush}" />
+                        </Style>
+                    </nodify:NodifyEditor.ItemContainerStyle>
+
+                    <nodify:NodifyEditor.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NodeViewModel}">
+                            <nodify:Node Input="{Binding Inputs}" Output="{Binding Outputs}" Width="230"
+                                         Background="{StaticResource NodeBrush}" HeaderBrush="{StaticResource NodeBrush}"
+                                         ContentBrush="{StaticResource NodeBrush}" FooterBrush="#303034"
+                                         BorderBrush="{Binding Status, Converter={StaticResource StatusBrush}}" BorderThickness="1.5"
+                                         ToolTip="Bấm đúp để mở hộp tham số">
+                                <nodify:Node.InputBindings>
+                                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenToolWindowCommand}" />
+                                </nodify:Node.InputBindings>
+                                <nodify:Node.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Mở tham số" InputGestureText="Bấm đúp" Command="{Binding OpenToolWindowCommand}" FontWeight="SemiBold" />
+                                        <MenuItem Header="Chạy đến đây" Command="{Binding RunToHereCommand}" />
+                                        <MenuItem Header="{Binding BreakpointMenuText}" InputGestureText="F9" Command="{Binding ToggleBreakpointHereCommand}" />
+                                        <MenuItem Header="{Binding DisableMenuText}" Command="{Binding ToggleDisabledCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Nâng cao (editor VisionPro)…" Command="{Binding OpenToolEditorCommand}"
+                                                  Visibility="{Binding HasVisionProEditor, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="Đổi tên…" InputGestureText="F2" Command="{Binding RenameCommand}" />
+                                        <MenuItem Header="Nhân bản" InputGestureText="Ctrl+D" Command="{Binding DuplicateHereCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Xóa" InputGestureText="Del" Command="{Binding DeleteHereCommand}" />
+                                    </ContextMenu>
+                                </nodify:Node.ContextMenu>
+                                <nodify:Node.Header>
+                                    <DockPanel Width="208">
+                                        <!-- Khối icon: màu nhóm khi chưa chạy, xanh OK / đỏ NG / xanh dương đang chạy -->
+                                        <Border x:Name="IconBlock" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="3" Margin="0,0,8,0" Background="{StaticResource NodeIconBrush}">
+                                            <TextBlock x:Name="IconText" Text="{Binding Icon}" Foreground="{Binding CategoryColor}" FontSize="13"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                                                   Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Fill="{StaticResource NgBrush}" Margin="0,0,5,0"
+                                                 Visibility="{Binding IsBreakpoint, Converter={StaticResource BoolToVis}}" ToolTip="Breakpoint" />
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Index, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
+                                            <Run Text="{Binding Name, Mode=OneWay}" Foreground="#EEEEEE" FontWeight="SemiBold" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </nodify:Node.Header>
+                                <nodify:Node.Footer>
+                                    <StackPanel Width="208">
+                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Mono}" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+                                        <Border Visibility="{Binding IsResultNode, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0" CornerRadius="3" Padding="2"
+                                                Background="{Binding Status, Converter={StaticResource StatusBrush}}">
+                                            <TextBlock Text="{Binding ResultText}" HorizontalAlignment="Center" FontSize="18" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                    </StackPanel>
+                                </nodify:Node.Footer>
+                                <nodify:Node.InputConnectorTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ConnectorViewModel}">
+                                        <nodify:NodeInput Header="{Binding Label}" ToolTip="{Binding Tip}"
+                                                          IsConnected="{Binding IsConnected}"
+                                                          Anchor="{Binding Anchor, Mode=OneWayToSource}"
+                                                          BorderBrush="{Binding PortType, Converter={StaticResource PortBrush}}" />
+                                    </DataTemplate>
+                                </nodify:Node.InputConnectorTemplate>
+                                <nodify:Node.OutputConnectorTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ConnectorViewModel}">
+                                        <nodify:NodeOutput Header="{Binding Label}" ToolTip="{Binding Tip}"
+                                                           IsConnected="{Binding IsConnected}"
+                                                           Anchor="{Binding Anchor, Mode=OneWayToSource}"
+                                                           BorderBrush="{Binding PortType, Converter={StaticResource PortBrush}}" />
+                                    </DataTemplate>
+                                </nodify:Node.OutputConnectorTemplate>
+                            </nodify:Node>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Ok">
+                                    <Setter TargetName="IconBlock" Property="Background" Value="{StaticResource OkBrush}" />
+                                    <Setter TargetName="IconText" Property="Foreground" Value="White" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Ng">
+                                    <Setter TargetName="IconBlock" Property="Background" Value="{StaticResource NgBrush}" />
+                                    <Setter TargetName="IconText" Property="Foreground" Value="White" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Error">
+                                    <Setter TargetName="IconBlock" Property="Background" Value="{StaticResource ErrBrush}" />
+                                    <Setter TargetName="IconText" Property="Foreground" Value="White" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Running">
+                                    <Setter TargetName="IconBlock" Property="Background" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="IconText" Property="Foreground" Value="White" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </nodify:NodifyEditor.ItemTemplate>
+
+                    <nodify:NodifyEditor.ConnectionTemplate>
+                        <DataTemplate DataType="{x:Type vm:ConnectionViewModel}">
+                            <nodify:Connection Source="{Binding Output.Anchor}" Target="{Binding Input.Anchor}"
+                                               Stroke="{Binding PortType, Converter={StaticResource PortBrush}}" StrokeThickness="2"
+                                               Opacity="{Binding Opacity}" ToolTip="{Binding ValueTip}" />
+                        </DataTemplate>
+                    </nodify:NodifyEditor.ConnectionTemplate>
+
+                    <nodify:NodifyEditor.PendingConnectionTemplate>
+                        <DataTemplate DataType="{x:Type vm:PendingConnectionViewModel}">
+                            <nodify:PendingConnection StartedCommand="{Binding StartCommand}" CompletedCommand="{Binding FinishCommand}"
+                                                      AllowOnlyConnectors="False" TargetAnchor="{Binding TargetAnchor, Mode=OneWayToSource}"
+                                                      Stroke="{StaticResource AccentBrush}" />
+                        </DataTemplate>
+                    </nodify:NodifyEditor.PendingConnectionTemplate>
+                </nodify:NodifyEditor>
+
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="13"
+                           IsHitTestVisible="False" Visibility="{Binding Nodes.Count, Converter={StaticResource BoolToVis}, ConverterParameter=zero}"
+                           Text="Kéo công cụ từ hộp công cụ bên trái thả vào đây&#10;hoặc bấm đúp công cụ để thêm nhanh" LineHeight="22" />
+
+                <!-- ⑨ Bản đồ thu nhỏ -->
+                <controls:FlowMinimap Editor="{Binding ElementName=Editor}" Width="200" Height="130" Margin="10"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip="Bản đồ thu nhỏ — bấm / kéo để di chuyển khung nhìn"
+                                      Visibility="{Binding IsChecked, ElementName=MiniToggle, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Hộp tham số nổi (bấm đúp node) -->
+                <Canvas x:Name="PanelCanvas" ClipToBounds="True">
+                    <Border x:Name="ParamPanel" Canvas.Left="14" Canvas.Top="12" Width="440" MaxHeight="640"
+                            Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource Line2Brush}" BorderThickness="1"
+                            Visibility="{Binding ShowPanel, Converter={StaticResource BoolToVis}}">
+                        <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.55" Color="Black" /></Border.Effect>
+                        <DockPanel>
+                            <!-- Tiêu đề (kéo để di chuyển) -->
+                            <Grid DockPanel.Dock="Top" Height="32" Background="#202022">
+                                <Border BorderBrush="{StaticResource AccentBrush}" BorderThickness="0,2,0,0" />
+                                <Thumb x:Name="PanelThumb" DragDelta="OnPanelDrag" Cursor="SizeAll">
+                                    <Thumb.Template><ControlTemplate><Border Background="Transparent" /></ControlTemplate></Thumb.Template>
+                                </Thumb>
+                                <DockPanel Margin="10,0,6,0" IsHitTestVisible="True">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="close" Command="{Binding ClosePanelCommand}" ToolTip="Đóng (giữ thay đổi đã chạy thử)" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="expand" Command="{Binding Inspector.OpenToolWindowCommand}" ToolTip="Mở cửa sổ chỉnh tool lớn"
+                                            Visibility="{Binding Inspector.CanOpenToolWindow, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock VerticalAlignment="Center" IsHitTestVisible="False" FontSize="13" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding SelectedNode.Icon, Mode=OneWay}" Foreground="{Binding SelectedNode.CategoryColor, Mode=OneWay}" />
+                                        <Run Text=" " /><Run Text="{Binding SelectedNode.Index, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
+                                        <Run Text="{Binding SelectedNode.Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </Grid>
+                            <!-- Tab -->
+                            <Border DockPanel.Dock="Top" Height="30" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="TabBasic" Style="{StaticResource TabRadio}" GroupName="ptabs" Content="Tham số cơ bản" IsChecked="True" />
+                                    <RadioButton x:Name="TabRun" Style="{StaticResource TabRadio}" GroupName="ptabs" Content="Tham số chạy" />
+                                    <RadioButton x:Name="TabRes" Style="{StaticResource TabRadio}" GroupName="ptabs" Content="Kết quả" />
+                                </StackPanel>
+                            </Border>
+                            <!-- Nút dưới -->
+                            <Border DockPanel.Dock="Bottom" Height="42" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="10,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Command="{Binding ContinuePanelCommand}" ToolTip="Chạy liên tục qua ảnh thử để chỉnh tham số (bấm lần nữa để dừng)">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Setter Property="Content" Value="Tiếp tục" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsLooping}" Value="True">
+                                                            <Setter Property="Content" Value="■ Dừng" />
+                                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Command="{Binding RerunCommand}" Margin="6,0,0,0" ToolTip="Chạy lại flow trên ảnh đang xem">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:IconView Kind="play" Filled="True" Width="11" Height="11" Brush="{StaticResource OkBrush}" Margin="0,0,5,0" />
+                                                <TextBlock Text="Thực thi" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource PrimaryButton}" Content="Xác nhận" Command="{Binding ConfirmPanelCommand}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding VerdictText}" FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{Binding Verdict, Converter={StaticResource VerdictBrush}}" />
+                                </DockPanel>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,8,12,10">
+                                <Grid>
+                                    <ContentControl Content="{Binding Inspector}" ContentTemplate="{StaticResource InspectorBasicTemplate}"
+                                                    Visibility="{Binding IsChecked, ElementName=TabBasic, Converter={StaticResource BoolToVis}}" />
+                                    <ContentControl Content="{Binding Inspector}" ContentTemplate="{StaticResource InspectorRunTemplate}"
+                                                    Visibility="{Binding IsChecked, ElementName=TabRun, Converter={StaticResource BoolToVis}}" />
+                                    <ContentControl Content="{Binding Inspector}" ContentTemplate="{StaticResource InspectorResultTemplate}"
+                                                    Visibility="{Binding IsChecked, ElementName=TabRes, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Canvas>
+            </Grid>
+        </DockPanel>
+
+        <GridSplitter Grid.Column="2" Width="4" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" ToolTip="Kéo để đổi bề rộng" />
+
+        <!-- Cột phải: ④ vùng ảnh + ⑤ vùng kết quả -->
+        <Grid Grid.Column="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="62*" MinHeight="200" />
+                <RowDefinition Height="4" />
+                <RowDefinition Height="38*" MinHeight="120" />
+            </Grid.RowDefinitions>
+
+            <!-- ④ Vùng ảnh -->
+            <DockPanel Background="{StaticResource PanelBrush}">
+                <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Padding="4,0,8,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ImageCaption}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="imgtab" Content="Ảnh" IsChecked="{Binding IsImageTab}" Height="30" />
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="imgtab" Content="Kết quả" IsChecked="{Binding IsResultTreeTab}" Height="30" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Tab Ảnh -->
+                <DockPanel Visibility="{Binding IsImageTab, Converter={StaticResource BoolToVis}}">
+                    <Border DockPanel.Dock="Top" Height="30" Background="#232325" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource IconButton}" Tag="chevL" Command="{Binding PrevImageCommand}" ToolTip="Ảnh trước" />
+                                <TextBlock VerticalAlignment="Center" Margin="4,0" FontFamily="{StaticResource MonoFont}"><Run Text="{Binding ImageIndex, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding ImageCount, Mode=OneWay}" /></TextBlock>
+                                <Button Style="{StaticResource IconButton}" Tag="chevR" Command="{Binding NextImageCommand}" ToolTip="Ảnh sau" />
+                                <Border Style="{StaticResource ToolbarSeparator}" Height="18" />
+                                <Button Style="{StaticResource IconButton}" Tag="fit" Click="OnImageFit" ToolTip="Vừa khung (hoặc bấm đúp ảnh)" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <controls:IconView Kind="image" Width="15" Height="15" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding SourceName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="220" ToolTip="{Binding SourceName}" />
+                                <Button Content="Thư mục ảnh…" Command="{Binding ChooseImageFolderCommand}" Height="22" Padding="8,0" Margin="10,0,0,0" />
+                                <Button Content="Ảnh giả lập" Command="{Binding UseSimulatedImagesCommand}" Height="22" Padding="8,0" Margin="4,0,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Bottom" Height="22" Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="8,0">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource StatusChip}" Background="{Binding Verdict, Converter={StaticResource VerdictBrush}}" BorderThickness="0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding VerdictText}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" />
+                            </Border>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding SourceName}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                    <Grid Background="#141414">
+                        <controls:VisionImageView x:Name="ImageView" AutomationProperties.Name="Khung ảnh"
+                                                  ToolTip="Con lăn: zoom · kéo nền: di chuyển · bấm đúp: vừa khung · kéo ROI để sửa"
+                                                  Frame="{Binding DisplayFrame}" Source="{Binding ImageSource}" Graphics="{Binding Graphics}" Verdict="{Binding Verdict}"
+                                                  Rois="{Binding Inspector.Tool.Regions}" />
+                        <Button Style="{StaticResource IconButton}" Tag="chevL" Command="{Binding PrevImageCommand}" Width="28" Height="44" Background="#59000000"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0.7" ToolTip="Ảnh trước" />
+                        <Button Style="{StaticResource IconButton}" Tag="chevR" Command="{Binding NextImageCommand}" Width="28" Height="44"
+                                HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.7" ToolTip="Ảnh sau" />
+                    </Grid>
+                </DockPanel>
+
+                <!-- Tab Kết quả: kết quả mọi module -->
+                <DataGrid ItemsSource="{Binding ResultTree}" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="OnTreeSelected"
+                          Visibility="{Binding IsResultTreeTab, Converter={StaticResource BoolToVis}}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsGroup}" Value="True">
+                                    <Setter Property="Background" Value="#28282B" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Tên tham số" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock x:Name="T" Text="{Binding Name}" Margin="18,0,0,0" TextTrimming="CharacterEllipsis" />
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsGroup}" Value="True"><Setter TargetName="T" Property="Margin" Value="0" /></DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Kết quả hiện tại" Width="1.2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Value}" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Ok"><Setter Property="Foreground" Value="{StaticResource OkBrush}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Ng"><Setter Property="Foreground" Value="{StaticResource NgBrush}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Error"><Setter Property="Foreground" Value="{StaticResource ErrBrush}" /></DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsGroup}" Value="True" />
+                                                            <Condition Binding="{Binding Status}" Value="Idle" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" ResizeDirection="Rows" ToolTip="Kéo để đổi cỡ khung ảnh" />
+
+            <!-- ⑤ Vùng kết quả -->
+            <DockPanel Grid.Row="2" Background="{StaticResource PanelBrush}">
+                <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Padding="4,0,8,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding SelectedNode.Index, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding SelectedNode.Name, Mode=OneWay}" />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="restab" Content="Kết quả hiện tại" IsChecked="{Binding IsCurrentTab}" Height="30" />
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="restab" Content="Lịch sử" IsChecked="{Binding IsHistoryTab}" Height="30" />
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="restab" Content="{Binding CheckTabText}" IsChecked="{Binding IsCheckTab}" Height="30" />
+                            <RadioButton Style="{StaticResource TabRadio}" GroupName="restab" Content="Trợ giúp" IsChecked="{Binding IsHelpTab}" Height="30" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Grid>
+                    <!-- Kết quả hiện tại: module đang chọn (đầu ra + chi tiết) hoặc tổng quan cả luồng -->
+                    <Grid Visibility="{Binding IsCurrentTab, Converter={StaticResource BoolToVis}}">
+                        <DataGrid ItemsSource="{Binding Results}" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="OnResultSelected"
+                                  Visibility="{Binding Inspector, Converter={StaticResource InverseBoolToVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Tên" Binding="{Binding Name}" Width="170" />
+                                <DataGridTextColumn Header="Giá trị" Binding="{Binding Summary}" Width="*" FontFamily="Consolas" />
+                                <DataGridTextColumn Header="Thời gian" Binding="{Binding MsText}" Width="80" />
+                                <DataGridTemplateColumn Header="Trạng thái" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding StatusText}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" FontWeight="SemiBold" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,4"
+                                      Visibility="{Binding Inspector, Converter={StaticResource BoolToVis}}">
+                            <ContentControl Content="{Binding Inspector}" ContentTemplate="{StaticResource InspectorResultTemplate}" />
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- Lịch sử chạy (bấm một dòng để chạy lại ảnh đó) -->
+                    <DataGrid x:Name="HistoryGrid" ItemsSource="{Binding RunHistory}" AutoGenerateColumns="False" IsReadOnly="True" MouseDoubleClick="OnHistoryOpen"
+                              Visibility="{Binding IsHistoryTab, Converter={StaticResource BoolToVis}}" ToolTip="Bấm đúp một dòng để chạy lại ảnh đó">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Lần" Binding="{Binding No}" Width="50" />
+                            <DataGridTextColumn Header="Thời gian" Binding="{Binding Time}" Width="100" />
+                            <DataGridTextColumn Header="Ảnh" Binding="{Binding Image}" Width="50" />
+                            <DataGridTemplateColumn Header="Kết quả" Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource StatusChip}" Background="{Binding Verdict, Converter={StaticResource VerdictBrush}}" BorderThickness="0">
+                                            <TextBlock Text="{Binding VerdictText}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Thời gian chạy" Binding="{Binding Ms}" Width="100" />
+                            <DataGridTextColumn Header="Dữ liệu module" Binding="{Binding Detail}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Kiểm tra flow trước khi kích hoạt -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,8" Visibility="{Binding IsCheckTab, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding FlowErrors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding StringFormat='✘ {0}'}" Foreground="{StaticResource NgBrush}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding FlowWarnings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding StringFormat='⚠ {0}'}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="✔ Flow hợp lệ, có thể kích hoạt." Foreground="{StaticResource OkBrush}" Margin="0,2"
+                                       Visibility="{Binding IsFlowValid, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Trợ giúp -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,10" Visibility="{Binding IsHelpTab, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding HelpTitle}" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,8" />
+                            <TextBlock Text="{Binding HelpText}" TextWrapping="Wrap" LineHeight="20" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </Grid>
+
+        <!-- Bảng công cụ bung ra khi rê chuột vào nhóm (phủ lên khu vực luồng) -->
+        <Canvas Grid.ColumnSpan="4" Panel.ZIndex="50">
+            <Border x:Name="Flyout" Width="246" Visibility="Collapsed" Background="#2A2A2D" BorderBrush="{StaticResource Line2Brush}" BorderThickness="1"
+                    MouseEnter="OnFlyoutEnter" MouseLeave="OnFlyoutLeave">
+                <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.55" Color="Black" /></Border.Effect>
+                <StackPanel>
+                    <DockPanel Height="34" Margin="10,0,6,0">
+                        <ToggleButton x:Name="PinToggle" DockPanel.Dock="Right" Style="{StaticResource IconToggle}" Tag="pin" ToolTip="Ghim bảng công cụ"
+                                      Checked="OnPinChanged" Unchecked="OnPinChanged" />
+                        <Border Width="3" Height="14" Background="{StaticResource AccentBrush}" Margin="0,0,8,0" />
+                        <TextBlock x:Name="FlyoutTitle" FontWeight="SemiBold" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border Height="1" Background="{StaticResource LineBrush}" />
+                    <ItemsControl x:Name="FlyoutTools" Margin="6"
+                                  PreviewMouseLeftButtonDown="OnToolMouseDown" PreviewMouseMove="OnToolMouseMove" MouseDoubleClick="OnToolDoubleClick">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ToolItem}">
+                                <Border x:Name="T" Background="Transparent" CornerRadius="3" Padding="2,8,2,6" Cursor="Hand" ToolTip="{Binding ToolName}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Icon}" FontSize="20" HorizontalAlignment="Center"
+                                                   Foreground="{Binding Tag.Color, ElementName=Flyout}" />
+                                        <TextBlock Text="{Binding Label}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="#CFCFCF" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="T" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="T" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Height="1" Background="{StaticResource LineBrush}" />
+                    <TextBlock Margin="10,6,10,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                               Text="Kéo thả vào khu vực luồng · thả sát bên phải một node để tự nối · bấm đúp: thêm sau node đang chọn" />
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

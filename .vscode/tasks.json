@@ -1,0 +1,52 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "Build VisionApp.sln (Debug x64)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/csharp/VisionApp.sln", "-c", "Debug", "-clp:NoSummary"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test",
+      "detail": "Chạy test engine flow",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/csharp/tests/VisionApp.Flow.Tests", "-p:Platform=x64"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "run",
+      "detail": "Build rồi mở Vision App (không debug)",
+      "type": "shell",
+      "command": "Start-Process '${workspaceFolder}/csharp/src/VisionApp.UI/bin/x64/Debug/net48/VisionApp.exe'",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "dependsOn": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: run",
+      "detail": "Chạy backend (API + worker Claude) tại http://127.0.0.1:8000",
+      "type": "process",
+      "command": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "args": ["-m", "visionapp", "all"],
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: test",
+      "detail": "Chạy test backend (pytest)",
+      "type": "process",
+      "command": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "args": ["-m", "pytest"],
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

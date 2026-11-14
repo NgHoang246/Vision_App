@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <!-- VisionPro 9.0 chạy trên .NET Framework; kiểm tra lại phiên bản đúng trong release notes của VisionPro 9.0 -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Company>Vision App</Company>
+    <Product>Vision App</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Cho phép build net48 bằng dotnet SDK mà không cần cài targeting pack -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

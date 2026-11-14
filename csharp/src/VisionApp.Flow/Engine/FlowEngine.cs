@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using VisionApp.Flow.Model;
+using VisionApp.Flow.Nodes;
+
+namespace VisionApp.Flow.Engine
+{
+    /// <summary>Một lần chạy flow trên một ảnh. Chạy hết bằng <see cref="FlowEngine.RunToEnd"/> hoặc từng node bằng <see cref="FlowEngine.Step"/>.</summary>
+    public sealed class FlowRun
+    {
+        internal FlowRun(FlowDocument doc, FrameInput frame, List<string> order)
+        {
+            Document = doc; Frame = frame; Order = order;
+            foreach (var n in doc.Nodes) Results[n.Id] = NodeResult.Of(NodeStatus.Pending, "");
+        }
+
+        public FlowDocument Document { get; }
+        public FrameInput Frame { get; }
+        public IReadOnlyList<string> Order { get; }
+        public int Index { get; internal set; }
+        public Dictionary<string, NodeResult> Results { get; } = new Dictionary<string, NodeResult>();
+        public HashSet<string> BreakpointsHit { get; } = new HashSet<string>();
+        public bool IsDone => Index >= Order.Count;
+        public string NextNodeId => IsDone ? null : Order[Index];
+        public FlowVerdict Verdict { get; internal set; }
+        public double TotalMs => Math.Round(Results.Values.Sum(r => r.Ms), 1);
+        /// <summary>
+        /// Chạy lại trên đúng ảnh hiện tại: node "Ảnh từ file" chế độ thư mục không sang ảnh kế tiếp.
+        /// Dùng cho các lần chạy ngầm trong editor (chỉnh tham số, lấy ảnh vào cho panel), không phải lần chạy người dùng bấm.
+        /// </summary>
+        public bool HoldImage { get; set; }
+    }
+
+    public sealed class FlowEngine
+    {
+        private readonly NodeRegistry _registry;
+        private readonly IList<GlobalVariable> _globals;
+
+        public FlowEngine(NodeRegistry registry, IList<GlobalVariable> globals)
+        {
+            _registry = registry;
+            _globals = globals ?? new List<GlobalVariable>();
+        }
+
+        public NodeRegistry Registry => _registry;
+        /// <summary>Tên recipe đang chạy (ToolBlock có input "Model" sẽ được gán giá trị này, như SmartInspection).</summary>
+        public string Recipe { get; set; } = "";
+        public IList<GlobalVariable> Globals => _globals;
+
+        /// <param name="runTo">Nếu có: chỉ chạy node này và các node phía trước nó ("Chạy đến đây").</param>
+        public FlowRun Start(FlowDocument doc, FrameInput frame, string runTo = null)
+        {
+            ISet<string> subset = null;
+            if (runTo != null) { subset = FlowGraph.Ancestors(doc, runTo); subset.Add(runTo); }
+            return new FlowRun(doc, frame, FlowGraph.Order(doc, subset));
+        }
+
+        public NodeResult Step(FlowRun run)
+        {
+            if (run.IsDone) return null;
+            var id = run.Order[run.Index];
+            var node = run.Document.Find(id);
+            var sw = Stopwatch.StartNew();
+            NodeResult res;
+            try { res = Execute(run.Document, node, run.Results, run.Frame, run.HoldImage); }
+            catch (Exception ex) { res = NodeResult.Of(NodeStatus.Error, "Lỗi: " + ex.Message); }
+            if (res.Ms <= 0 && res.Status != NodeStatus.Skipped && res.Status != NodeStatus.Disabled)
+                res.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
+            run.Results[id] = res;
+            run.Index++;
+            if (run.IsDone) run.Verdict = VerdictOf(run.Document, run.Results);
+            return res;
+        }
+
+        public FlowRun RunToEnd(FlowDocument doc, FrameInput frame)
+        {
+            var run = Start(doc, frame);
+            while (!run.IsDone) Step(run);
+            return run;
+        }
+
+        public static FlowVerdict VerdictOf(FlowDocument d, IDictionary<string, NodeResult> results)
+        {
+            bool ok = false, ng = false, err = false;
+            foreach (var n in d.Nodes)
+            {
+                if (!results.TryGetValue(n.Id, out var r)) continue;
+                if (n.Type == "result" && (r.Status == NodeStatus.Ok || r.Status == NodeStatus.Ng))
+                {
+                    if (ResultNode.IsNg(n)) ng = true; else ok = true;
+                }
+                if (r.Status == NodeStatus.Error) err = true;
+            }
+            return ng ? FlowVerdict.Ng : ok ? FlowVerdict.Ok : err ? FlowVerdict.Error : FlowVerdict.None;
+        }
+
+        private NodeResult Execute(FlowDocument d, FlowNode n, IDictionary<string, NodeResult> R, FrameInput frame, bool holdImage)
+        {
+            var type = _registry.Get(n.Type);
+            if (n.Disabled) return NodeResult.Of(NodeStatus.Disabled, "Node đang tắt");
+
+            var inputs = new Dictionary<string, object>();
+            bool hasFlow = false, flowOn = false, skip = false;
+            string flowErr = null, missing = null, err = null;
+            var soft = n.Type == "condition";
+
+            foreach (var p in type.Inputs)
+            {
+                var l = d.LinkInto(n.Id, p.Id);
+                if (p.Type == PortType.Flow)
+                {
+                    hasFlow = true;
+                    if (l == null) { flowErr = $"Chưa nối đầu vào \"{p.Label}\""; continue; }
+                    if (R.TryGetValue(l.FromNode, out var fs) && fs.Output(l.FromPort) is bool b && b) flowOn = true;
+                    continue;
+                }
+                var optional = p.Optional || soft;
+                if (l == null) { if (!optional) missing = missing ?? p.Label; continue; }
+                if (!R.TryGetValue(l.FromNode, out var s) || s.Status == NodeStatus.Pending || s.Status == NodeStatus.Idle)
+                {
+                    if (!optional) missing = missing ?? p.Label;
+                    continue;
+                }
+                if (s.Status == NodeStatus.Skipped || s.Status == NodeStatus.Disabled) { skip = true; continue; }
+                var v = s.Output(l.FromPort);
+                if (v == null)
+                {
+                    if (!optional) err = err ?? $"Thiếu \"{p.Label}\" từ {d.Find(l.FromNode)?.Name}";
+                    continue;
+                }
+                inputs[p.Id] = v;
+            }
+
+            if (flowErr != null) return NodeResult.Of(NodeStatus.Error, flowErr);
+            if (hasFlow && !flowOn) return NodeResult.Of(NodeStatus.Skipped, "Nhánh này không chạy");
+            if (skip) return NodeResult.Of(NodeStatus.Skipped, "Node phía trước không chạy");
+            if (missing != null) return NodeResult.Of(NodeStatus.Error, $"Chưa nối \"{missing}\"");
+            if (err != null) return NodeResult.Of(NodeStatus.Error, err);
+
+            var ctx = new NodeContext(d, n, frame, inputs, id => ResolveParam(n, id, R))
+            {
+                Global = name => _globals.FirstOrDefault(g => g.Name == name)?.Value,
+                Recipe = Recipe ?? "",
+                HoldImage = holdImage,
+            };
+            return type.Execute(ctx);
+        }
+
+        /// <summary>Giá trị các cổng dữ liệu đã nối của node, lấy từ kết quả các node phía trước (cổng chưa có giá trị thì bỏ qua).</summary>
+        public static Dictionary<string, object> InputsOf(NodeRegistry registry, FlowDocument d, FlowNode n, IDictionary<string, NodeResult> R)
+        {
+            var inputs = new Dictionary<string, object>();
+            foreach (var p in registry.Get(n.Type).Inputs)
+            {
+                if (p.Type == PortType.Flow) continue;
+                var l = d.LinkInto(n.Id, p.Id);
+                if (l == null || !R.TryGetValue(l.FromNode, out var s)) continue;
+                var v = s.Output(l.FromPort);
+                if (v != null) inputs[p.Id] = v;
+            }
+            return inputs;
+        }
+
+        /// <summary>Giá trị tham số sau khi giải liên kết 🔗 (biến toàn cục, output node, biểu thức).</summary>
+        public object ResolveParam(FlowNode n, string id, IDictionary<string, NodeResult> R)
+        {
+            n.Params.TryGetValue(id, out var raw);
+            if (!n.Bindings.TryGetValue(id, out var b)) return raw;
+            switch (b.Kind)
+            {
+                case BindingKind.Global:
+                    return _globals.FirstOrDefault(g => g.Name == b.Global)?.Value ?? raw;
+                case BindingKind.NodeOutput:
+                    return R != null && R.TryGetValue(b.Node, out var r) && r.Output(b.Port) != null ? r.Output(b.Port) : raw;
+                default:
+                    return EvalExpression(b.Expression) ?? raw;
+            }
+        }
+
+        private static readonly Regex ExprVarOp = new Regex(@"^\s*Var\.(\w+)\s*([*/+\-])\s*([\d.]+)\s*$");
+        private static readonly Regex ExprVar = new Regex(@"^\s*Var\.(\w+)\s*$");
+
+        /// <summary>Biểu thức số với biến toàn cục: "Var.NguongXuoc * 1.1", "max(Var.A, 20)". Biến chuỗi: trả nguyên giá trị khi biểu thức chỉ là "Var.X".</summary>
+        public object EvalExpression(string expr)
+        {
+            if (string.IsNullOrWhiteSpace(expr)) return null;
+            var m = ExprVar.Match(expr);
+            if (m.Success) return _globals.FirstOrDefault(g => g.Name == m.Groups[1].Value)?.Value;
+            try { return Expression.Evaluate(expr, GlobalNumber); }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Giá trị số của biến toàn cục "Var.Ten" (null nếu không có / không phải số).</summary>
+        public double? GlobalNumber(string name)
+        {
+            if (!name.StartsWith("Var.", StringComparison.Ordinal)) return null;
+            var g = _globals.FirstOrDefault(x => x.Name == name.Substring(4));
+            return g != null && double.TryParse(g.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : (double?)null;
+        }
+
+        private static double ToD(string s) =>
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    }
+}

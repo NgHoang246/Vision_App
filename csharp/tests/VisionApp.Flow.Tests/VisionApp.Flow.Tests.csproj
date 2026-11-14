@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.6.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.4" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VisionApp.Flow\VisionApp.Flow.csproj" />
+    <ProjectReference Include="..\..\src\VisionApp.Publishing\VisionApp.Publishing.csproj" />
+    <ProjectReference Include="..\..\src\VisionApp.Devices\VisionApp.Devices.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="data\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Máy có VisionPro: chạy thêm test panel cài đặt tool với tool Cognex thật (cần giấy phép) -->
+  <PropertyGroup Condition="Exists('C:\Program Files\Cognex\VisionPro\ReferencedAssemblies\Cognex.VisionPro.dll')">
+    <HasVisionPro>true</HasVisionPro>
+    <DefineConstants>$(DefineConstants);HAS_VISIONPRO</DefineConstants>
+    <VisionProDir>C:\Program Files\Cognex\VisionPro\ReferencedAssemblies</VisionProDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HasVisionPro)' == 'true'">
+    <ProjectReference Include="..\..\src\VisionApp.Flow.VisionPro\VisionApp.Flow.VisionPro.csproj" />
+    <Reference Include="Cognex.VisionPro"><HintPath>$(VisionProDir)\Cognex.VisionPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Core"><HintPath>$(VisionProDir)\Cognex.VisionPro.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Blob"><HintPath>$(VisionProDir)\Cognex.VisionPro.Blob.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PMAlign"><HintPath>$(VisionProDir)\Cognex.VisionPro.PMAlign.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.CalibFix"><HintPath>$(VisionProDir)\Cognex.VisionPro.CalibFix.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ID"><HintPath>$(VisionProDir)\Cognex.VisionPro.ID.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Drawing" />
+    <Reference Include="Cognex.VisionPro.Caliper"><HintPath>$(VisionProDir)\Cognex.VisionPro.Caliper.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Vision App (debug)",
+      "type": "clr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/csharp/src/VisionApp.UI/bin/x64/Debug/net48/VisionApp.exe",
+      "cwd": "${workspaceFolder}/csharp/src/VisionApp.UI/bin/x64/Debug/net48",
+      "stopAtEntry": false,
+      "console": "internalConsole"
+    }
+  ]
+}

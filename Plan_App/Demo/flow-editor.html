@@ -1,0 +1,1700 @@
+<title>Vision Flow Editor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: desktop app shell framed in the page — status bar / nav rail / toolbar / [tool library | node canvas | inspector] / results strip */
+:root{
+  color-scheme:dark;
+  --bg:#0D1115;--app:#11161B;--panel:#161C22;--panel-2:#1C242C;--raise:#25303A;--line:#28333D;--line-2:#35424E;
+  --fg:#DCE3EA;--muted:#8B98A5;--faint:#5F6C78;
+  --accent:#3AA6D8;--accent-ink:#04131B;--accent-soft:rgba(58,166,216,.16);
+  --ok:#35A866;--ng:#DE4F4F;--warn:#E0A526;--err:#E07A2E;
+  --ok-soft:rgba(53,168,102,.16);--ng-soft:rgba(222,79,79,.16);--warn-soft:rgba(224,165,38,.15);--err-soft:rgba(224,122,46,.16);
+  --p-image:#4C8DF6;--p-pose:#A57CF2;--p-region:#F08A3C;--p-number:#3CB878;--p-bool:#E3BE45;--p-string:#9AA5B1;--p-list:#3CB878;--p-geom:#2BB3A6;--p-flow:#C9D2DB;--p-value:#7FA7C4;
+  --grid-dot:rgba(160,180,200,.11);--shadow:0 6px 22px rgba(0,0,0,.45);
+  --font-ui:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--font-mono:"IBM Plex Mono",Consolas,monospace;--font-display:"Barlow Semi Condensed","IBM Plex Sans",sans-serif;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  color-scheme:light;
+  --bg:#E7EBEF;--app:#F3F5F7;--panel:#FFFFFF;--panel-2:#F2F4F7;--raise:#E6EAEF;--line:#D5DCE3;--line-2:#C2CBD4;
+  --fg:#18212A;--muted:#566370;--faint:#8996A2;
+  --accent:#1B79A8;--accent-ink:#FFFFFF;--accent-soft:rgba(27,121,168,.12);
+  --ok:#23874F;--ng:#C43C3C;--warn:#A9770F;--err:#C2611C;
+  --ok-soft:rgba(35,135,79,.12);--ng-soft:rgba(196,60,60,.12);--warn-soft:rgba(224,165,38,.18);--err-soft:rgba(194,97,28,.12);
+  --p-image:#2F6FDB;--p-pose:#7F55D6;--p-region:#D96F1E;--p-number:#23955C;--p-bool:#B8921C;--p-string:#6B7784;--p-list:#23955C;--p-geom:#17907F;--p-flow:#4A5663;--p-value:#4F7A99;
+  --grid-dot:rgba(40,60,80,.13);--shadow:0 6px 22px rgba(20,30,40,.14);
+}}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#E7EBEF;--app:#F3F5F7;--panel:#FFFFFF;--panel-2:#F2F4F7;--raise:#E6EAEF;--line:#D5DCE3;--line-2:#C2CBD4;
+  --fg:#18212A;--muted:#566370;--faint:#8996A2;
+  --accent:#1B79A8;--accent-ink:#FFFFFF;--accent-soft:rgba(27,121,168,.12);
+  --ok:#23874F;--ng:#C43C3C;--warn:#A9770F;--err:#C2611C;
+  --ok-soft:rgba(35,135,79,.12);--ng-soft:rgba(196,60,60,.12);--warn-soft:rgba(224,165,38,.18);--err-soft:rgba(194,97,28,.12);
+  --p-image:#2F6FDB;--p-pose:#7F55D6;--p-region:#D96F1E;--p-number:#23955C;--p-bool:#B8921C;--p-string:#6B7784;--p-list:#23955C;--p-geom:#17907F;--p-flow:#4A5663;--p-value:#4F7A99;
+  --grid-dot:rgba(40,60,80,.13);--shadow:0 6px 22px rgba(20,30,40,.14);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:13px;line-height:1.4}
+.page{height:100%;display:flex;flex-direction:column;gap:10px;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+.demo-head h1{font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:.02em;margin:0}
+.demo-head p{margin:2px 0 0;color:var(--muted);max-width:70ch}
+.demo-head .acts{display:flex;gap:6px}
+.muted{color:var(--muted)} .mono{font-family:var(--font-mono)} .small{font-size:11px}
+.app{flex:1;min-height:660px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--app)}
+/* status bar */
+.statusbar{display:flex;align-items:center;gap:6px 16px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:12px}
+.brand{font-family:var(--font-display);font-weight:700;letter-spacing:.08em;font-size:14px}
+.sb{color:var(--muted)} .sb b{color:var(--fg);font-weight:500}
+.mode{padding:1px 8px;border-radius:3px;background:var(--warn-soft);color:var(--warn);font-weight:600;letter-spacing:.08em;font-size:11px}
+.lamps{display:flex;gap:12px;color:var(--muted)}
+.lamp::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.sb-right{margin-left:auto;display:flex;gap:14px;align-items:center}
+/* body */
+.body{display:grid;grid-template-columns:62px minmax(0,1fr);min-height:0}
+.rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:6px 0;gap:2px}
+.rail button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;font-size:10.5px;color:var(--muted);position:relative}
+.rail button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
+.rail button:hover{color:var(--fg)}
+.rail button[aria-current="page"]{color:var(--fg);background:var(--accent-soft)}
+.rail button[aria-current="page"]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;background:var(--accent)}
+.rail .badge{position:absolute;top:3px;right:9px;background:var(--warn);color:#14110a;border-radius:8px;font-size:10px;padding:0 5px;font-weight:600}
+.rail button:focus-visible,.tab:focus-visible,.ptab:focus-visible,.btab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.main{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;min-width:0;min-height:0}
+.subbar{display:flex;align-items:flex-end;gap:8px 16px;padding:8px 12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crumb{font-weight:600;padding-bottom:7px} .crumb span{color:var(--muted);font-weight:400}
+.verinfo{color:var(--muted);padding-bottom:7px} .verinfo b{color:var(--fg);font-weight:500}
+.tabs{display:flex;gap:2px;margin-left:auto}
+.tab{all:unset;cursor:pointer;padding:5px 12px 6px;border:1px solid var(--line);border-bottom:none;border-radius:5px 5px 0 0;color:var(--muted);font-size:12px;background:var(--panel-2);display:flex;gap:6px;align-items:baseline}
+.tab .tsub{font-size:10.5px;color:var(--faint)}
+.tab[aria-selected="true"]{color:var(--fg);background:var(--panel);box-shadow:inset 0 2px 0 var(--accent)}
+.tab .dirty{color:var(--warn)}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px 8px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center}
+.tg{display:flex;gap:4px;align-items:center;padding-right:8px;border-right:1px solid var(--line)}
+.tg.end{margin-left:auto;border-right:none;padding-right:0}
+.btn{font:inherit;font-size:12px;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:4px;padding:0 10px;height:28px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--raise)}
+.btn:disabled{opacity:.42;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+.btn.outline{border-color:var(--accent);color:var(--accent);background:transparent}
+.btn.sm{height:22px;padding:0 8px;font-size:11px}
+.btn.wide{width:100%;justify-content:center;margin-top:12px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#zoomLbl{font-family:var(--font-mono);font-size:11px;min-width:40px;text-align:center;color:var(--muted)}
+kbd{font-family:var(--font-mono);font-size:10px;padding:0 4px;border:1px solid currentColor;border-radius:3px;opacity:.65}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:5px 12px;background:var(--warn-soft);font-size:12px;border-bottom:1px solid var(--line)}
+.banner b{color:var(--warn)}
+.banner.okb{background:var(--ok-soft)} .banner.okb b{color:var(--ok)}
+/* work area */
+.work{display:grid;grid-template-columns:206px minmax(0,1fr) 330px;min-height:0}
+.lib{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.lib-search{padding:8px}
+.lib-list{overflow:auto;padding:0 6px 10px;flex:1;min-height:0}
+.cat>button{all:unset;cursor:pointer;display:flex;gap:6px;width:100%;padding:7px 4px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.cat>button span{margin-left:auto;font-weight:400;color:var(--faint)}
+.tool{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:4px;cursor:grab;user-select:none;font-size:12px}
+.tool:hover{background:var(--raise)}
+.tool small{display:block;color:var(--faint);font-family:var(--font-mono);font-size:10px;line-height:1.2}
+.ti{width:22px;height:22px;flex:none;border-radius:4px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line-2);font-size:12px;color:var(--fg)}
+.lib-foot{padding:8px 10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:12px;color:var(--fg);background:var(--app);border:1px solid var(--line-2);border-radius:4px;padding:0 7px;height:26px;min-width:0;width:100%}
+textarea{height:auto;padding:6px 7px;resize:vertical}
+select{padding-right:2px}
+/* canvas */
+.canvas-wrap{position:relative;overflow:hidden;background-color:var(--app);background-image:radial-gradient(var(--grid-dot) 1.1px,transparent 1.3px);touch-action:none;min-height:300px;outline:none}
+.canvas-wrap.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0}
+#wires{position:absolute;left:0;top:0;width:6000px;height:4000px;overflow:visible;pointer-events:none}
+.wire{fill:none;stroke-width:2;pointer-events:none}
+.wire.flow{stroke-width:2.6}
+.wire.list{stroke-dasharray:7 4}
+.wire.idle{opacity:.6}
+.wire.dead{opacity:.2;stroke-dasharray:3 5}
+.wire.sel{stroke-width:4}
+.wire.temp{stroke-dasharray:6 4}
+.wire.bad{stroke:var(--ng)!important}
+.wire-hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.selbox{position:absolute;border:1px dashed var(--accent);background:var(--accent-soft);pointer-events:none}
+.node{position:absolute;width:214px;background:var(--panel);border:1px solid var(--line-2);border-radius:6px;box-shadow:var(--shadow);user-select:none;font-size:12px}
+.nh{display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);border-radius:6px 6px 0 0;background:var(--panel-2);cursor:move}
+.nh .ti{width:20px;height:20px}
+.nn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ns{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);white-space:nowrap}
+.bound{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.nt{padding:4px 8px 0;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt span{color:var(--faint);font-family:var(--font-mono);font-size:10px}
+.nsum{padding:1px 8px 6px;font-family:var(--font-mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nres{margin:0 8px 8px;text-align:center;font-family:var(--font-display);font-weight:700;font-size:20px;letter-spacing:.1em;padding:2px;border-radius:4px;background:var(--raise);color:var(--muted)}
+.nres.ok{background:var(--ok);color:#fff} .nres.ng{background:var(--ng);color:#fff}
+.nports{display:grid;grid-template-columns:1fr 1fr;gap:0 4px;padding:6px 0 8px;border-top:1px dashed var(--line)}
+.pins,.pouts{display:flex;flex-direction:column;gap:4px;min-width:0}
+.port{position:relative;display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);height:18px;cursor:crosshair;white-space:nowrap}
+.port span{overflow:hidden;text-overflow:ellipsis}
+.port.in{padding-left:12px} .port.out{padding-right:12px;justify-content:flex-end}
+.dot{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--pc)}
+.port.in .dot{left:-7px} .port.out .dot{right:-7px}
+.port.linked .dot{background:var(--pc)}
+.port.opt span::after{content:" ?";color:var(--faint)}
+.port.drop-ok .dot{transform:scale(1.35);box-shadow:0 0 0 4px var(--accent-soft)}
+.port.drop-ok span{color:var(--fg)}
+.port.drop-no{opacity:.3}
+.node[data-state="ok"]{border-color:var(--ok)} .node[data-state="ok"] .ns{color:var(--ok)}
+.node[data-state="ng"]{border-color:var(--ng)} .node[data-state="ng"] .ns{color:var(--ng)}
+.node[data-state="err"]{border-color:var(--err)} .node[data-state="err"] .ns,.node[data-state="err"] .nsum{color:var(--err)}
+.node[data-state="skip"]{opacity:.5}
+.node[data-state="running"]{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft),var(--shadow)}
+.node.sel{outline:2px solid var(--accent);outline-offset:2px}
+.node.off{opacity:.38;filter:grayscale(1)}
+.node.bp::before{content:"";position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--ng);border:2px solid var(--panel);z-index:1}
+@media (prefers-reduced-motion:no-preference){.node[data-state="running"]{animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 8px var(--accent-soft),var(--shadow)}}}
+.hud{position:absolute;left:10px;bottom:8px;right:10px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:11px;color:var(--muted);pointer-events:none}
+.hud .lg{display:inline-flex;align-items:center;gap:4px}
+.hud .lg i{width:14px;height:3px;border-radius:2px;background:var(--pc)}
+.hud .hint{margin-left:auto;background:var(--panel);border:1px solid var(--line);padding:2px 8px;border-radius:4px}
+/* inspector */
+.inspector{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+.ihead{display:flex;justify-content:space-between;gap:8px;padding:8px 10px 6px;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.ihead span:last-child{text-transform:none;letter-spacing:0;font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#imgCanvas{display:block;width:calc(100% - 20px);margin:0 10px;height:190px;border-radius:4px;background:#0b0d10}
+.ibody{overflow:auto;flex:1;min-height:0;padding:10px}
+.nm-row{display:flex;gap:8px;align-items:center}
+.nm-row input{font-weight:600;font-size:13px}
+.tooltype{color:var(--muted);font-size:11px;margin:4px 0 8px} .tooltype span{font-family:var(--font-mono)}
+.ptabs{display:flex;border-bottom:1px solid var(--line);margin:0 -10px 8px;padding:0 6px}
+.ptab{all:unset;cursor:pointer;padding:6px 8px;font-size:12px;color:var(--muted);border-bottom:2px solid transparent}
+.ptab[aria-selected="true"]{color:var(--fg);border-color:var(--accent)}
+.sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px}
+.sec:first-of-type{margin-top:4px}
+.prow{display:grid;grid-template-columns:104px minmax(0,1fr) 26px;gap:6px;align-items:center;margin-bottom:6px}
+.prow label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:5px;min-width:0}
+.tdot{width:8px;height:8px;border-radius:50%;background:var(--pc);flex:none}
+.inunit{display:flex;align-items:center;gap:4px} .inunit span{font-size:11px;color:var(--faint);white-space:nowrap}
+.linkbtn{all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:4px;color:var(--muted);border:1px solid var(--line-2)}
+.linkbtn:hover{color:var(--fg)}
+.linkbtn.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.linkbtn svg,.chip svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:4px;background:var(--panel-2);border:1px solid var(--line);font-family:var(--font-mono);font-size:11px;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:var(--accent-soft);border-color:transparent}
+.x{all:unset;cursor:pointer;padding:0 4px;color:var(--muted);font-size:14px;line-height:1}
+.x:hover{color:var(--ng)}
+.warnt{color:var(--warn);font-size:12px}
+.hint{color:var(--muted);font-size:11.5px;margin:6px 0 0}
+.rule{display:grid;grid-template-columns:auto 52px 86px minmax(0,1fr) minmax(0,1fr) auto;gap:4px;align-items:center;margin-bottom:5px}
+.rule .join{font-size:10px;color:var(--accent);font-weight:600;grid-column:1/-1;margin:-1px 0 1px}
+.rule-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.rule-foot label{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.rule-foot select{width:auto}
+.evrow{display:flex;gap:6px;align-items:center;font-family:var(--font-mono);font-size:11px;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--font-mono);text-align:right}
+.issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.issues li{display:flex;gap:6px;align-items:flex-start;font-size:12px}
+/* bottom */
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) 300px;border-top:1px solid var(--line);background:var(--panel);height:176px;min-height:0}
+.bleft{display:flex;flex-direction:column;min-width:0;min-height:0}
+.btabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.btab{all:unset;cursor:pointer;padding:6px 10px;font-size:12px;color:var(--muted);border-bottom:2px solid transparent}
+.btab[aria-selected="true"]{color:var(--fg);border-color:var(--accent)}
+.bbody{overflow:auto;flex:1;min-height:0}
+table.res{width:100%;border-collapse:collapse;font-size:12px}
+table.res th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:500;color:var(--muted);font-size:11px;padding:5px 10px;border-bottom:1px solid var(--line)}
+table.res td{padding:3px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.res tbody tr{cursor:pointer} table.res tbody tr:hover{background:var(--raise)} table.res tr.sel{background:var(--accent-soft)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.st{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;background:var(--raise);color:var(--muted)}
+.st.ok{background:var(--ok-soft);color:var(--ok)} .st.ng{background:var(--ng-soft);color:var(--ng)} .st.err{background:var(--err-soft);color:var(--err)} .st.warn{background:var(--warn-soft);color:var(--warn)}
+.bars{padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:12px}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{height:10px;border-radius:2px;background:var(--accent);opacity:.7;min-width:2px}
+.bar.slow i{background:var(--warn);opacity:1}
+.bar b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+.logs{padding:6px 12px;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.lgl.warn{color:var(--warn)} .lgl.err{color:var(--ng)}
+.bright{border-left:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px;min-width:0}
+.src{display:flex;flex-wrap:wrap;gap:4px 10px}
+.src label{display:flex;gap:4px;align-items:center;color:var(--muted)}
+.src input{width:auto;height:auto}
+.nav{display:flex;align-items:center;gap:6px}
+.nav .mono{min-width:70px;text-align:center}
+.final{display:flex;align-items:center;gap:10px;margin-top:auto}
+.final .big{font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:.08em;padding:0 14px;border-radius:4px;background:var(--raise);color:var(--muted);min-width:76px;text-align:center}
+.final .big.ok{background:var(--ok);color:#fff} .final .big.ng{background:var(--ng);color:#fff} .final .big.err{background:var(--err);color:#fff}
+.notif{display:flex;gap:10px;align-items:center;padding:5px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--muted);min-width:0}
+.notif span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* floating */
+.float{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line-2);border-radius:6px;box-shadow:var(--shadow);font-size:12px}
+#menu{padding:4px;min-width:200px}
+#menu button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:16px;width:100%;box-sizing:border-box;padding:6px 10px;border-radius:4px}
+#menu button:hover,#menu button:focus-visible{background:var(--raise)}
+#menu button.danger{color:var(--ng)} #menu kbd{border:none;opacity:.6}
+#menu hr{border:none;border-top:1px solid var(--line);margin:4px 0}
+#pop{width:300px;padding:10px;max-height:70vh;overflow:auto}
+.pop-h{font-weight:600;margin-bottom:8px}
+.opt{display:flex;align-items:center;gap:6px;padding:4px 2px;cursor:pointer}
+.opt input[type=radio]{width:auto;height:auto}
+.opt input[type=text],.opt input:not([type]){flex:1}
+.opt .v{margin-left:auto;font-family:var(--font-mono);color:var(--muted)}
+.opt-g{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:8px 0 2px}
+.pop-f{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+#quick{width:300px;padding:8px}
+.qa-list{margin-top:6px;max-height:300px;overflow:auto}
+.qa-item{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:4px;cursor:pointer}
+.qa-item small{margin-left:auto;color:var(--faint);font-family:var(--font-mono);font-size:10px}
+.qa-item.on,.qa-item:hover{background:var(--accent-soft)}
+#tip{padding:6px 8px;pointer-events:none;max-width:320px}
+#toast{left:50%;bottom:24px;transform:translateX(-50%);padding:8px 14px;max-width:min(560px,90vw)}
+#modal{position:fixed;inset:0;z-index:60;background:rgba(5,8,12,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:var(--panel);border:1px solid var(--line-2);border-radius:8px;box-shadow:var(--shadow);width:min(520px,100%);max-height:90vh;overflow:auto;padding:16px 18px}
+.mbox.wide{width:min(760px,100%)}
+.mbox h3{margin:0 0 10px;font-family:var(--font-display);font-size:20px;font-weight:700;letter-spacing:.02em}
+.checks{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.ck{display:flex;gap:8px;align-items:center}
+.fl{display:block;margin:10px 0 4px;color:var(--muted);border:none;padding:0}
+fieldset.fl label{display:flex;gap:6px;align-items:center;color:var(--fg);margin-top:4px}
+fieldset.fl input{width:auto;height:auto}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.cmp{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:12.5px}
+.cmp th,.cmp td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+.cmp td.num,.cmp th.num{text-align:right}
+.chg{display:flex;flex-wrap:wrap;gap:6px}
+.chg button{all:unset;cursor:pointer;border:1px solid var(--line-2);border-radius:4px;padding:4px 8px;font-family:var(--font-mono);font-size:11px;background:var(--panel-2)}
+.chg button:hover{border-color:var(--accent)}
+.vp{height:220px;border:1px dashed var(--line-2);border-radius:6px;display:grid;place-items:center;text-align:center;color:var(--muted);background:var(--panel-2);padding:16px}
+.keys{width:100%;border-collapse:collapse;font-size:12.5px}
+.keys td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.keys td:last-child{font-family:var(--font-mono);text-align:right;white-space:nowrap}
+@media (max-width:1180px){.work{grid-template-columns:180px minmax(0,1fr) 290px}}
+@media (max-width:900px){
+  html,body{height:auto}
+  .page{height:auto}
+  .app{min-height:0}
+  .body{grid-template-columns:1fr}
+  .rail{flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}
+  .rail button{padding:6px 10px}
+  .rail button[aria-current="page"]::before{left:6px;right:6px;top:auto;bottom:0;width:auto;height:3px}
+  .tabs{margin-left:0;overflow-x:auto;max-width:100%}
+  .tg.end{margin-left:0}
+  .work{grid-template-columns:1fr}
+  .canvas-wrap{height:62vh}
+  .inspector{border-left:none;border-top:1px solid var(--line)}
+  .lib{order:3;max-height:280px;border-right:none;border-top:1px solid var(--line)}
+  .bottom{grid-template-columns:1fr;height:auto}
+  .bbody{max-height:220px}
+  .bright{border-left:none;border-top:1px solid var(--line)}
+  .hud .hint{display:none}
+}
+</style>
+
+<div class="page">
+  <header class="demo-head">
+    <div>
+      <h1>Flow editor · Vision App</h1>
+      <p>Bản demo để duyệt giao diện màn Setup › Flow. Ảnh, kết quả và thời gian là mô phỏng; trong app thật mỗi node chạy một tool VisionPro 9.0.</p>
+    </div>
+    <div class="acts">
+      <button class="btn" id="btnKeys">Phím tắt</button>
+      <button class="btn" id="btnTheme">Đổi giao diện sáng/tối</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <div class="statusbar">
+      <span class="brand">VISION APP</span>
+      <span class="sb">Trạm <b>LINE1-ST2</b></span>
+      <span class="sb">Recipe <b>ABC-01</b></span>
+      <span class="mode">SETUP</span>
+      <span class="lamps"><span class="lamp">PLC</span><span class="lamp">Server</span><span class="lamp">Claude</span><span class="lamp">RFID</span></span>
+      <span class="sb-right"><span class="sb">Nguyễn A · <b>Kỹ sư</b></span><span class="sb"><b>VI</b> / EN</span></span>
+    </div>
+
+    <div class="body">
+      <nav class="rail" aria-label="Điều hướng">
+        <button data-nav><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Run</button>
+        <button data-nav aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
+        <button data-nav><span class="badge">3</span><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>Duyệt</button>
+        <button data-nav><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Lịch sử</button>
+        <button data-nav><svg viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>Thống kê</button>
+        <button data-nav><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Hệ thống</button>
+      </nav>
+
+      <div class="main">
+        <div class="subbar">
+          <div class="crumb"><span>SETUP ›</span> Flow</div>
+          <div class="verinfo" id="verInfo"></div>
+          <div class="tabs" role="tablist" id="camTabs" aria-label="Flow theo camera"></div>
+        </div>
+        <div class="toolbar" role="toolbar" aria-label="Công cụ flow">
+          <div class="tg">
+            <button class="btn primary" id="btnRun" title="Chạy 1 lần trên ảnh thử (F5)">▶ <span id="runLbl">Chạy 1 lần</span> <kbd>F5</kbd></button>
+            <button class="btn" id="btnLoop" title="Chạy liên tục qua thư mục ảnh">⟳ Liên tục</button>
+            <button class="btn" id="btnStep" title="Chạy từng node (F10)">⏭ Từng bước <kbd>F10</kbd></button>
+            <button class="btn" id="btnStop" disabled>■ Dừng</button>
+          </div>
+          <div class="tg">
+            <button class="btn" id="btnUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">↶</button>
+            <button class="btn" id="btnRedo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">↷</button>
+          </div>
+          <div class="tg">
+            <button class="btn" id="btnSave">Lưu nháp</button>
+            <button class="btn" id="btnCompare">So sánh</button>
+            <button class="btn outline" id="btnActivate">Kích hoạt…</button>
+          </div>
+          <div class="tg end">
+            <button class="btn" id="btnZoomOut" aria-label="Thu nhỏ">−</button>
+            <span id="zoomLbl">100%</span>
+            <button class="btn" id="btnZoomIn" aria-label="Phóng to">+</button>
+            <button class="btn" id="btnFit" title="Vừa khung (Ctrl+0)">Vừa</button>
+            <button class="btn" id="btnArrange" title="Tự xếp node trái → phải">Sắp xếp</button>
+          </div>
+        </div>
+        <div class="banner" id="banner"></div>
+
+        <div class="work">
+          <aside class="lib" aria-label="Thư viện tool">
+            <div class="lib-search"><input id="libSearch" type="search" placeholder="Tìm tool…" aria-label="Tìm tool"></div>
+            <div class="lib-list" id="libList"></div>
+            <div class="lib-foot">Kéo tool vào canvas, hoặc bấm đúp để thêm sau node đang chọn.</div>
+          </aside>
+
+          <section class="canvas-wrap" id="wrap" tabindex="0" aria-label="Canvas flow">
+            <div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div><div class="selbox" id="selbox" hidden></div></div>
+            <div class="hud" id="hud"></div>
+          </section>
+
+          <aside class="inspector" aria-label="Ảnh và tham số">
+            <div class="ihead"><span>Ảnh</span><span id="imgLabel">Ảnh camera</span></div>
+            <canvas id="imgCanvas" aria-label="Ảnh tại output của node đang chọn"></canvas>
+            <div class="ibody" id="ibody"></div>
+          </aside>
+        </div>
+
+        <div class="bottom">
+          <div class="bleft">
+            <div class="btabs" role="tablist">
+              <button class="btab" data-bt="res" role="tab">Kết quả</button>
+              <button class="btab" data-bt="time" role="tab">Thời gian</button>
+              <button class="btab" data-bt="var" role="tab">Biến</button>
+              <button class="btab" data-bt="log" role="tab">Log</button>
+            </div>
+            <div class="bbody" id="bbody"></div>
+          </div>
+          <div class="bright">
+            <div class="src" role="radiogroup" aria-label="Nguồn ảnh thử">
+              <label><input type="radio" name="src" id="srcFolder" value="folder" checked> Thư mục</label>
+              <label><input type="radio" name="src" id="srcGolden" value="golden"> Golden set</label>
+              <label><input type="radio" name="src" id="srcCam" value="cam"> Camera</label>
+            </div>
+            <div class="nav"><button class="btn sm" id="imgPrev" aria-label="Ảnh trước">◂</button><span class="mono">Ảnh <span id="imgIdx">12</span>/480</span><button class="btn sm" id="imgNext" aria-label="Ảnh sau">▸</button><span class="muted small" id="imgTruth"></span></div>
+            <div class="final"><span class="big" id="finalBig">—</span><div><div class="muted small">Kết quả flow</div><div class="mono" id="finalMs">Chưa chạy</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notif"><span class="st warn" id="notifLv">Log</span><span id="notifText"></span></div>
+  </div>
+</div>
+
+<div class="float" id="menu" hidden role="menu"></div>
+<div class="float" id="pop" hidden></div>
+<div class="float" id="quick" hidden></div>
+<div class="float" id="tip" hidden></div>
+<div class="float" id="toast" hidden role="status"></div>
+<div id="modal" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clone = o => JSON.parse(JSON.stringify(o));
+const now = () => new Date().toTimeString().slice(0, 8);
+const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+
+/* ---------- types & tool definitions ---------- */
+const TYPES = {
+  image: { label: 'Ảnh' }, pose: { label: 'Pose' }, region: { label: 'Vùng' }, number: { label: 'Số' },
+  bool: { label: 'Bool' }, string: { label: 'Chuỗi' }, list: { label: 'Danh sách' }, geom: { label: 'Hình học' },
+  flow: { label: 'Luồng' }, value: { label: 'Số / Bool / Chuỗi' }
+};
+const tcolor = t => `var(--p-${t})`;
+const compat = (outT, inT) => inT === 'value' ? ['number', 'bool', 'string'].includes(outT) : outT === inT;
+const CATS = [['src', 'Nguồn ảnh'], ['proc', 'Xử lý ảnh'], ['loc', 'Định vị'], ['meas', 'Đo lường'], ['det', 'Phát hiện'], ['id', 'Nhận dạng'], ['logic', 'Logic'], ['out', 'Kết quả & I/O'], ['compat', 'Tương thích']];
+const P = (id, label, kind, value, extra = {}) => ({ id, label, kind, value, ...extra });
+const IMG = { id: 'img', label: 'Ảnh vào', type: 'image' };
+const ROI = { id: 'roi', label: 'ROI', type: 'region', optional: true };
+const RUN = { id: 'run', label: 'Khi', type: 'flow' };
+const OIMG = { id: 'img', label: 'Ảnh', type: 'image' };
+const DEFS = {
+  camera: { cat: 'src', label: 'Camera', icon: '◉', tool: 'CogAcqFifo', ins: [], outs: [OIMG, { id: 'bright', label: 'Độ sáng TB', type: 'number' }],
+    params: [P('exposure', 'Exposure', 'number', 800, { unit: 'µs' }), P('gain', 'Gain', 'number', 2, { unit: 'dB' }), P('trigger', 'Trigger', 'select', 'PLC (Ethernet)', { options: ['PLC (Ethernet)', 'Phần mềm'] })] },
+  folder: { cat: 'src', label: 'Ảnh từ thư mục', icon: '▤', tool: 'Đọc file ảnh', ins: [], outs: [OIMG],
+    params: [P('path', 'Thư mục', 'text', 'D:\\Images\\CAM3'), P('order', 'Thứ tự', 'select', 'Theo tên', { options: ['Theo tên', 'Theo thời gian'] })] },
+  filter: { cat: 'proc', label: 'Lọc / ngưỡng', icon: '▦', tool: 'CogIPOneImageTool', ins: [IMG], outs: [OIMG],
+    params: [P('op', 'Phép xử lý', 'select', 'Gaussian 3×3', { options: ['Gaussian 3×3', 'Median 5×5', 'Ngưỡng nhị phân', 'Giãn (dilate)', 'Co (erode)'] }), P('thr', 'Ngưỡng', 'number', 128)] },
+  convert: { cat: 'proc', label: 'Màu → xám', icon: '◐', tool: 'CogImageConvertTool', ins: [IMG], outs: [OIMG],
+    params: [P('mode', 'Kênh', 'select', 'Độ sáng (I)', { options: ['Độ sáng (I)', 'Kênh R', 'Kênh G', 'Kênh B'] })] },
+  patmax: { cat: 'loc', label: 'PatMax', icon: '◎', tool: 'CogPMAlignTool', ins: [IMG, ROI],
+    outs: [{ id: 'pose', label: 'Pose', type: 'pose' }, { id: 'score', label: 'Score', type: 'number' }, { id: 'found', label: 'Tìm thấy', type: 'bool' }],
+    params: [P('minScore', 'Score tối thiểu', 'number', 0.7, { step: 0.01 }), P('angle', 'Góc cho phép', 'number', 15, { unit: '±°' }), P('count', 'Số kết quả', 'number', 1), P('pattern', 'Pattern', 'text', 'Đã train · 312×188 px')] },
+  fixture: { cat: 'loc', label: 'Fixture', icon: '⌖', tool: 'CogFixtureTool', ins: [IMG, { id: 'pose', label: 'Pose', type: 'pose' }],
+    outs: [{ id: 'img', label: 'Ảnh theo chi tiết', type: 'image' }, { id: 'roiEdge', label: 'Vùng gờ trái', type: 'region' }],
+    params: [P('space', 'Hệ tọa độ', 'text', 'ChiTiet')] },
+  findline: { cat: 'loc', label: 'Tìm đường thẳng', icon: '╱', tool: 'CogFindLineTool', ins: [IMG, ROI],
+    outs: [{ id: 'line', label: 'Đường', type: 'geom' }, { id: 'ang', label: 'Góc', type: 'number' }],
+    params: [P('calipers', 'Số caliper', 'number', 12), P('polarity', 'Cực tính', 'select', 'Tối → sáng', { options: ['Tối → sáng', 'Sáng → tối', 'Bất kỳ'] })] },
+  findcircle: { cat: 'loc', label: 'Tìm đường tròn', icon: '○', tool: 'CogFindCircleTool', ins: [IMG, ROI],
+    outs: [{ id: 'circle', label: 'Đường tròn', type: 'geom' }, { id: 'r', label: 'Bán kính', type: 'number' }],
+    params: [P('rExp', 'Bán kính dự kiến', 'number', 4, { unit: 'mm' })] },
+  caliper: { cat: 'meas', label: 'Caliper', icon: '⟷', tool: 'CogCaliperTool', ins: [IMG, ROI],
+    outs: [{ id: 'width', label: 'Độ rộng', type: 'number' }, { id: 'edges', label: 'Các cạnh', type: 'list' }],
+    params: [P('mode', 'Chế độ', 'select', 'Cặp cạnh', { options: ['Cặp cạnh', 'Một cạnh'] }), P('expected', 'Độ rộng dự kiến', 'number', 12, { unit: 'mm' }), P('contrast', 'Tương phản tối thiểu', 'number', 20)] },
+  distpp: { cat: 'meas', label: 'Khoảng cách điểm–điểm', icon: '↔', tool: 'CogDistancePointPointTool',
+    ins: [{ id: 'a', label: 'Điểm A', type: 'geom' }, { id: 'b', label: 'Điểm B', type: 'geom' }], outs: [{ id: 'd', label: 'Khoảng cách', type: 'number' }], params: [] },
+  distpl: { cat: 'meas', label: 'Khoảng cách điểm–đường', icon: '⊥', tool: 'CogDistancePointLineTool',
+    ins: [{ id: 'a', label: 'Điểm', type: 'geom' }, { id: 'b', label: 'Đường', type: 'geom' }], outs: [{ id: 'd', label: 'Khoảng cách', type: 'number' }], params: [] },
+  angle: { cat: 'meas', label: 'Góc giữa 2 đường', icon: '∠', tool: 'CogAngleLineLineTool',
+    ins: [{ id: 'a', label: 'Đường 1', type: 'geom' }, { id: 'b', label: 'Đường 2', type: 'geom' }], outs: [{ id: 'ang', label: 'Góc', type: 'number' }], params: [] },
+  blob: { cat: 'det', label: 'Blob', icon: '▣', tool: 'CogBlobTool', ins: [IMG, ROI],
+    outs: [{ id: 'count', label: 'Số blob', type: 'number' }, { id: 'maxArea', label: 'Diện tích max', type: 'number' }, { id: 'blobs', label: 'Danh sách blob', type: 'list' }],
+    params: [P('thr', 'Ngưỡng', 'number', 40), P('polarity', 'Cực tính', 'select', 'Tối trên nền sáng', { options: ['Tối trên nền sáng', 'Sáng trên nền tối'] }), P('minArea', 'Diện tích tối thiểu', 'number', 20, { unit: 'px' }), P('maxCount', 'Số blob cho phép', 'number', 0)] },
+  histogram: { cat: 'det', label: 'Histogram', icon: '▥', tool: 'CogHistogramTool', ins: [IMG, ROI],
+    outs: [{ id: 'mean', label: 'Trung bình', type: 'number' }, { id: 'std', label: 'Độ lệch chuẩn', type: 'number' }], params: [] },
+  idtool: { cat: 'id', label: 'Mã vạch / 2D', icon: '▩', tool: 'CogIDTool', ins: [IMG, ROI],
+    outs: [{ id: 'code', label: 'Mã', type: 'string' }, { id: 'found', label: 'Đọc được', type: 'bool' }],
+    params: [P('sym', 'Loại mã', 'select', 'DataMatrix', { options: ['DataMatrix', 'QR', 'Code 128'] })] },
+  ocr: { cat: 'id', label: 'OCR', icon: 'Aa', tool: 'CogOCRMaxTool', ins: [IMG, ROI], outs: [{ id: 'text', label: 'Chuỗi', type: 'string' }],
+    params: [P('font', 'Font đã train', 'text', 'Font_LOT_v2')] },
+  condition: { cat: 'logic', label: 'Điều kiện', icon: '◆', tool: 'Logic',
+    ins: [{ id: 'A', label: 'A', type: 'value' }, { id: 'B', label: 'B', type: 'value' }, { id: 'C', label: 'C', type: 'value' }],
+    outs: [{ id: 't', label: 'đúng', type: 'flow' }, { id: 'f', label: 'sai', type: 'flow' }], params: [] },
+  switch: { cat: 'logic', label: 'Rẽ nhiều nhánh', icon: '⑂', tool: 'Logic', ins: [{ id: 'val', label: 'Giá trị', type: 'value' }],
+    outs: [{ id: 'c1', label: 'ABC-01', type: 'flow' }, { id: 'c2', label: 'ABC-02', type: 'flow' }, { id: 'd', label: 'khác', type: 'flow' }], params: [] },
+  loop: { cat: 'logic', label: 'Vòng lặp', icon: '↻', tool: 'Logic', ins: [{ id: 'list', label: 'Danh sách', type: 'list' }],
+    outs: [{ id: 'each', label: 'mỗi phần tử', type: 'flow' }, { id: 'n', label: 'Số phần tử', type: 'number' }],
+    params: [P('agg', 'Gộp kết quả', 'select', 'Tất cả đạt', { options: ['Tất cả đạt', 'Ít nhất 1 đạt', 'Đếm số đạt'] })] },
+  expr: { cat: 'logic', label: 'Biểu thức', icon: 'ƒ', tool: 'Logic', ins: [{ id: 'a', label: 'a', type: 'number' }, { id: 'b', label: 'b', type: 'number', optional: true }],
+    outs: [{ id: 'y', label: 'Kết quả', type: 'number' }], params: [P('expr', 'Biểu thức', 'text', 'a * 1.0')] },
+  var: { cat: 'logic', label: 'Biến toàn cục', icon: 'x', tool: 'Logic', ins: [], outs: [{ id: 'v', label: 'Giá trị', type: 'number' }],
+    params: [P('name', 'Biến', 'select', 'NguongXuoc', { options: ['NguongXuoc', 'DungSaiRong'] })] },
+  group: { cat: 'logic', label: 'Nhóm', icon: '⊞', tool: 'Sub-flow', ins: [IMG], outs: [{ id: 'ok', label: 'Đạt', type: 'bool' }], params: [] },
+  result: { cat: 'out', label: 'Kết quả', icon: '■', tool: 'Kết quả → PLC', ins: [RUN], outs: [],
+    params: [P('res', 'Kết quả', 'select', 'OK', { options: ['OK', 'NG'] }), P('defect', 'Loại lỗi', 'select', '—', { options: ['—', 'Xước', 'Móp', 'Thiếu chi tiết', 'Sai kích thước', 'Bẩn'] }), P('plc', 'Gửi về PLC', 'select', 'Có', { options: ['Có', 'Không'] })] },
+  publish: { cat: 'out', label: 'Gửi Python / Claude', icon: '⇪', tool: 'Redis publish', ins: [RUN, { id: 'img', label: 'Ảnh', type: 'image', optional: true }], outs: [],
+    params: [P('reason', 'Lý do gửi', 'select', 'Gần ngưỡng', { options: ['Gần ngưỡng', 'Luôn gửi', 'Lấy mẫu 2%'] })] },
+  saveimg: { cat: 'out', label: 'Lưu ảnh', icon: '⤓', tool: 'Ghi file', ins: [RUN, { id: 'img', label: 'Ảnh', type: 'image', optional: true }], outs: [],
+    params: [P('folder', 'Thư mục', 'text', 'D:\\NG\\CAM3'), P('fmt', 'Định dạng', 'select', 'PNG', { options: ['PNG', 'JPG'] })] },
+  log: { cat: 'out', label: 'Ghi log', icon: '≡', tool: 'Log', ins: [RUN], outs: [], params: [P('msg', 'Nội dung', 'text', 'NG cạnh trái')] },
+  toolblock: { cat: 'compat', label: 'ToolBlock (.vpp)', icon: '⧉', tool: 'CogToolBlock', ins: [IMG],
+    outs: [{ id: 'pass', label: 'Đạt', type: 'bool' }, { id: 'score', label: 'Score', type: 'number' }], params: [P('file', 'File', 'text', 'CAM3_cu.vpp')] }
+};
+const GLOBALS = [{ name: 'NguongXuoc', type: 'number', value: 40 }, { name: 'DungSaiRong', type: 'number', value: 0.1 }, { name: 'MaSanPham', type: 'string', value: 'ABC-01' }];
+const OPS = [['in', '∈ khoảng'], ['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<']];
+
+/* ---------- documents ---------- */
+let SEQ = 1;
+const emptyDoc = () => ({ nodes: [], links: [] });
+const nodeIn = (d, id) => d.nodes.find(n => n.id === id);
+const portDef = (n, dir, pid) => DEFS[n.type][dir === 'in' ? 'ins' : 'outs'].find(p => p.id === pid);
+function addNode(d, type, x, y, name) {
+  const def = DEFS[type];
+  const n = { id: 'n' + (SEQ++), type, name: name || def.label, x, y, params: {}, bind: {}, disabled: false, bp: false };
+  def.params.forEach(p => { n.params[p.id] = p.value; });
+  if (type === 'condition') { n.params.rules = [{ src: 'A', op: 'in', a: '11.9', b: '12.1' }]; n.params.join = 'VÀ'; }
+  d.nodes.push(n);
+  return n;
+}
+function addLink(d, a, ap, b, bp) {
+  d.links = d.links.filter(l => !(l.to.n === b && l.to.p === bp));
+  d.links.push({ id: 'l' + (SEQ++), from: { n: a, p: ap }, to: { n: b, p: bp } });
+}
+function wire(d, list) { list.forEach(([a, ap, b, bp]) => addLink(d, a.id, ap, b.id, bp)); }
+function sampleCam3() {
+  const d = emptyDoc();
+  const cam = addNode(d, 'camera', 40, 170, 'Ảnh CAM3');
+  const pm = addNode(d, 'patmax', 310, 140, 'Định vị chi tiết');
+  const fx = addNode(d, 'fixture', 580, 190, 'Fixture');
+  const cal = addNode(d, 'caliper', 850, 40, 'Đo độ rộng');
+  const bl = addNode(d, 'blob', 850, 270, 'Tìm xước');
+  const cond = addNode(d, 'condition', 1130, 150, 'Đạt tiêu chuẩn?');
+  const ok = addNode(d, 'result', 1410, 40, 'Kết quả OK');
+  const ng = addNode(d, 'result', 1410, 220, 'Kết quả NG');
+  const pub = addNode(d, 'publish', 1410, 400, 'Gửi Claude');
+  ng.params.res = 'NG'; ng.params.defect = 'Xước';
+  bl.bind.thr = { kind: 'global', name: 'NguongXuoc' };
+  cond.params.rules = [{ src: 'A', op: 'in', a: '11.9', b: '12.1' }, { src: 'B', op: 'eq', a: '0' }, { src: 'C', op: 'eq', a: 'đúng' }];
+  wire(d, [[cam, 'img', pm, 'img'], [cam, 'img', fx, 'img'], [pm, 'pose', fx, 'pose'], [fx, 'img', cal, 'img'], [fx, 'img', bl, 'img'], [fx, 'roiEdge', bl, 'roi'],
+    [cal, 'width', cond, 'A'], [bl, 'count', cond, 'B'], [pm, 'found', cond, 'C'], [cond, 't', ok, 'run'], [cond, 'f', ng, 'run'], [cond, 'f', pub, 'run'], [fx, 'img', pub, 'img']]);
+  return d;
+}
+function sampleCam1() {
+  const d = emptyDoc();
+  const cam = addNode(d, 'camera', 40, 120, 'Ảnh CAM1');
+  const pm = addNode(d, 'patmax', 310, 100, 'Định vị mặt trên');
+  const bl = addNode(d, 'blob', 580, 120, 'Tìm vết bẩn');
+  const cond = addNode(d, 'condition', 850, 110, 'Sạch?');
+  const ok = addNode(d, 'result', 1120, 40, 'Kết quả OK');
+  const ng = addNode(d, 'result', 1120, 220, 'Kết quả NG');
+  ng.params.res = 'NG'; ng.params.defect = 'Bẩn';
+  cond.params.rules = [{ src: 'B', op: 'eq', a: '0' }, { src: 'C', op: 'eq', a: 'đúng' }];
+  wire(d, [[cam, 'img', pm, 'img'], [cam, 'img', bl, 'img'], [bl, 'count', cond, 'B'], [pm, 'found', cond, 'C'], [cond, 't', ok, 'run'], [cond, 'f', ng, 'run']]);
+  return d;
+}
+function sampleCam2() {
+  const d = emptyDoc();
+  const cam = addNode(d, 'camera', 40, 120, 'Ảnh CAM2');
+  const id = addNode(d, 'idtool', 310, 110, 'Đọc mã DataMatrix');
+  const cond = addNode(d, 'condition', 580, 110, 'Đọc được mã?');
+  const ok = addNode(d, 'result', 850, 40, 'Kết quả OK');
+  const ng = addNode(d, 'result', 850, 220, 'Kết quả NG');
+  ng.params.res = 'NG'; ng.params.defect = 'Thiếu chi tiết';
+  cond.params.rules = [{ src: 'C', op: 'eq', a: 'đúng' }];
+  wire(d, [[cam, 'img', id, 'img'], [id, 'found', cond, 'C'], [cond, 't', ok, 'run'], [cond, 'f', ng, 'run']]);
+  return d;
+}
+function sampleCam4() { const d = emptyDoc(); addNode(d, 'camera', 60, 140, 'Ảnh CAM4'); return d; }
+
+/* ---------- simulated part images ---------- */
+function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function makeCtx(i) {
+  const r = rng(i * 9973 + 17);
+  const found = i === 12 ? true : r() > 0.03;
+  const a = (r() - 0.5) * 3, dx = r() - 0.5, dy = r() - 0.5;
+  let width = 12 + (r() - 0.5) * 0.22;
+  let n = r() < 0.08 ? (r() < 0.6 ? 1 : 2) : 0;
+  const dust = r() < 0.05 ? { u: 0.05 + r() * 0.2, v: 0.2 + r() * 0.6, len: 0.012, ang: 0, area: 30 + r() * 40, dust: true } : null;
+  if (i === 12) { width = 12.02; n = 2; }
+  const scratches = [];
+  for (let k = 0; k < n; k++) scratches.push({ u: 0.03 + r() * 0.17, v: 0.15 + r() * 0.7, len: 0.05 + r() * 0.07, ang: (r() - 0.5) * 0.9, area: 180 + r() * 260 });
+  if (i === 12) { scratches[0].area = 412; scratches[1].area = 236; }
+  return { i, part: { found, a, dx, dy, width, scratches, dust: i === 12 ? null : dust } };
+}
+const truthNG = ctx => !ctx.part.found || Math.abs(ctx.part.width - 12) > 0.1 || ctx.part.scratches.length > 0;
+
+/* ---------- engine ---------- */
+const num = v => (typeof v === 'string' && v.trim() !== '' && !isNaN(+v)) ? +v : v;
+function evalExpr(s) {
+  let m = String(s).match(/^\s*Var\.(\w+)\s*([*\/+\-])\s*([\d.]+)\s*$/);
+  if (m) { const g = GLOBALS.find(x => x.name === m[1]); const a = g ? +g.value : 0, b = +m[3]; return +({ '*': a * b, '/': a / b, '+': a + b, '-': a - b }[m[2]]).toFixed(4); }
+  m = String(s).match(/^\s*Var\.(\w+)\s*$/);
+  if (m) { const g = GLOBALS.find(x => x.name === m[1]); return g ? g.value : undefined; }
+  return num(s);
+}
+function paramVal(n, k, R) {
+  const b = n.bind[k];
+  if (!b) return num(n.params[k]);
+  if (b.kind === 'global') { const g = GLOBALS.find(x => x.name === b.name); return g ? g.value : num(n.params[k]); }
+  if (b.kind === 'node') { const s = R[b.n]; return s && s.outs && s.outs[b.p] !== undefined ? s.outs[b.p] : num(n.params[k]); }
+  return evalExpr(b.expr);
+}
+function topo(d, subset) {
+  const ids = d.nodes.filter(n => !subset || subset.has(n.id)).map(n => n.id);
+  const set = new Set(ids), indeg = {};
+  ids.forEach(i => { indeg[i] = 0; });
+  d.links.forEach(l => { if (set.has(l.from.n) && set.has(l.to.n)) indeg[l.to.n]++; });
+  const pos = id => { const n = nodeIn(d, id); return n.x * 10000 + n.y; };
+  const q = ids.filter(i => !indeg[i]).sort((a, b) => pos(a) - pos(b));
+  const out = [];
+  while (q.length) {
+    const i = q.shift(); out.push(i);
+    d.links.forEach(l => { if (l.from.n === i && set.has(l.to.n) && --indeg[l.to.n] === 0) { q.push(l.to.n); q.sort((a, b) => pos(a) - pos(b)); } });
+  }
+  return out;
+}
+function reaches(d, from, to) {
+  const st = [from], seen = new Set();
+  while (st.length) { const x = st.pop(); if (x === to) return true; if (seen.has(x)) continue; seen.add(x); d.links.forEach(l => { if (l.from.n === x) st.push(l.to.n); }); }
+  return false;
+}
+function ancestors(d, id) {
+  const st = [id], seen = new Set();
+  while (st.length) { const x = st.pop(); d.links.forEach(l => { if (l.to.n === x && !seen.has(l.from.n)) { seen.add(l.from.n); st.push(l.from.n); } }); }
+  return seen;
+}
+function fmtV(v, t) {
+  if (v === undefined) return 'chưa có dữ liệu';
+  if (t === 'image') return 'Ảnh 2448×2048';
+  if (t === 'pose') return `(${v.x.toFixed(1)}; ${v.y.toFixed(1)}; ${v.a.toFixed(1)}°)`;
+  if (t === 'region') return 'Vùng gờ trái';
+  if (t === 'geom') return 'Hình học';
+  if (t === 'list') return `${v.length} phần tử`;
+  if (t === 'flow') return v ? 'nhánh này chạy' : 'nhánh này không chạy';
+  if (typeof v === 'boolean') return v ? 'đúng' : 'sai';
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(3);
+  return String(v);
+}
+
+function execNode(d, n, R, ctx) {
+  const def = DEFS[n.type];
+  if (n.disabled) return { status: 'off', outs: {}, ms: 0, main: 'Node đang tắt' };
+  const inp = {};
+  let hasFlow = false, flowOn = false, flowErr = null, skip = false, miss = null, err = null;
+  for (const p of def.ins) {
+    const l = d.links.find(l => l.to.n === n.id && l.to.p === p.id);
+    if (p.type === 'flow') {
+      hasFlow = true;
+      if (!l) { flowErr = `Chưa nối đầu vào "${p.label}"`; continue; }
+      const s = R[l.from.n];
+      if (s && s.outs && s.outs[l.from.p] === true) flowOn = true;
+      continue;
+    }
+    const soft = p.optional || n.type === 'condition';
+    if (!l) { if (!soft) miss = miss || p.label; continue; }
+    const s = R[l.from.n];
+    if (!s || s.status === 'pending' || s.status === 'idle') { if (!soft) miss = miss || p.label; continue; }
+    if (s.status === 'skip' || s.status === 'off') { skip = true; continue; }
+    const v = s.outs ? s.outs[l.from.p] : undefined;
+    if (v === undefined) { if (!soft) err = err || `Thiếu "${p.label}" từ ${nodeIn(d, l.from.n).name}`; continue; }
+    inp[p.id] = v;
+  }
+  if (flowErr) return { status: 'err', outs: {}, ms: 0, main: flowErr };
+  if (hasFlow && !flowOn) return { status: 'skip', outs: {}, ms: 0, main: 'Nhánh này không chạy' };
+  if (skip) return { status: 'skip', outs: {}, ms: 0, main: 'Node phía trước không chạy' };
+  if (miss) return { status: 'err', outs: {}, ms: 0, main: `Chưa nối "${miss}"` };
+  if (err) return { status: 'err', outs: {}, ms: 0, main: err };
+  return sim(d, n, inp, ctx, R);
+}
+function condEval(d, n, inp) {
+  const detail = (n.params.rules || []).map(rule => {
+    const l = d.links.find(l => l.to.n === n.id && l.to.p === rule.src);
+    const opl = OPS.find(o => o[0] === rule.op)[1];
+    const rhs = rule.op === 'in' ? `[${rule.a}; ${rule.b}]` : rule.a;
+    if (!l) return { skip: true, text: `${rule.src} chưa nối · bỏ qua` };
+    const v = inp[rule.src];
+    if (v === undefined) return { ok: false, text: `${rule.src} (${nodeIn(d, l.from.n).name}) không có giá trị` };
+    const a = num(rule.a), b = num(rule.b);
+    let ok;
+    if (typeof v === 'boolean') { const want = /^(đúng|true|1)$/i.test(String(rule.a)); ok = rule.op === 'ne' ? v !== want : v === want; }
+    else if (rule.op === 'in') ok = v >= a && v <= b;
+    else if (rule.op === 'eq') ok = v == a;
+    else if (rule.op === 'ne') ok = v != a;
+    else if (rule.op === 'gt') ok = v > a;
+    else ok = v < a;
+    return { ok, text: `${rule.src} = ${fmtV(v)} ${opl} ${rhs}` };
+  });
+  const used = detail.filter(x => !x.skip);
+  const res = n.params.join === 'HOẶC' ? used.some(x => x.ok) : used.every(x => x.ok);
+  return { status: res ? 'ok' : 'ng', outs: { t: res, f: !res }, ms: 0.1, main: res ? 'Đúng → nhánh "đúng"' : 'Sai → nhánh "sai"', detail };
+}
+function sim(d, n, inp, ctx, R) {
+  const r = rng(ctx.i * 131 + hash(n.id));
+  const t = b => +(b * (0.85 + r() * 0.3)).toFixed(1);
+  const p = k => paramVal(n, k, R);
+  const P0 = ctx.part;
+  switch (n.type) {
+    case 'camera': case 'folder':
+      return { status: 'ok', outs: { img: { i: ctx.i }, bright: +(124 + r() * 9).toFixed(1) }, ms: t(n.type === 'camera' ? 11 : 3), main: '2448×2048 · Mono8' };
+    case 'filter': case 'convert':
+      return { status: 'ok', outs: { img: inp.img }, ms: t(n.type === 'filter' ? 4 : 2), main: String(p(n.type === 'filter' ? 'op' : 'mode')) };
+    case 'patmax': {
+      const score = P0.found ? +(0.9 + r() * 0.08).toFixed(2) : +(0.25 + r() * 0.2).toFixed(2);
+      const found = P0.found && score >= +p('minScore');
+      const pose = found ? { x: 812.3 + P0.dx * 40, y: 640.1 + P0.dy * 40, a: P0.a } : undefined;
+      return { status: found ? 'ok' : 'ng', outs: { pose, score, found }, ms: t(8), main: found ? `Score ${score.toFixed(2)} · (${pose.x.toFixed(1)}; ${pose.y.toFixed(1)}; ${pose.a.toFixed(1)}°)` : `Không tìm thấy (score ${score.toFixed(2)})` };
+    }
+    case 'fixture': return { status: 'ok', outs: { img: inp.img, roiEdge: { kind: 'edge' } }, ms: t(1), main: `Hệ tọa độ ${p('space')}` };
+    case 'findline': { const a = +(P0.a + (r() - 0.5) * 0.2).toFixed(2); return { status: 'ok', outs: { line: { kind: 'line' }, ang: a }, ms: t(3), main: `Góc ${a.toFixed(2)}°` }; }
+    case 'findcircle': { const rr = +(4 + (r() - 0.5) * 0.03).toFixed(3); return { status: 'ok', outs: { circle: { kind: 'circle' }, r: rr }, ms: t(4), main: `R ${rr.toFixed(3)} mm` }; }
+    case 'caliper': { const w = +P0.width.toFixed(3); return { status: 'ok', outs: { width: w, edges: [1, 2] }, ms: t(3), main: `Độ rộng ${w.toFixed(3)} mm` }; }
+    case 'distpp': case 'distpl': { const v = +(25.4 + (r() - 0.5) * 0.05).toFixed(3); return { status: 'ok', outs: { d: v }, ms: t(0.3), main: `${v.toFixed(3)} mm` }; }
+    case 'angle': { const v = +(90 + (r() - 0.5) * 0.2).toFixed(2); return { status: 'ok', outs: { ang: v }, ms: t(0.3), main: `${v.toFixed(2)}°` }; }
+    case 'blob': {
+      const cand = [...P0.scratches.map(s => ({ ...s })), ...(P0.dust ? [{ ...P0.dust }] : [])];
+      const bl = cand.filter(s => s.area >= +p('minArea'));
+      const max = Math.round(bl.reduce((m, s) => Math.max(m, s.area), 0));
+      return { status: bl.length > +p('maxCount') ? 'ng' : 'ok', outs: { count: bl.length, maxArea: max, blobs: bl }, ms: t(6), main: bl.length ? `${bl.length} blob · max ${max} px` : 'Không có blob' };
+    }
+    case 'histogram': { const m = +(128 + r() * 6).toFixed(1); return { status: 'ok', outs: { mean: m, std: +(11 + r() * 3).toFixed(2) }, ms: t(1), main: `TB ${m}` }; }
+    case 'idtool': { const f = r() > 0.03; const code = 'ABC01-2611-' + String(ctx.i).padStart(5, '0'); return { status: f ? 'ok' : 'ng', outs: { code: f ? code : '', found: f }, ms: t(9), main: f ? code : 'Không đọc được mã' }; }
+    case 'ocr': return { status: 'ok', outs: { text: 'LOT 2611-B' }, ms: t(7), main: 'LOT 2611-B' };
+    case 'condition': return condEval(d, n, inp);
+    case 'switch': { const v = String(inp.val ?? ''); const c1 = v.includes('ABC-01') || v.includes('ABC01'), c2 = !c1 && v.includes('ABC-02'); return { status: 'ok', outs: { c1, c2, d: !c1 && !c2 }, ms: 0.1, main: `Giá trị "${v}"` }; }
+    case 'loop': { const L = inp.list || []; return { status: 'ok', outs: { each: L.length > 0, n: L.length }, ms: t(0.5), main: `${L.length} phần tử · ${p('agg')}` }; }
+    case 'expr': { const k = +(String(p('expr')).match(/[\d.]+$/) || [1])[0]; const y = +((inp.a ?? 0) * k).toFixed(4); return { status: 'ok', outs: { y }, ms: 0.1, main: `= ${fmtV(y)}` }; }
+    case 'var': { const g = GLOBALS.find(x => x.name === n.params.name); return { status: 'ok', outs: { v: g ? g.value : 0 }, ms: 0, main: `Var.${n.params.name} = ${g ? g.value : '?'}` }; }
+    case 'group': { const ok = !truthNG(ctx); return { status: ok ? 'ok' : 'ng', outs: { ok }, ms: t(9), main: '6 node bên trong' }; }
+    case 'result': { const ng = n.params.res === 'NG'; const plc = n.params.plc === 'Có' ? ' → PLC' : ''; return { status: ng ? 'ng' : 'ok', outs: {}, ms: 0.2, main: ng ? `NG · ${n.params.defect}${plc}` : `OK${plc}` }; }
+    case 'publish': return { status: 'ok', outs: {}, ms: 0.4, main: `Đã đưa vào hàng đợi (${p('reason')})` };
+    case 'saveimg': return { status: 'ok', outs: {}, ms: t(2), main: `${p('folder')}\\${ctx.i}.${String(p('fmt')).toLowerCase()}` };
+    case 'log': return { status: 'ok', outs: {}, ms: 0.1, main: String(p('msg')) };
+    case 'toolblock': { const ok = !truthNG(ctx); return { status: ok ? 'ok' : 'ng', outs: { pass: ok, score: +(0.8 + r() * 0.15).toFixed(2) }, ms: t(24), main: ok ? 'Đạt' : 'Không đạt' }; }
+  }
+  return { status: 'ok', outs: {}, ms: 0, main: '' };
+}
+function finalOf(d, R) {
+  let ok = false, ng = false, err = false;
+  d.nodes.forEach(n => {
+    const x = R[n.id]; if (!x) return;
+    if (n.type === 'result' && (x.status === 'ok' || x.status === 'ng')) { if (n.params.res === 'NG') ng = true; else ok = true; }
+    if (x.status === 'err') err = true;
+  });
+  return ng ? 'NG' : ok ? 'OK' : err ? 'LỖI' : '—';
+}
+function headless(d, ctx) {
+  const R = {};
+  d.nodes.forEach(n => { R[n.id] = { status: 'pending', outs: {}, ms: 0 }; });
+  let ms = 0;
+  topo(d).forEach(id => { R[id] = execNode(d, nodeIn(d, id), R, ctx); ms += R[id].ms || 0; });
+  return { final: finalOf(d, R), ms };
+}
+function reachesResult(d, nid, pid) {
+  const st = d.links.filter(l => l.from.n === nid && l.from.p === pid).map(l => l.to.n), seen = new Set();
+  while (st.length) { const x = st.pop(); if (seen.has(x)) continue; seen.add(x); if (nodeIn(d, x).type === 'result') return true; d.links.forEach(l => { if (l.from.n === x) st.push(l.to.n); }); }
+  return false;
+}
+function validate(d) {
+  const errs = [], warns = [];
+  if (!d.nodes.some(n => n.type === 'result')) errs.push('Flow chưa có node Kết quả');
+  d.nodes.forEach(n => {
+    const def = DEFS[n.type];
+    def.ins.forEach(p => {
+      if (p.optional || n.type === 'condition') return;
+      if (!d.links.some(l => l.to.n === n.id && l.to.p === p.id)) errs.push(`"${n.name}": chưa nối cổng "${p.label}"`);
+    });
+    if (n.type === 'condition' || n.type === 'switch') def.outs.filter(o => o.type === 'flow').forEach(o => {
+      if (!reachesResult(d, n.id, o.id)) errs.push(`"${n.name}": nhánh "${o.label}" chưa kết thúc bằng node Kết quả`);
+    });
+    if (n.disabled) warns.push(`"${n.name}" đang tắt`);
+  });
+  return { errs, warns };
+}
+
+/* ---------- app state ---------- */
+const CAMS = [{ id: 'CAM1', name: 'Mặt trên' }, { id: 'CAM2', name: 'Mặt dưới' }, { id: 'CAM3', name: 'Cạnh trái' }, { id: 'CAM4', name: 'Cạnh phải' }];
+const S = {
+  cam: 'CAM3', flows: {}, base: {}, cs: {}, ver: {}, actAt: {},
+  sel: new Set(), selLink: null, undo: [], redo: [], runner: null, runningId: null,
+  busy: false, stopReq: false, looping: false, ptab: 'basic', btab: 'res', src: 'folder',
+  log: [], cmp: null, drag: null, mouse: null, clip: null, libClosed: new Set()
+};
+const doc = () => S.flows[S.cam];
+const cs = () => S.cs[S.cam];
+const nodeById = id => nodeIn(doc(), id);
+const wrap = $('#wrap'), world = $('#world'), nodesEl = $('#nodes'), wiresEl = $('#wires');
+
+function log(lv, msg) {
+  S.log.push({ lv, t: now(), msg });
+  if (S.log.length > 200) S.log.shift();
+  $('#notifLv').className = 'st ' + (lv === 'err' ? 'ng' : lv === 'warn' ? 'warn' : 'ok');
+  $('#notifLv').textContent = lv === 'err' ? 'Lỗi' : lv === 'warn' ? 'Cảnh báo' : 'Thông tin';
+  $('#notifText').textContent = `${S.log[S.log.length - 1].t}  ${msg}`;
+  if (S.btab === 'log') renderBottom();
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
+
+/* ---------- undo ---------- */
+const snap = () => JSON.stringify(doc());
+function pushUndo() { S.undo.push(snap()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; updateToolbar(); }
+function markDirty(invalidate = true) {
+  cs().dirty = true;
+  if (invalidate) { S.runner = null; S.cmp = null; if (S.busy) { S.stopReq = true; S.looping = false; } }
+  renderTabs();
+}
+function restore(json) {
+  S.flows[S.cam] = JSON.parse(json);
+  const ids = new Set(doc().nodes.map(n => n.id));
+  S.sel = new Set([...S.sel].filter(i => ids.has(i)));
+  S.selLink = null; S.runner = null;
+  markDirty(); renderAll();
+}
+function undo() { if (!S.undo.length) return; S.redo.push(snap()); restore(S.undo.pop()); }
+function redo() { if (!S.redo.length) return; S.undo.push(snap()); restore(S.redo.pop()); }
+
+/* ---------- rendering ---------- */
+function bindLabel(b) {
+  if (b.kind === 'global') return 'Var.' + b.name;
+  if (b.kind === 'expr') return '= ' + b.expr;
+  const n = nodeById(b.n); if (!n) return '(node đã xóa)';
+  const p = portDef(n, 'out', b.p); return `${n.name}.${p ? p.label : b.p}`;
+}
+const pv = (n, k) => n.bind[k] ? bindLabel(n.bind[k]) : n.params[k];
+function summary(n) {
+  switch (n.type) {
+    case 'camera': return `Exposure ${pv(n, 'exposure')} µs · ${n.params.trigger}`;
+    case 'patmax': return `Score ≥ ${pv(n, 'minScore')} · ±${pv(n, 'angle')}°`;
+    case 'blob': return `Ngưỡng ${pv(n, 'thr')} · ≤ ${pv(n, 'maxCount')} blob`;
+    case 'caliper': return `Dự kiến ${pv(n, 'expected')} mm`;
+    case 'condition': return (n.params.rules || []).map(r => r.op === 'in' ? `${r.src}∈[${r.a};${r.b}]` : `${r.src}${OPS.find(o => o[0] === r.op)[1]}${r.a}`).join(` ${n.params.join} `) || 'Chưa có điều kiện';
+    case 'result': return n.params.res === 'NG' ? `NG · ${n.params.defect}` : 'OK';
+    default: { const d = DEFS[n.type]; return d.params.length ? `${d.params[0].label}: ${pv(n, d.params[0].id)}` : d.tool; }
+  }
+}
+function portHTML(n, p, dir, set) {
+  return `<div class="port ${dir}${set.has(n.id + '|' + p.id) ? ' linked' : ''}${p.optional ? ' opt' : ''}" data-port="${p.id}" title="${esc(p.label)} · ${TYPES[p.type].label}"><i class="dot" style="--pc:${tcolor(p.type)}"></i><span>${esc(p.label)}</span></div>`;
+}
+function renderNodes() {
+  const d = doc(), R = cs().R;
+  const li = new Set(d.links.map(l => l.to.n + '|' + l.to.p)), lo = new Set(d.links.map(l => l.from.n + '|' + l.from.p));
+  nodesEl.innerHTML = d.nodes.map(n => {
+    const def = DEFS[n.type], r = R[n.id];
+    const st = S.runningId === n.id ? 'running' : (r && r.status) || 'idle';
+    const shown = !['idle', 'pending'].includes(st);
+    const badge = st === 'running' ? 'đang chạy' : shown ? ({ ok: '✔', ng: '✘', err: '! lỗi', skip: '–', off: 'tắt' }[st] || '') + (r && r.ms && !['skip', 'off', 'err'].includes(st) ? ` ${r.ms} ms` : '') : '';
+    const sum = shown && st !== 'running' && r.main ? r.main : summary(n);
+    const resCls = n.type === 'result' && shown && (st === 'ok' || st === 'ng') ? (n.params.res === 'NG' ? 'ng' : 'ok') : '';
+    return `<div class="node${S.sel.has(n.id) ? ' sel' : ''}${n.disabled ? ' off' : ''}${n.bp ? ' bp' : ''}" data-id="${n.id}" data-state="${st}" style="left:${n.x}px;top:${n.y}px">
+<div class="nh"><span class="ti">${def.icon}</span><span class="nn">${esc(n.name)}</span>${Object.keys(n.bind).length ? '<i class="bound" title="Có tham số đang liên kết"></i>' : ''}<span class="ns">${badge}</span></div>
+<div class="nt">${esc(def.label)} <span>· ${esc(def.tool)}</span></div>
+<div class="nsum" title="${esc(sum)}">${esc(sum)}</div>
+${n.type === 'result' ? `<div class="nres ${resCls}">${esc(n.params.res)}</div>` : ''}
+${def.ins.length || def.outs.length ? `<div class="nports"><div class="pins">${def.ins.map(p => portHTML(n, p, 'in', li)).join('')}</div><div class="pouts">${def.outs.map(p => portHTML(n, p, 'out', lo)).join('')}</div></div>` : ''}
+</div>`;
+  }).join('');
+}
+function toWorld(cx, cy) { const r = wrap.getBoundingClientRect(), v = cs().view; return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k }; }
+function portXY(nid, dir, pid) {
+  const el = nodesEl.querySelector(`.node[data-id="${nid}"] .port.${dir}[data-port="${pid}"] .dot`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return toWorld(r.left + r.width / 2, r.top + r.height / 2);
+}
+function path(a, b) { const dx = Math.max(50, Math.abs(b.x - a.x) * 0.5); return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`; }
+function renderWires() {
+  const d = doc(), R = cs().R;
+  let h = '';
+  for (const l of d.links) {
+    const a = portXY(l.from.n, 'out', l.from.p), b = portXY(l.to.n, 'in', l.to.p);
+    if (!a || !b) continue;
+    const pd = portDef(nodeIn(d, l.from.n), 'out', l.from.p);
+    const t = pd ? pd.type : 'number';
+    const s = R[l.from.n];
+    let cls = 'wire' + (t === 'flow' ? ' flow' : '') + (t === 'list' ? ' list' : '');
+    if (!s || ['pending', 'idle'].includes(s.status)) cls += ' idle';
+    else if (['skip', 'off', 'err'].includes(s.status) || (t === 'flow' && s.outs[l.from.p] !== true)) cls += ' dead';
+    if (S.selLink === l.id) cls += ' sel';
+    const p = path(a, b);
+    h += `<path class="wire-hit" data-link="${l.id}" d="${p}"/><path class="${cls}" d="${p}" style="stroke:${tcolor(t)}"/>`;
+  }
+  const dr = S.drag;
+  if (dr && dr.mode === 'link' && dr.cur) { const a = portXY(dr.from.n, 'out', dr.from.p); if (a) h += `<path class="wire temp${dr.bad ? ' bad' : ''}" d="${path(a, dr.cur)}" style="stroke:${tcolor(dr.type)}"/>`; }
+  wiresEl.innerHTML = h;
+}
+function applyView() {
+  const v = cs().view;
+  world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.k})`;
+  wrap.style.backgroundSize = `${20 * v.k}px ${20 * v.k}px`;
+  wrap.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zoomLbl').textContent = Math.round(v.k * 100) + '%';
+}
+function renderLib() {
+  const s = $('#libSearch').value.trim().toLowerCase();
+  let h = '';
+  for (const [cid, cl] of CATS) {
+    const items = Object.entries(DEFS).filter(([, d]) => d.cat === cid && (!s || (d.label + ' ' + d.tool).toLowerCase().includes(s)));
+    if (!items.length) continue;
+    const open = !!s || !S.libClosed.has(cid);
+    h += `<div class="cat"><button data-cat="${cid}" aria-expanded="${open}">${open ? '▾' : '▸'} ${cl}<span>${items.length}</span></button>${open ? items.map(([k, d]) => `<div class="tool" draggable="true" data-k="${k}" title="Kéo vào canvas hoặc bấm đúp để thêm"><span class="ti">${d.icon}</span><div>${esc(d.label)}<small>${esc(d.tool)}</small></div></div>`).join('') : ''}</div>`;
+  }
+  $('#libList').innerHTML = h || '<p class="hint">Không tìm thấy tool.</p>';
+}
+function renderTabs() {
+  $('#camTabs').innerHTML = CAMS.map(c => `<button class="tab" role="tab" data-cam="${c.id}" aria-selected="${c.id === S.cam}">${c.id}<span class="tsub">${c.name}</span>${S.cs[c.id].dirty ? '<b class="dirty" title="Có thay đổi chưa lưu">*</b>' : ''}</button>`).join('');
+  const v = S.ver[S.cam], c = cs(), b = $('#banner');
+  $('#verInfo').innerHTML = `Recipe <b>ABC-01</b> · Bản <b>v${v.draft} nháp</b>${v.active ? ` · đang chạy <b>v${v.active}</b>` : ''}`;
+  if (S.actAt[S.cam] && !c.dirty) { b.className = 'banner okb'; b.innerHTML = `<b>v${v.active} đang chạy</b> trên ${S.cam} · kích hoạt lúc ${S.actAt[S.cam]}. Sửa tiếp sẽ tạo bản nháp v${v.draft}.`; }
+  else if (!v.active) { b.className = 'banner'; b.innerHTML = `<b>Flow mới</b> · ${S.cam} chưa có bản nào đang chạy. Kéo tool từ thư viện bên trái để bắt đầu.`; }
+  else { b.className = 'banner'; b.innerHTML = `<b>Bạn đang sửa bản nháp v${v.draft}</b> (dựa trên v${v.active}). Dây chuyền vẫn chạy v${v.active}.${c.dirty ? ' · Có thay đổi chưa lưu.' : ''}`; }
+}
+function updateToolbar() {
+  const r = S.runner, paused = r && !r.done && r.idx > 0;
+  $('#runLbl').textContent = paused ? 'Chạy tiếp' : 'Chạy 1 lần';
+  $('#btnRun').disabled = S.busy;
+  $('#btnStep').disabled = S.busy;
+  $('#btnLoop').disabled = S.busy || S.looping;
+  $('#btnStop').disabled = !(S.busy || S.looping);
+  $('#btnUndo').disabled = !S.undo.length;
+  $('#btnRedo').disabled = !S.redo.length;
+}
+function renderHud() {
+  $('#hud').innerHTML = ['image', 'pose', 'region', 'number', 'bool', 'list', 'flow'].map(t => `<span class="lg"><i style="--pc:${tcolor(t)}"></i>${TYPES[t].label}</span>`).join('') +
+    '<span class="hint">Kéo nền: di chuyển · Con lăn: zoom · Shift+kéo: chọn nhiều · Ctrl+Space: thêm tool · Chuột phải: menu</span>';
+}
+function renderAll() { applyView(); renderTabs(); renderNodes(); renderWires(); renderInspector(); renderBottom(); updateToolbar(); }
+
+/* ---------- inspector ---------- */
+const edName = tool => tool === 'CogToolBlock' ? 'CogToolBlockEditV2' : tool.replace(/Tool$/, '') + 'EditV2';
+function selectedOne() { return S.sel.size === 1 ? nodeById([...S.sel][0]) : null; }
+function renderInspector() {
+  const box = $('#ibody'), d = doc(), n = selectedOne();
+  $('#imgLabel').textContent = n ? 'tại: ' + n.name : S.cam + ' · ảnh ' + cs().img;
+  if (!n) { box.innerHTML = flowSummary(d); drawImage(); return; }
+  const def = DEFS[n.type];
+  const tabs = [['basic', 'Cơ bản'], ['roi', 'ROI'], ['out', 'Kết quả'], ['adv', 'Nâng cao']];
+  let h = `<div class="nm-row"><span class="ti">${def.icon}</span><input id="nodeName" value="${esc(n.name)}" aria-label="Tên node (F2)"></div>
+<div class="tooltype">${esc(def.label)} · <span>${esc(def.tool)}</span></div>
+<div class="ptabs" role="tablist">${tabs.map(([k, l]) => `<button class="ptab" role="tab" data-pt="${k}" aria-selected="${S.ptab === k}">${l}</button>`).join('')}</div>`;
+  if (S.ptab === 'basic') h += basicTab(n, def, d);
+  else if (S.ptab === 'roi') h += roiTab(n, def, d);
+  else if (S.ptab === 'out') h += outTab(n, def);
+  else h += advTab(n);
+  box.innerHTML = h;
+  drawImage();
+}
+function flowSummary(d) {
+  const { errs, warns } = validate(d);
+  const items = errs.map(e => `<li><span class="st ng">Lỗi</span>${esc(e)}</li>`).concat(warns.map(w => `<li><span class="st warn">Chú ý</span>${esc(w)}</li>`));
+  return `<div class="sec">Flow ${S.cam}</div><dl class="kv"><dt>Số node</dt><dd>${d.nodes.length}</dd><dt>Số dây</dt><dd>${d.links.length}</dd><dt>Thời gian lần chạy cuối</dt><dd>${cs().final ? cs().total + ' ms' : '—'}</dd></dl>
+<div class="sec">Kiểm tra trước khi kích hoạt</div>${items.length ? `<ul class="issues">${items.join('')}</ul>` : '<ul class="issues"><li><span class="st ok">Đạt</span>Mọi nhánh đều kết thúc bằng node Kết quả, không còn cổng bắt buộc chưa nối.</li></ul>'}
+<p class="hint">Chọn một node để xem ảnh tại output của node đó và sửa tham số.</p>`;
+}
+function basicTab(n, def, d) {
+  let h = '';
+  if (def.ins.length) {
+    h += '<div class="sec">Đầu vào</div>';
+    def.ins.forEach(p => {
+      const l = d.links.find(l => l.to.n === n.id && l.to.p === p.id);
+      const s = l ? nodeIn(d, l.from.n) : null;
+      const val = l ? `<span class="chip">${LINK}${esc(s.name)}.${esc(portDef(s, 'out', l.from.p).label)}</span>` : `<span class="${p.optional || n.type === 'condition' ? 'muted' : 'warnt'}">${p.optional || n.type === 'condition' ? 'Không nối' : 'Chưa nối'}</span>`;
+      h += `<div class="prow"><label><i class="tdot" style="--pc:${tcolor(p.type)}"></i>${esc(p.label)}</label>${val}<span></span></div>`;
+    });
+  }
+  if (n.type === 'condition') h += condEditor(n);
+  else if (def.params.length) { h += '<div class="sec">Tham số</div>'; def.params.forEach(p => { h += paramRow(n, p); }); }
+  if (def.tool.startsWith('Cog')) h += `<button class="btn wide" data-act="vp">Mở editor VisionPro đầy đủ…</button><p class="hint">Trong app thật: hộp thoại chứa <span class="mono">${edName(def.tool)}</span> để train pattern, vẽ ROI và chỉnh tham số nâng cao.</p>`;
+  return h;
+}
+function paramRow(n, p) {
+  const b = n.bind[p.id], id = `p_${n.id}_${p.id}`, bindable = p.kind !== 'select';
+  let ctl;
+  if (b) ctl = `<span class="chip on">${LINK}${esc(bindLabel(b))}<button class="x" data-unbind="${p.id}" aria-label="Bỏ liên kết">×</button></span>`;
+  else if (p.kind === 'select') ctl = `<select id="${id}" data-param="${p.id}">${p.options.map(o => `<option${o == n.params[p.id] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  else ctl = `<div class="inunit"><input id="${id}" data-param="${p.id}" ${p.kind === 'number' ? `type="number" step="${p.step || 'any'}"` : 'type="text"'} value="${esc(n.params[p.id])}">${p.unit ? `<span>${esc(p.unit)}</span>` : ''}</div>`;
+  return `<div class="prow"><label for="${id}">${esc(p.label)}</label>${ctl}${bindable ? `<button class="linkbtn${b ? ' on' : ''}" data-lp="${p.id}" title="Liên kết giá trị" aria-label="Liên kết ${esc(p.label)}">${LINK}</button>` : '<span></span>'}</div>`;
+}
+function condEditor(n) {
+  const rules = n.params.rules;
+  let h = '<div class="sec">Điều kiện</div>';
+  rules.forEach((r, i) => {
+    h += `<div class="rule">${i ? `<span class="join">${esc(n.params.join)}</span>` : ''}<span></span>
+<select id="r${i}s" data-rule="${i}" data-f="src" aria-label="Nguồn">${['A', 'B', 'C'].map(x => `<option${x === r.src ? ' selected' : ''}>${x}</option>`).join('')}</select>
+<select id="r${i}o" data-rule="${i}" data-f="op" aria-label="Phép so sánh">${OPS.map(([k, l]) => `<option value="${k}"${k === r.op ? ' selected' : ''}>${l}</option>`).join('')}</select>
+<input id="r${i}a" data-rule="${i}" data-f="a" value="${esc(r.a)}" aria-label="Giá trị">${r.op === 'in' ? `<input id="r${i}b" data-rule="${i}" data-f="b" value="${esc(r.b ?? '')}" aria-label="Giá trị trên">` : '<span></span>'}
+<button class="x" data-delrule="${i}" aria-label="Xóa điều kiện">×</button></div>`;
+  });
+  h += `<div class="rule-foot"><button class="btn sm" data-act="addRule">+ Thêm điều kiện</button><label for="condJoin">Nối <select id="condJoin" data-f="join">${['VÀ', 'HOẶC'].map(x => `<option${x === n.params.join ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+<p class="hint">Với Bool, nhập "đúng" hoặc "sai".</p>`;
+  const res = cs().R[n.id];
+  if (res && res.detail) h += '<div class="sec">Lần chạy gần nhất</div>' + res.detail.map(e => `<div class="evrow"><span class="st ${e.skip ? '' : e.ok ? 'ok' : 'ng'}">${e.skip ? '—' : e.ok ? '✔' : '✘'}</span>${esc(e.text)}</div>`).join('');
+  return h;
+}
+function roiTab(n, def, d) {
+  const p = def.ins.find(p => p.type === 'region');
+  if (!p) return '<p class="hint">Node này không dùng ROI.</p>';
+  const l = d.links.find(l => l.to.n === n.id && l.to.p === p.id);
+  if (l) { const s = nodeIn(d, l.from.n); return `<div class="sec">ROI</div><p>ROI lấy từ <span class="chip">${LINK}${esc(s.name)}.${esc(portDef(s, 'out', l.from.p).label)}</span>. Vùng tự đi theo vị trí chi tiết.</p><p class="hint">Bỏ dây ở cổng ROI để dùng ROI cố định.</p>`; }
+  const roi = n.params._roi || { x: 120, y: 80, w: 300, h: 160 };
+  return '<div class="sec">ROI cố định (pixel)</div>' + [['x', 'X'], ['y', 'Y'], ['w', 'Rộng'], ['h', 'Cao']].map(([k, l]) => `<div class="prow"><label for="roi_${k}">${l}</label><input id="roi_${k}" type="number" data-roi="${k}" value="${roi[k]}"><span></span></div>`).join('') + '<p class="hint">Trong app thật: kéo vẽ ROI trực tiếp trên ảnh.</p>';
+}
+function outTab(n, def) {
+  const r = cs().R[n.id];
+  if (!def.outs.length) return `<p class="hint">Node không có output dữ liệu.</p>${r && r.main ? `<p class="mono">${esc(r.main)}</p>` : ''}`;
+  if (!r || ['idle', 'pending'].includes(r.status)) return '<p class="hint">Chưa chạy. Nhấn F5 để chạy flow trên ảnh thử.</p>';
+  return `<dl class="kv">${def.outs.map(o => `<dt><i class="tdot" style="--pc:${tcolor(o.type)};display:inline-block"></i> ${esc(o.label)}</dt><dd>${esc(fmtV(r.outs[o.id], o.type))}</dd>`).join('')}<dt>Thời gian</dt><dd>${r.ms} ms</dd></dl>`;
+}
+function advTab(n) {
+  const a = n.params._adv || { timeout: 200, onErr: 'Báo NG', gfx: 'Có' };
+  const sel = (id, label, v, opts) => `<div class="prow"><label for="adv_${id}">${label}</label><select id="adv_${id}" data-adv="${id}">${opts.map(o => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('')}</select><span></span></div>`;
+  return `<div class="sec">Chạy</div><div class="prow"><label for="adv_timeout">Timeout</label><div class="inunit"><input id="adv_timeout" type="number" data-adv="timeout" value="${a.timeout}"><span>ms</span></div><span></span></div>
+${sel('onErr', 'Khi lỗi', a.onErr, ['Báo NG', 'Bỏ qua node', 'Dừng flow'])}${sel('gfx', 'Ghi đồ họa', a.gfx, ['Có', 'Không'])}
+<div class="sec">Gỡ lỗi</div><label class="opt"><input type="checkbox" id="flagBp" data-flag="bp"${n.bp ? ' checked' : ''}> Breakpoint (F9)</label><label class="opt"><input type="checkbox" id="flagOff" data-flag="disabled"${n.disabled ? ' checked' : ''}> Tắt node (bỏ qua khi chạy)</label>`;
+}
+
+/* ---------- bottom panel ---------- */
+const ST = { ok: ['ok', '✔ Đạt'], ng: ['ng', '✘ Không đạt'], err: ['err', 'Lỗi'], skip: ['', 'Bỏ qua'], off: ['', 'Tắt'], pending: ['', 'Chờ'], idle: ['', 'Chưa chạy'] };
+const stChip = s => { const x = ST[s] || ST.idle; return `<span class="st ${x[0]}">${x[1]}</span>`; };
+function renderBottom() {
+  const c = cs(), d = doc(), R = c.R, body = $('#bbody');
+  const order = (S.runner ? S.runner.order : topo(d)).filter(id => nodeIn(d, id));
+  $$('.btab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.bt === S.btab)));
+  if (S.btab === 'res') {
+    body.innerHTML = `<table class="res"><thead><tr><th>Node</th><th>Loại</th><th>Trạng thái</th><th class="num">Thời gian</th><th>Output chính</th></tr></thead><tbody>${order.map(id => {
+      const n = nodeIn(d, id), r = R[id] || {}, st = r.status || 'idle', ran = !['idle', 'pending'].includes(st);
+      return `<tr data-id="${id}" class="${S.sel.has(id) ? 'sel' : ''}"><td>${esc(n.name)}</td><td class="muted">${esc(DEFS[n.type].label)}</td><td>${stChip(st)}</td><td class="num mono">${ran ? r.ms + ' ms' : '—'}</td><td class="mono">${esc(ran ? r.main : '')}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  } else if (S.btab === 'time') {
+    const rows = order.map(id => ({ n: nodeIn(d, id), ms: (R[id] && R[id].ms) || 0 }));
+    const max = Math.max(1, ...rows.map(r => r.ms));
+    const slow = rows.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0 });
+    body.innerHTML = `<div class="bars">${rows.map(r => `<div class="bar${r === slow && r.ms > 0 ? ' slow' : ''}"><span>${esc(r.n.name)}</span><i style="width:${(r.ms / max * 100).toFixed(1)}%"></i><b class="mono">${r.ms} ms</b></div>`).join('')}${slow.ms ? `<p class="hint">Chậm nhất: ${esc(slow.n.name)} (${slow.ms} ms).</p>` : '<p class="hint">Chạy flow để xem thời gian từng node.</p>'}</div>`;
+  } else if (S.btab === 'var') {
+    body.innerHTML = `<table class="res"><thead><tr><th>Biến</th><th>Kiểu</th><th>Giá trị</th><th>Dùng ở</th></tr></thead><tbody>${GLOBALS.map(g => {
+      const used = d.nodes.filter(n => Object.values(n.bind).some(b => b.kind === 'global' && b.name === g.name)).map(n => n.name).join(', ') || '—';
+      return `<tr><td class="mono">Var.${g.name}</td><td>${TYPES[g.type].label}</td><td class="mono">${esc(g.value)}</td><td>${esc(used)}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  } else {
+    body.innerHTML = `<div class="logs">${S.log.slice().reverse().map(l => `<div class="lgl ${l.lv}"><span class="mono muted">${l.t}</span> ${esc(l.msg)}</div>`).join('') || '<p class="hint">Chưa có log.</p>'}</div>`;
+  }
+  $('#imgIdx').textContent = c.img;
+  const ctx = makeCtx(c.img);
+  $('#imgTruth').textContent = S.src === 'golden' ? 'Nhãn: ' + (truthNG(ctx) ? 'NG' : 'OK') : '';
+  const f = c.final, fe = $('#finalBig');
+  fe.textContent = f || '—';
+  fe.className = 'big' + (f === 'OK' ? ' ok' : f === 'NG' ? ' ng' : f === 'LỖI' ? ' err' : '');
+  $('#finalMs').textContent = f ? `${c.total} ms · ảnh ${c.img}` : 'Chưa chạy';
+}
+
+/* ---------- image view (simulated camera image + graphics of selected node) ---------- */
+function drawImage() {
+  const cv = $('#imgCanvas'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 300, H = cv.clientHeight || 190;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.035)';
+  for (let x = 0; x < W; x += 14) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  const c = cs(), P0 = makeCtx(c.img).part, n = selectedOne(), res = n ? c.R[n.id] : null;
+  const cx = W / 2 + P0.dx * W * 0.08, cy = H / 2 + P0.dy * H * 0.1, pw = W * 0.62, ph = H * 0.44, ang = P0.a * Math.PI / 180;
+  const L = (x, y) => [cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)];
+  if (P0.found) {
+    g.save(); g.translate(cx, cy); g.rotate(ang);
+    const grd = g.createLinearGradient(0, -ph / 2, 0, ph / 2);
+    grd.addColorStop(0, '#8e979f'); grd.addColorStop(0.45, '#cfd5da'); grd.addColorStop(1, '#7f8890');
+    g.fillStyle = grd; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+    g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(-pw / 2, -ph / 2, pw * 0.3, ph);
+    g.fillStyle = '#1d2228'; g.beginPath(); g.arc(pw * 0.25, 0, ph * 0.17, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(30,34,40,.9)'; g.lineWidth = 1.6;
+    P0.scratches.forEach(s => { const x = -pw / 2 + s.u * pw, y = -ph / 2 + s.v * ph, len = s.len * pw; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(s.ang) * len, y + Math.sin(s.ang) * len); g.stroke(); });
+    if (P0.dust) { g.fillStyle = 'rgba(35,38,44,.85)'; g.beginPath(); g.arc(-pw / 2 + P0.dust.u * pw, -ph / 2 + P0.dust.v * ph, 2.2, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  } else {
+    g.fillStyle = 'rgba(200,205,210,.18)'; g.fillRect(W * 0.86, H * 0.28, W * 0.3, H * 0.44);
+  }
+  g.font = '11px "IBM Plex Mono", Consolas, monospace'; g.textBaseline = 'top';
+  const tag = (x, y, text, col) => { const w = g.measureText(text).width + 10; g.fillStyle = 'rgba(8,10,13,.82)'; g.fillRect(x, y, w, 17); g.fillStyle = col; g.fillText(text, x + 5, y + 3); };
+  const poly = (pts, col, dash) => { g.save(); g.strokeStyle = col; g.lineWidth = 1.5; if (dash) g.setLineDash([5, 4]); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke(); g.restore(); };
+  const rectL = (x, y, w, h) => [L(x, y), L(x + w, y), L(x + w, y + h), L(x, y + h)];
+  const line = (a, b, col) => { g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  const GREEN = '#3fcf86', RED = '#ff6464', ORANGE = '#f39a4e', CYAN = '#56c2f0';
+  const ran = res && !['idle', 'pending'].includes(res.status);
+  if (n && ran && P0.found) {
+    const t = n.type, o = res.outs || {};
+    if (t === 'patmax' && o.found) { poly(rectL(-pw / 2 - 4, -ph / 2 - 4, pw + 8, ph + 8), GREEN); const [ox, oy] = L(0, 0); line([ox - 10, oy], [ox + 10, oy], GREEN); line([ox, oy - 10], [ox, oy + 10], GREEN); tag(8, 8, `Score ${o.score.toFixed(2)}`, GREEN); }
+    if (t === 'fixture') { const O = L(-pw / 2, -ph / 2); line(O, L(-pw / 2 + 70, -ph / 2), CYAN); line(O, L(-pw / 2, -ph / 2 + 45), GREEN); tag(8, 8, 'Hệ tọa độ ChiTiet', CYAN); }
+    if (t === 'caliper' && o.width != null) {
+      const x0 = -pw / 2 + pw * 0.36, cw = pw * 0.07; poly(rectL(x0, -ph / 2 - 10, cw, ph + 20), ORANGE, true);
+      line(L(x0 - 4, -ph / 2), L(x0 + cw + 4, -ph / 2), CYAN); line(L(x0 - 4, ph / 2), L(x0 + cw + 4, ph / 2), CYAN);
+      const inTol = Math.abs(o.width - 12) <= 0.1; tag(8, 8, `Độ rộng ${o.width.toFixed(3)} mm`, inTol ? GREEN : RED);
+    }
+    if (t === 'blob') {
+      poly(rectL(-pw / 2 + 2, -ph / 2 + 2, pw * 0.3 - 4, ph - 4), ORANGE, true);
+      (o.blobs || []).forEach(b => { const x = -pw / 2 + b.u * pw, y = -ph / 2 + b.v * ph, len = b.len * pw; const ex = x + Math.cos(b.ang) * len, ey = y + Math.sin(b.ang) * len; poly(rectL(Math.min(x, ex) - 4, Math.min(y, ey) - 4, Math.abs(ex - x) + 8, Math.abs(ey - y) + 8), b.dust ? ORANGE : RED); });
+      tag(8, 8, o.count ? `${o.count} blob · max ${o.maxArea} px` : 'Không có blob', o.count ? RED : GREEN);
+    }
+  }
+  if (n && ran && n.type === 'patmax' && !(res.outs || {}).found) tag(8, 8, 'Không tìm thấy chi tiết', RED);
+  if (n && ran && ['camera', 'folder', 'filter', 'convert'].includes(n.type)) tag(8, 8, `${res.ms} ms · ${res.main}`, '#c9d2db');
+  if (n && !ran) { g.fillStyle = 'rgba(8,10,13,.6)'; g.fillRect(0, H / 2 - 14, W, 28); g.fillStyle = '#c9d2db'; g.textAlign = 'center'; g.fillText('Node chưa chạy · nhấn F5', W / 2, H / 2 - 6); g.textAlign = 'left'; }
+  if (c.final && (!n || ['condition', 'result', 'publish'].includes(n.type))) {
+    const f = c.final, col = f === 'OK' ? '#2e9e5b' : f === 'NG' ? '#d64545' : '#c2611c';
+    g.font = '700 20px "Barlow Semi Condensed", sans-serif'; const w = g.measureText(f).width + 22;
+    g.fillStyle = col; g.fillRect(W - w - 8, 8, w, 28); g.fillStyle = '#fff'; g.fillText(f, W - w + 3, 12);
+    g.font = '11px "IBM Plex Mono", Consolas, monospace';
+  }
+  tag(8, H - 25, `${S.cam} · ảnh ${c.img}/480 · 2448×2048`, '#8b98a5');
+}
+
+/* ---------- runner ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+function prepare(target) {
+  const d = doc();
+  let subset = null;
+  if (target) { subset = ancestors(d, target); subset.add(target); }
+  const R = {};
+  d.nodes.forEach(n => { R[n.id] = { status: 'pending', outs: {}, ms: 0, main: '' }; });
+  S.runner = { order: topo(d, subset), idx: 0, R, ctx: makeCtx(cs().img), bpHit: new Set(), done: false, cam: S.cam };
+  cs().R = R; cs().final = null; cs().total = 0;
+}
+function stepOne() {
+  const r = S.runner, d = doc(), id = r.order[r.idx], n = nodeIn(d, id);
+  r.R[id] = execNode(d, n, r.R, r.ctx);
+  r.idx++;
+  if (r.idx >= r.order.length) finishRun();
+  return n;
+}
+function finishRun() {
+  const r = S.runner, c = cs();
+  r.done = true;
+  c.total = +Object.values(r.R).reduce((s, x) => s + (x.ms || 0), 0).toFixed(1);
+  c.final = finalOf(doc(), r.R);
+  const errs = Object.entries(r.R).filter(([, x]) => x.status === 'err');
+  if (errs.length) log('err', `${S.cam} ảnh ${c.img}: ${errs.length} node lỗi — ${nodeById(errs[0][0]).name}: ${errs[0][1].main}`);
+  else log('info', `${S.cam} ảnh ${c.img}: ${c.final} · ${c.total} ms`);
+}
+function refresh() { renderNodes(); renderWires(); renderBottom(); updateToolbar(); }
+async function runAll() {
+  if (S.busy) return 'busy';
+  if (!S.runner || S.runner.done) prepare();
+  const r = S.runner, d = doc();
+  S.busy = true; S.stopReq = false; updateToolbar();
+  while (!r.done) {
+    const id = r.order[r.idx], n = nodeIn(d, id);
+    if (S.stopReq || S.cam !== r.cam || S.runner !== r) break;
+    if (n.bp && !r.bpHit.has(id)) {
+      r.bpHit.add(id); S.busy = false; S.runningId = id; S.sel = new Set([id]);
+      refresh(); renderInspector();
+      toast(`Dừng tại breakpoint "${n.name}" · F5 chạy tiếp, F10 chạy từng bước`);
+      log('warn', `Dừng tại breakpoint: ${n.name}`);
+      return 'bp';
+    }
+    S.runningId = id; refresh();
+    await sleep(70);
+    if (S.runner !== r || S.cam !== r.cam) break;
+    stepOne(); S.runningId = null; refresh();
+  }
+  S.busy = false; S.runningId = null;
+  refresh(); renderInspector();
+  return r.done ? 'done' : 'stopped';
+}
+function step() {
+  if (S.busy) return;
+  if (!S.runner || S.runner.done) prepare();
+  const r = S.runner, id = r.order[r.idx];
+  if (id === undefined) return;
+  S.runningId = null;
+  const n = stepOne();
+  S.sel = new Set([n.id]);
+  if (!r.done) S.runningId = r.order[r.idx];
+  refresh(); renderInspector();
+  toast(r.done ? `Xong · kết quả ${cs().final}` : `Bước ${r.idx}/${r.order.length}: ${n.name} — tiếp theo: ${nodeById(r.order[r.idx]).name}`);
+}
+async function runLoop() {
+  if (S.busy || S.looping) return;
+  S.looping = true; updateToolbar();
+  while (S.looping) {
+    prepare();
+    const res = await runAll();
+    if (res !== 'done' || !S.looping) break;
+    await sleep(500);
+    if (!S.looping) break;
+    cs().img = cs().img % 480 + 1;
+  }
+  S.looping = false; updateToolbar();
+}
+function stop() { S.stopReq = true; S.looping = false; if (!S.busy && S.runner && !S.runner.done) { S.runner = null; S.runningId = null; refresh(); } updateToolbar(); }
+function runTo(id) { if (S.busy) return; prepare(id); runAll(); }
+function changeImage(delta) {
+  if (S.busy) return;
+  const c = cs(); c.img = ((c.img - 1 + delta + 480) % 480) + 1;
+  S.runner = null; runAll();
+}
+
+/* ---------- edit operations ---------- */
+function afterEdit(msg) { markDirty(); renderNodes(); renderWires(); renderInspector(); renderBottom(); if (msg) log('info', msg); }
+function delSel() {
+  if (!S.sel.size) return;
+  pushUndo();
+  const d = doc(), ids = S.sel;
+  const names = d.nodes.filter(n => ids.has(n.id)).map(n => n.name);
+  d.nodes = d.nodes.filter(n => !ids.has(n.id));
+  d.links = d.links.filter(l => !ids.has(l.from.n) && !ids.has(l.to.n));
+  d.nodes.forEach(n => Object.keys(n.bind).forEach(k => { if (n.bind[k].kind === 'node' && ids.has(n.bind[k].n)) delete n.bind[k]; }));
+  S.sel = new Set();
+  afterEdit(`Xóa ${names.join(', ')}`);
+}
+function delLink(id) { pushUndo(); doc().links = doc().links.filter(l => l.id !== id); S.selLink = null; afterEdit('Xóa một dây nối'); }
+function cloneNodes(src, links, dx, dy) {
+  const d = doc(), map = {};
+  src.forEach(n => { const c = clone(n); c.id = 'n' + (SEQ++); c.x += dx; c.y += dy; c.name = n.name + ' (2)'; map[n.id] = c.id; d.nodes.push(c); });
+  links.forEach(l => { if (map[l.from.n] && map[l.to.n]) d.links.push({ id: 'l' + (SEQ++), from: { n: map[l.from.n], p: l.from.p }, to: { n: map[l.to.n], p: l.to.p } }); });
+  S.sel = new Set(Object.values(map));
+}
+function dup() {
+  if (!S.sel.size) return;
+  pushUndo();
+  const d = doc();
+  cloneNodes(d.nodes.filter(n => S.sel.has(n.id)), d.links, 30, 40);
+  afterEdit('Nhân bản node');
+}
+function copySel() { if (!S.sel.size) return; const d = doc(); S.clip = { nodes: clone(d.nodes.filter(n => S.sel.has(n.id))), links: clone(d.links) }; toast(`Đã copy ${S.clip.nodes.length} node`); }
+function paste() { if (!S.clip) return; pushUndo(); cloneNodes(S.clip.nodes, S.clip.links, 50, 60); afterEdit('Dán node'); }
+function toggleBp() {
+  const n = selectedOne(); if (!n) { toast('Chọn một node để đặt breakpoint'); return; }
+  n.bp = !n.bp; renderNodes(); renderWires(); renderInspector();
+  toast(n.bp ? `Đặt breakpoint tại "${n.name}"` : `Bỏ breakpoint tại "${n.name}"`);
+}
+function toggleOff() { const n = selectedOne(); if (!n) return; pushUndo(); n.disabled = !n.disabled; afterEdit(`${n.disabled ? 'Tắt' : 'Bật'} node "${n.name}"`); }
+function focusName() { const n = selectedOne(); if (!n) return; S.ptab = 'basic'; renderInspector(); const i = $('#nodeName'); i.focus(); i.select(); }
+function groupSel() { toast('Trong app thật: các node đã chọn được gom thành một node Nhóm (sub-flow).'); }
+function nodeSize(id) { const el = nodesEl.querySelector(`[data-id="${id}"]`); return el ? [el.offsetWidth, el.offsetHeight] : [214, 130]; }
+function fit() {
+  const d = doc(); if (!d.nodes.length) return;
+  let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  d.nodes.forEach(n => { const [w, h] = nodeSize(n.id); x1 = Math.min(x1, n.x); y1 = Math.min(y1, n.y); x2 = Math.max(x2, n.x + w); y2 = Math.max(y2, n.y + h); });
+  const r = wrap.getBoundingClientRect(), pad = 40, v = cs().view;
+  v.k = Math.max(0.3, Math.min(1.1, Math.min((r.width - pad * 2) / (x2 - x1), (r.height - pad * 2 - 24) / (y2 - y1))));
+  v.x = (r.width - (x2 - x1) * v.k) / 2 - x1 * v.k;
+  v.y = (r.height - 24 - (y2 - y1) * v.k) / 2 - y1 * v.k;
+  applyView();
+}
+function zoomBy(f) {
+  const v = cs().view, r = wrap.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2;
+  const k = Math.min(2, Math.max(0.3, v.k * f));
+  v.x = mx - (mx - v.x) * k / v.k; v.y = my - (my - v.y) * k / v.k; v.k = k; applyView();
+}
+function arrange() {
+  const d = doc(); if (!d.nodes.length) return;
+  pushUndo();
+  const order = topo(d), depth = {};
+  order.forEach(id => { depth[id] = depth[id] || 0; d.links.forEach(l => { if (l.from.n === id) depth[l.to.n] = Math.max(depth[l.to.n] || 0, depth[id] + 1); }); });
+  const cols = {};
+  order.forEach(id => { (cols[depth[id]] = cols[depth[id]] || []).push(id); });
+  Object.entries(cols).forEach(([c, ids]) => {
+    ids.sort((a, b) => nodeIn(d, a).y - nodeIn(d, b).y);
+    let y = 30;
+    ids.forEach(id => { const n = nodeIn(d, id); n.x = 30 + (+c) * 270; n.y = y; y += nodeSize(id)[1] + 30; });
+  });
+  markDirty(false); renderNodes(); renderWires(); fit();
+}
+function addFromLib(k, x, y, link) {
+  pushUndo();
+  const d = doc(), n = addNode(d, k, Math.round(x / 10) * 10, Math.round(y / 10) * 10);
+  if (link) { const p = DEFS[k].ins.find(p => compat(link.type, p.type)); if (p) addLink(d, link.from.n, link.from.p, n.id, p.id); }
+  S.sel = new Set([n.id]); S.selLink = null; S.ptab = 'basic';
+  afterEdit(`Thêm node "${n.name}"`);
+  return n;
+}
+function addAfterSelected(k) {
+  const d = doc(), ref = selectedOne() || d.nodes[d.nodes.length - 1];
+  if (!ref) { const c = toWorld(wrap.getBoundingClientRect().left + 120, wrap.getBoundingClientRect().top + 120); addFromLib(k, c.x, c.y); return; }
+  let link = null;
+  for (const o of DEFS[ref.type].outs) { if (DEFS[k].ins.some(p => compat(o.type, p.type))) { link = { from: { n: ref.id, p: o.id }, type: o.type }; break; } }
+  addFromLib(k, ref.x + 270, ref.y, link);
+}
+
+/* ---------- floating UI ---------- */
+function hideFloating() { ['#menu', '#pop', '#quick', '#tip'].forEach(s => { $(s).hidden = true; }); }
+function place(el, x, y) {
+  el.hidden = false;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+  el.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+}
+function showMenu(x, y, items) {
+  const m = $('#menu');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button role="menuitem" data-i="${i}" class="${it.danger ? 'danger' : ''}">${esc(it.label)}${it.kbd ? `<kbd>${it.kbd}</kbd>` : ''}</button>`).join('');
+  m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; hideFloating(); items[+b.dataset.i].fn(); };
+  place(m, x, y);
+  const f = m.querySelector('button'); if (f) f.focus();
+}
+function openQuickAdd(cx, cy, link) {
+  const q = $('#quick');
+  q.innerHTML = `<input id="qaInput" placeholder="${link ? 'Thêm tool nối từ ' + esc(TYPES[link.type].label) + '…' : 'Tìm tool…'}" autocomplete="off" aria-label="Tìm tool"><div class="qa-list" role="listbox"></div>`;
+  const inp = $('#qaInput'), list = q.querySelector('.qa-list'), wp = toWorld(cx, cy);
+  let items = [], idx = 0;
+  const pick = k => { hideFloating(); addFromLib(k, wp.x, wp.y - 20, link); };
+  const fill = () => {
+    const s = inp.value.trim().toLowerCase();
+    items = Object.entries(DEFS).filter(([, d]) => (!s || (d.label + ' ' + d.tool).toLowerCase().includes(s)) && (!link || d.ins.some(p => compat(link.type, p.type))));
+    idx = Math.max(0, Math.min(idx, items.length - 1));
+    list.innerHTML = items.slice(0, 14).map(([k, d], i) => `<div class="qa-item${i === idx ? ' on' : ''}" role="option" data-k="${k}"><span class="ti">${d.icon}</span>${esc(d.label)}<small>${esc(d.tool)}</small></div>`).join('') || '<p class="hint">Không có tool phù hợp.</p>';
+  };
+  inp.oninput = () => { idx = 0; fill(); };
+  inp.onkeydown = e => {
+    if (e.key === 'ArrowDown') { idx = Math.min(idx + 1, Math.min(items.length, 14) - 1); fill(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { idx = Math.max(idx - 1, 0); fill(); e.preventDefault(); }
+    else if (e.key === 'Enter' && items[idx]) pick(items[idx][0]);
+    else if (e.key === 'Escape') hideFloating();
+  };
+  list.onclick = e => { const it = e.target.closest('.qa-item'); if (it) pick(it.dataset.k); };
+  fill(); place(q, cx, cy); inp.focus();
+}
+function openLinkPop(btn, n, pid) {
+  const pop = $('#pop'), d = doc(), p = DEFS[n.type].params.find(x => x.id === pid);
+  const want = p.kind === 'number' ? 'number' : 'string', anc = ancestors(d, n.id), cur = n.bind[pid];
+  const opts = [];
+  d.nodes.filter(m => anc.has(m.id)).forEach(m => DEFS[m.type].outs.filter(o => o.type === want).forEach(o => opts.push({ n: m.id, p: o.id, label: `${m.name}.${o.label}`, val: fmtV((cs().R[m.id] || {}).outs?.[o.id], o.type) })));
+  const gl = GLOBALS.filter(g => g.type === want);
+  const isNode = o => cur && cur.kind === 'node' && cur.n === o.n && cur.p === o.p;
+  pop.innerHTML = `<div class="pop-h">Liên kết "${esc(p.label)}" <span class="muted">(${TYPES[want].label})</span></div>
+<label class="opt"><input type="radio" name="lk" value="const"${!cur ? ' checked' : ''}> Hằng số <input id="lkConst" value="${esc(n.params[pid])}" aria-label="Hằng số"></label>
+<div class="opt-g">Output node phía trước</div>${opts.length ? opts.map((o, i) => `<label class="opt"><input type="radio" name="lk" value="n${i}"${isNode(o) ? ' checked' : ''}> ${esc(o.label)}<span class="v">${esc(o.val)}</span></label>`).join('') : '<p class="hint">Không có output cùng kiểu ở các node phía trước.</p>'}
+<div class="opt-g">Biến toàn cục</div>${gl.map((g, i) => `<label class="opt"><input type="radio" name="lk" value="g${i}"${cur && cur.kind === 'global' && cur.name === g.name ? ' checked' : ''}> Var.${esc(g.name)}<span class="v">${esc(g.value)}</span></label>`).join('')}
+<label class="opt"><input type="radio" name="lk" value="expr"${cur && cur.kind === 'expr' ? ' checked' : ''}> Biểu thức <input id="lkExpr" value="${esc(cur && cur.kind === 'expr' ? cur.expr : 'Var.NguongXuoc * 1.1')}" aria-label="Biểu thức"></label>
+<div class="pop-f"><button class="btn" data-pop="cancel">Hủy</button><button class="btn primary" data-pop="ok">Chọn</button></div>`;
+  pop.onclick = e => {
+    const a = e.target.closest('[data-pop]'); if (!a) return;
+    if (a.dataset.pop === 'ok') {
+      const v = (pop.querySelector('input[name=lk]:checked') || {}).value;
+      pushUndo();
+      if (!v || v === 'const') { delete n.bind[pid]; n.params[pid] = num($('#lkConst').value); }
+      else if (v === 'expr') n.bind[pid] = { kind: 'expr', expr: $('#lkExpr').value };
+      else if (v[0] === 'n') { const o = opts[+v.slice(1)]; n.bind[pid] = { kind: 'node', n: o.n, p: o.p }; }
+      else n.bind[pid] = { kind: 'global', name: gl[+v.slice(1)].name };
+      afterEdit(`Đổi liên kết "${p.label}" của ${n.name}`);
+    }
+    hideFloating();
+  };
+  const r = btn.getBoundingClientRect();
+  place(pop, r.left - 300, r.bottom + 4);
+}
+function wireTip(e) {
+  const tip = $('#tip'), hit = e.target.closest && e.target.closest('.wire-hit');
+  if (!hit || S.drag) { tip.hidden = true; return; }
+  const l = doc().links.find(x => x.id === hit.dataset.link); if (!l) { tip.hidden = true; return; }
+  const a = nodeById(l.from.n), b = nodeById(l.to.n), pa = portDef(a, 'out', l.from.p), pb = portDef(b, 'in', l.to.p);
+  const r = cs().R[a.id], v = r && r.outs ? r.outs[l.from.p] : undefined;
+  tip.innerHTML = `<b>${esc(a.name)}.${esc(pa.label)}</b> → ${esc(b.name)}.${esc(pb.label)}<br><span class="muted">${TYPES[pa.type].label}</span> · <span class="mono">${esc(fmtV(v, pa.type))}</span>`;
+  tip.hidden = false; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px';
+}
+
+/* ---------- canvas pointer interaction ---------- */
+function startLink(nid, pid, e, detached) {
+  const n = nodeById(nid), pd = portDef(n, 'out', pid);
+  S.drag = { mode: 'link', from: { n: nid, p: pid }, type: pd.type, cur: toWorld(e.clientX, e.clientY), detached };
+  if (detached) renderNodes();
+  $$('.port.in', nodesEl).forEach(el => {
+    const tn = el.closest('.node').dataset.id, tp = portDef(nodeById(tn), 'in', el.dataset.port);
+    const ok = tn !== nid && compat(pd.type, tp.type) && !reaches(doc(), tn, nid);
+    el.classList.add(ok ? 'drop-ok' : 'drop-no');
+  });
+  renderWires();
+}
+function linkReason(dr, port) {
+  const tn = port.closest('.node').dataset.id, tp = portDef(nodeById(tn), 'in', port.dataset.port);
+  if (tn === dr.from.n) return 'Không nối node với chính nó.';
+  if (!compat(dr.type, tp.type)) return `Không nối được: ${TYPES[dr.type].label} → ${TYPES[tp.type].label}.`;
+  return 'Không cho phép vòng kín. Dùng node Vòng lặp nếu cần lặp.';
+}
+wrap.addEventListener('pointerdown', e => {
+  hideFloating();
+  if (e.button === 2) return;
+  const port = e.target.closest('.port'), nodeEl = e.target.closest('.node'), hit = e.target.closest('.wire-hit');
+  if (port && e.button === 0) {
+    e.preventDefault();
+    const nid = port.closest('.node').dataset.id, pid = port.dataset.port;
+    if (port.classList.contains('out')) startLink(nid, pid, e, false);
+    else {
+      const l = doc().links.find(l => l.to.n === nid && l.to.p === pid);
+      if (!l) { toast('Kéo từ cổng ra (bên phải node) sang cổng vào để nối dây.'); return; }
+      pushUndo(); doc().links = doc().links.filter(x => x !== l); markDirty();
+      startLink(l.from.n, l.from.p, e, true);
+    }
+    wrap.setPointerCapture(e.pointerId); return;
+  }
+  if (hit && e.button === 0) { S.selLink = hit.dataset.link; S.sel = new Set(); renderNodes(); renderWires(); renderInspector(); return; }
+  if (nodeEl && e.button === 0) {
+    const id = nodeEl.dataset.id; S.selLink = null;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) { if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); }
+    else if (!S.sel.has(id)) S.sel = new Set([id]);
+    const d = doc();
+    S.drag = { mode: 'node', start: toWorld(e.clientX, e.clientY), orig: [...S.sel].map(i => { const n = nodeIn(d, i); return { n, x: n.x, y: n.y }; }), moved: false };
+    wrap.setPointerCapture(e.pointerId);
+    renderNodes(); renderWires(); renderInspector(); renderBottom(); return;
+  }
+  if (e.button === 0 && e.shiftKey) { const p = toWorld(e.clientX, e.clientY); S.drag = { mode: 'box', start: p }; }
+  else { const v = cs().view; S.drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y, moved: false }; wrap.classList.add('panning'); }
+  wrap.setPointerCapture(e.pointerId);
+});
+wrap.addEventListener('pointermove', e => {
+  S.mouse = { x: e.clientX, y: e.clientY };
+  const dr = S.drag;
+  if (!dr) { wireTip(e); return; }
+  if (dr.mode === 'pan') {
+    const v = cs().view; v.x = dr.vx + e.clientX - dr.sx; v.y = dr.vy + e.clientY - dr.sy;
+    if (Math.abs(e.clientX - dr.sx) + Math.abs(e.clientY - dr.sy) > 3) dr.moved = true;
+    applyView();
+  } else if (dr.mode === 'node') {
+    const p = toWorld(e.clientX, e.clientY), dx = p.x - dr.start.x, dy = p.y - dr.start.y;
+    if (!dr.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    if (!dr.moved) { pushUndo(); dr.moved = true; }
+    dr.orig.forEach(o => {
+      o.n.x = Math.round((o.x + dx) / 10) * 10; o.n.y = Math.round((o.y + dy) / 10) * 10;
+      const el = nodesEl.querySelector(`[data-id="${o.n.id}"]`); if (el) { el.style.left = o.n.x + 'px'; el.style.top = o.n.y + 'px'; }
+    });
+    renderWires();
+  } else if (dr.mode === 'link') {
+    dr.cur = toWorld(e.clientX, e.clientY);
+    const el = document.elementFromPoint(e.clientX, e.clientY), port = el && el.closest('.port.in');
+    dr.bad = !!(port && port.classList.contains('drop-no'));
+    renderWires();
+  } else if (dr.mode === 'box') {
+    const p = toWorld(e.clientX, e.clientY), b = $('#selbox');
+    b.hidden = false;
+    b.style.left = Math.min(p.x, dr.start.x) + 'px'; b.style.top = Math.min(p.y, dr.start.y) + 'px';
+    b.style.width = Math.abs(p.x - dr.start.x) + 'px'; b.style.height = Math.abs(p.y - dr.start.y) + 'px';
+    dr.cur = p;
+  }
+});
+wrap.addEventListener('pointerup', e => {
+  const dr = S.drag; if (!dr) return;
+  S.drag = null;
+  if (dr.mode === 'pan') {
+    wrap.classList.remove('panning');
+    if (!dr.moved && (S.sel.size || S.selLink)) { S.sel = new Set(); S.selLink = null; renderNodes(); renderWires(); renderInspector(); renderBottom(); }
+  } else if (dr.mode === 'node') {
+    if (dr.moved) { markDirty(false); }
+  } else if (dr.mode === 'link') {
+    const el = document.elementFromPoint(e.clientX, e.clientY), port = el && el.closest('.port.in');
+    if (port && port.classList.contains('drop-ok')) {
+      const tn = port.closest('.node').dataset.id, tp = port.dataset.port;
+      if (!dr.detached) pushUndo();
+      addLink(doc(), dr.from.n, dr.from.p, tn, tp);
+      afterEdit(`Nối ${nodeById(dr.from.n).name} → ${nodeById(tn).name}`);
+    } else if (port) { toast(linkReason(dr, port)); renderNodes(); renderWires(); if (dr.detached) afterEdit('Bỏ một dây nối'); }
+    else if (!(el && el.closest('.node')) && wrap.contains(el)) { renderNodes(); renderWires(); openQuickAdd(e.clientX, e.clientY, { from: dr.from, type: dr.type }); }
+    else { renderNodes(); renderWires(); if (dr.detached) afterEdit('Bỏ một dây nối'); }
+  } else if (dr.mode === 'box') {
+    $('#selbox').hidden = true;
+    if (dr.cur) {
+      const x1 = Math.min(dr.start.x, dr.cur.x), y1 = Math.min(dr.start.y, dr.cur.y), x2 = Math.max(dr.start.x, dr.cur.x), y2 = Math.max(dr.start.y, dr.cur.y);
+      S.sel = new Set(doc().nodes.filter(n => { const [w, h] = nodeSize(n.id); return n.x < x2 && n.x + w > x1 && n.y < y2 && n.y + h > y1; }).map(n => n.id));
+      renderNodes(); renderWires(); renderInspector(); renderBottom();
+    }
+  }
+});
+wrap.addEventListener('pointerleave', () => { if (!S.drag) $('#tip').hidden = true; });
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const v = cs().view, r = wrap.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.min(2, Math.max(0.3, v.k * Math.exp(-e.deltaY * 0.0015)));
+  v.x = mx - (mx - v.x) * k / v.k; v.y = my - (my - v.y) * k / v.k; v.k = k; applyView();
+}, { passive: false });
+wrap.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const nodeEl = e.target.closest('.node'), hit = e.target.closest('.wire-hit');
+  if (nodeEl) {
+    const id = nodeEl.dataset.id;
+    if (!S.sel.has(id)) { S.sel = new Set([id]); renderNodes(); renderWires(); renderInspector(); }
+    const n = nodeById(id);
+    showMenu(e.clientX, e.clientY, [
+      { label: 'Chạy đến đây', fn: () => runTo(id) },
+      { label: n.bp ? 'Bỏ breakpoint' : 'Đặt breakpoint', kbd: 'F9', fn: toggleBp },
+      { label: n.disabled ? 'Bật node' : 'Tắt node', fn: toggleOff },
+      { label: 'Nhân bản', kbd: 'Ctrl+D', fn: dup },
+      { label: 'Đổi tên', kbd: 'F2', fn: focusName },
+      { label: 'Đưa vào nhóm', kbd: 'Ctrl+G', fn: groupSel },
+      '-',
+      { label: 'Xóa', kbd: 'Delete', fn: delSel, danger: true }]);
+  } else if (hit) {
+    const id = hit.dataset.link; S.selLink = id; renderWires();
+    showMenu(e.clientX, e.clientY, [{ label: 'Xóa dây', kbd: 'Delete', fn: () => delLink(id), danger: true }]);
+  } else {
+    const x = e.clientX, y = e.clientY;
+    showMenu(x, y, [{ label: 'Thêm tool…', kbd: 'Ctrl+Space', fn: () => openQuickAdd(x, y) }, { label: 'Vừa khung', kbd: 'Ctrl+0', fn: fit }, { label: 'Sắp xếp', fn: arrange }]);
+  }
+});
+wrap.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+wrap.addEventListener('drop', e => {
+  e.preventDefault();
+  const k = e.dataTransfer.getData('text/plain'); if (!DEFS[k]) return;
+  const p = toWorld(e.clientX, e.clientY); addFromLib(k, p.x - 100, p.y - 20);
+});
+
+/* ---------- library, tabs, toolbar, bottom ---------- */
+$('#libSearch').addEventListener('input', renderLib);
+$('#libList').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  const c = b.dataset.cat; if (S.libClosed.has(c)) S.libClosed.delete(c); else S.libClosed.add(c); renderLib();
+});
+$('#libList').addEventListener('dragstart', e => { const t = e.target.closest('.tool'); if (t) { e.dataTransfer.setData('text/plain', t.dataset.k); e.dataTransfer.effectAllowed = 'copy'; } });
+$('#libList').addEventListener('dblclick', e => { const t = e.target.closest('.tool'); if (t) addAfterSelected(t.dataset.k); });
+$('#camTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-cam]'); if (!b || b.dataset.cam === S.cam) return;
+  if (S.busy || S.looping) { toast('Dừng chạy trước khi đổi camera.'); return; }
+  S.cam = b.dataset.cam; S.sel = new Set(); S.selLink = null; S.undo = []; S.redo = []; S.runner = null; S.runningId = null;
+  renderAll();
+  if (!cs().fitted) { cs().fitted = true; fit(); renderWires(); }
+});
+$('#btnRun').onclick = () => runAll();
+$('#btnStep').onclick = step;
+$('#btnLoop').onclick = runLoop;
+$('#btnStop').onclick = stop;
+$('#btnUndo').onclick = undo;
+$('#btnRedo').onclick = redo;
+$('#btnFit').onclick = fit;
+$('#btnArrange').onclick = arrange;
+$('#btnZoomIn').onclick = () => zoomBy(1.2);
+$('#btnZoomOut').onclick = () => zoomBy(1 / 1.2);
+$('#btnSave').onclick = () => { cs().dirty = false; renderTabs(); log('info', `Đã lưu nháp v${S.ver[S.cam].draft} cho ${S.cam}`); toast(`Đã lưu nháp v${S.ver[S.cam].draft}`); };
+$('#btnCompare').onclick = openCompare;
+$('#btnActivate').onclick = openActivate;
+$('#imgPrev').onclick = () => changeImage(-1);
+$('#imgNext').onclick = () => changeImage(1);
+$$('input[name=src]').forEach(r => r.addEventListener('change', () => {
+  if (r.value === 'cam') { toast('Chụp từ camera chỉ dùng được khi trạm đang STOP. Bản demo dùng ảnh mô phỏng.'); $('#srcFolder').checked = true; S.src = 'folder'; }
+  else S.src = r.value;
+  renderBottom();
+}));
+$$('.btab').forEach(b => b.addEventListener('click', () => { S.btab = b.dataset.bt; renderBottom(); }));
+$('#bbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (!tr) return; S.sel = new Set([tr.dataset.id]); renderNodes(); renderWires(); renderInspector(); renderBottom(); });
+$$('[data-nav]').forEach(b => b.addEventListener('click', () => { if (!b.hasAttribute('aria-current')) toast('Bản demo chỉ có màn Setup › Flow.'); }));
+$('#btnTheme').onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark'; drawImage();
+};
+$('#btnKeys').onclick = openKeys;
+
+/* ---------- inspector events ---------- */
+const ib = $('#ibody');
+ib.addEventListener('click', e => {
+  const n = selectedOne(); const t = e.target;
+  const pt = t.closest('[data-pt]'); if (pt) { S.ptab = pt.dataset.pt; renderInspector(); return; }
+  if (!n) return;
+  const lp = t.closest('[data-lp]'); if (lp) { e.stopPropagation(); openLinkPop(lp, n, lp.dataset.lp); return; }
+  const ub = t.closest('[data-unbind]'); if (ub) { pushUndo(); delete n.bind[ub.dataset.unbind]; afterEdit(`Bỏ liên kết "${ub.dataset.unbind}" của ${n.name}`); return; }
+  const dr = t.closest('[data-delrule]'); if (dr) { pushUndo(); n.params.rules.splice(+dr.dataset.delrule, 1); afterEdit('Xóa một điều kiện'); return; }
+  const act = t.closest('[data-act]');
+  if (act && act.dataset.act === 'addRule') { pushUndo(); n.params.rules.push({ src: 'A', op: 'gt', a: '0' }); afterEdit('Thêm điều kiện'); }
+  if (act && act.dataset.act === 'vp') openVp(n);
+});
+ib.addEventListener('input', e => {
+  if (e.target.id === 'nodeName') { const n = selectedOne(); if (!n) return; n.name = e.target.value; const el = nodesEl.querySelector(`[data-id="${n.id}"] .nn`); if (el) el.textContent = n.name; }
+});
+ib.addEventListener('change', e => {
+  const n = selectedOne(), t = e.target; if (!n) return;
+  if (t.id === 'nodeName') { markDirty(false); renderBottom(); return; }
+  if (t.dataset.param) { pushUndo(); n.params[t.dataset.param] = t.type === 'number' ? num(t.value) : t.value; afterEdit(`${n.name}: đổi "${t.dataset.param}"`); return; }
+  if (t.dataset.rule !== undefined) { pushUndo(); n.params.rules[+t.dataset.rule][t.dataset.f] = t.value; if (t.dataset.f === 'op' && t.value === 'in' && n.params.rules[+t.dataset.rule].b === undefined) n.params.rules[+t.dataset.rule].b = n.params.rules[+t.dataset.rule].a; afterEdit(`${n.name}: sửa điều kiện`); return; }
+  if (t.dataset.f === 'join') { pushUndo(); n.params.join = t.value; afterEdit(`${n.name}: nối điều kiện bằng ${t.value}`); return; }
+  if (t.dataset.roi) { pushUndo(); n.params._roi = n.params._roi || { x: 120, y: 80, w: 300, h: 160 }; n.params._roi[t.dataset.roi] = +t.value; markDirty(); return; }
+  if (t.dataset.adv) { pushUndo(); n.params._adv = n.params._adv || { timeout: 200, onErr: 'Báo NG', gfx: 'Có' }; n.params._adv[t.dataset.adv] = t.value; markDirty(); return; }
+  if (t.dataset.flag === 'bp') { n.bp = t.checked; renderNodes(); renderWires(); return; }
+  if (t.dataset.flag === 'disabled') { pushUndo(); n.disabled = t.checked; afterEdit(`${n.disabled ? 'Tắt' : 'Bật'} node "${n.name}"`); }
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if (e.key === 'Escape') { hideFloating(); closeModal(); return; }
+  if (!$('#modal').hidden) return;
+  if (e.key === 'F5') { e.preventDefault(); runAll(); return; }
+  if (e.key === 'F10') { e.preventDefault(); step(); return; }
+  if (e.key === 'F9') { e.preventDefault(); toggleBp(); return; }
+  if (e.key === 'F2') { e.preventDefault(); focusName(); return; }
+  if (typing) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && e.code === 'Space') { e.preventDefault(); const r = wrap.getBoundingClientRect(); const m = S.mouse || { x: r.left + r.width / 2, y: r.top + r.height / 2 }; openQuickAdd(m.x, m.y); return; }
+  if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && k === 'd') { e.preventDefault(); dup(); return; }
+  if (mod && k === 'c') { copySel(); return; }
+  if (mod && k === 'v') { paste(); return; }
+  if (mod && k === 'a') { e.preventDefault(); S.sel = new Set(doc().nodes.map(n => n.id)); renderNodes(); renderWires(); renderInspector(); return; }
+  if (mod && k === '0') { e.preventDefault(); fit(); return; }
+  if (mod && k === 'g') { e.preventDefault(); groupSel(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (S.selLink) delLink(S.selLink); else delSel(); }
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.float')) { $('#menu').hidden = true; $('#pop').hidden = true; $('#quick').hidden = true; } }, true);
+window.addEventListener('resize', () => { renderWires(); drawImage(); });
+
+/* ---------- modals ---------- */
+const pct = x => (x * 100).toFixed(1).replace('.', ',') + ' %';
+function openModal(html, wide) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+  m.hidden = false;
+  const f = m.querySelector('textarea,button.primary,button'); if (f) f.focus();
+}
+function closeModal() { $('#modal').hidden = true; }
+$('#modal').addEventListener('click', e => {
+  if (e.target.id === 'modal') { closeModal(); return; }
+  const a = e.target.closest('[data-m]'); if (!a) return;
+  const m = a.dataset.m;
+  if (m === 'close') closeModal();
+  else if (m === 'compareNow') { closeModal(); openCompare(); }
+  else if (m === 'goimg') { closeModal(); cs().img = +a.dataset.i; S.runner = null; runAll(); }
+  else if (m === 'activate') doActivate();
+});
+function runCompare() {
+  const d = doc(), b = S.base[S.cam], N = 160;
+  const m = { a: { tp: 0, fn: 0, fp: 0, tn: 0, ms: 0 }, b: { tp: 0, fn: 0, fp: 0, tn: 0, ms: 0 } }, rows = [];
+  const acc = (o, truth, r) => { const ng = r.final !== 'OK'; o.ms += r.ms; if (truth && ng) o.tp++; else if (truth) o.fn++; else if (ng) o.fp++; else o.tn++; };
+  for (let i = 1; i <= N; i++) {
+    const ctx = makeCtx(i), truth = truthNG(ctx), ra = headless(b, ctx), rb = headless(d, ctx);
+    acc(m.a, truth, ra); acc(m.b, truth, rb);
+    if (ra.final !== rb.final) rows.push({ i, a: ra.final, b: rb.final, right: (rb.final !== 'OK') === truth });
+  }
+  const f = o => ({ rec: o.tp / Math.max(1, o.tp + o.fn), fpr: o.fp / Math.max(1, o.fp + o.tn), ms: o.ms / N });
+  S.cmp = { cam: S.cam, time: now().slice(0, 5), N, a: f(m.a), b: f(m.b), rows };
+  return S.cmp;
+}
+function openCompare() {
+  const v = S.ver[S.cam], { errs } = validate(doc());
+  if (errs.length) { openModal(`<h3>Chưa so sánh được</h3><p>Flow ${S.cam} còn ${errs.length} lỗi cần sửa trước khi chạy trên golden set:</p><ul class="issues">${errs.map(e => `<li><span class="st ng">Lỗi</span>${esc(e)}</li>`).join('')}</ul><div class="mfoot"><button class="btn primary" data-m="close">Đóng</button></div>`); return; }
+  if (!v.active) { openModal(`<h3>Chưa có bản đang chạy</h3><p>${S.cam} chưa có bản nào được kích hoạt nên chưa có gì để so sánh. Bạn vẫn có thể kích hoạt bản đầu tiên.</p><div class="mfoot"><button class="btn primary" data-m="close">Đóng</button></div>`); return; }
+  const c = runCompare();
+  const row = (label, a, b, fmt, worseIfUp, warn) => { const dlt = b - a, bad = worseIfUp ? dlt > 0 : dlt < 0; return `<tr><td>${label}</td><td class="num mono">${fmt(a)}</td><td class="num mono">${fmt(b)}</td><td class="num mono" style="color:var(--${Math.abs(dlt) < 1e-9 ? 'muted' : bad ? 'ng' : 'ok'})">${dlt > 0 ? '▲' : dlt < 0 ? '▼' : ''} ${fmt(Math.abs(dlt))}${warn ? ' ⚠' : ''}</td></tr>`; };
+  openModal(`<h3>So sánh v${v.active} ↔ v${v.draft} · ${S.cam}</h3>
+<p class="muted">Golden set GS-ABC01 v2 · ${c.N} ảnh có nhãn (mô phỏng). Cả hai bản chạy trên cùng bộ ảnh.</p>
+<table class="cmp"><thead><tr><th></th><th class="num">v${v.active} đang chạy</th><th class="num">v${v.draft} nháp</th><th class="num">Thay đổi</th></tr></thead><tbody>
+${row('Bắt được lỗi (recall NG)', c.a.rec, c.b.rec, pct, false)}
+${row('Báo nhầm', c.a.fpr, c.b.fpr, pct, true, c.b.fpr > 0.02)}
+${row('Thời gian trung bình', c.a.ms, c.b.ms, x => x.toFixed(1) + ' ms', true)}
+</tbody></table>
+${c.b.fpr > 0.02 ? '<p class="warnt">Báo nhầm của bản nháp vượt mục tiêu 2 %.</p>' : ''}
+<div class="sec">${c.rows.length} ảnh đổi kết quả</div>
+${c.rows.length ? `<div class="chg">${c.rows.slice(0, 40).map(r => `<button data-m="goimg" data-i="${r.i}" title="Mở ảnh ${r.i} trong flow editor">#${r.i} ${r.a}→${r.b} ${r.right ? '✔' : '✘'}</button>`).join('')}</div><p class="hint">✔ kết quả mới đúng với nhãn, ✘ sai với nhãn. Bấm để mở ảnh đó trong flow.</p>` : '<p class="hint">Không có ảnh nào đổi kết quả.</p>'}
+<div class="mfoot"><button class="btn" data-m="close">Đóng</button><button class="btn primary" id="cmpAct">Kích hoạt…</button></div>`, true);
+  $('#cmpAct').onclick = () => { closeModal(); openActivate(); };
+  log('info', `So sánh ${S.cam} v${v.active}↔v${v.draft}: recall ${pct(c.a.rec)} → ${pct(c.b.rec)}, báo nhầm ${pct(c.a.fpr)} → ${pct(c.b.fpr)}`);
+}
+function openActivate() {
+  const v = S.ver[S.cam], { errs, warns } = validate(doc()), c = S.cmp && S.cmp.cam === S.cam ? S.cmp : null;
+  const ck = (k, html) => `<div class="ck"><span class="st ${k}">${k === 'ok' ? '✔' : k === 'ng' ? '✘' : '⚠'}</span><span>${html}</span></div>`;
+  let checks = errs.length ? errs.map(e => ck('ng', esc(e))).join('') : ck('ok', 'Mọi nhánh đều kết thúc bằng node Kết quả') + ck('ok', 'Không còn cổng bắt buộc chưa nối');
+  checks += warns.map(w => ck('warn', esc(w))).join('');
+  if (v.active) checks += c ? ck('ok', `Đã so sánh trên golden set lúc ${c.time}`) : ck('warn', 'Chưa so sánh trên golden set <button class="btn sm" data-m="compareNow">So sánh ngay</button>');
+  if (c && c.b.fpr > 0.02) checks += ck('warn', `Báo nhầm ${pct(c.b.fpr)} vượt mục tiêu 2 %`);
+  openModal(`<h3>Kích hoạt flow ${S.cam} · ABC-01 v${v.draft}</h3><div class="checks">${checks}</div>
+<label class="fl" for="actNote">Ghi chú thay đổi (bắt buộc)</label>
+<textarea id="actNote" rows="3" placeholder="Ví dụ: hạ diện tích blob tối thiểu từ 350 xuống 20 px theo yêu cầu QA"></textarea>
+<fieldset class="fl"><legend>Áp dụng</legend><label><input type="radio" name="when" id="whenNow" checked> Ngay (kênh ${S.cam} dừng khoảng 1 giây)</label><label><input type="radio" name="when" id="whenShift"> Khi đổi ca</label></fieldset>
+${errs.length ? '<p class="warnt">Sửa các lỗi ở trên trước khi kích hoạt.</p>' : ''}
+<div class="mfoot"><button class="btn" data-m="close">Hủy</button><button class="btn primary" id="actGo" data-m="activate" disabled>Kích hoạt v${v.draft}</button></div>`);
+  const note = $('#actNote'), go = $('#actGo');
+  note.addEventListener('input', () => { go.disabled = !note.value.trim() || errs.length > 0; });
+}
+function doActivate() {
+  const note = $('#actNote').value.trim(), when = $('#whenShift').checked ? 'khi đổi ca' : 'ngay';
+  const v = S.ver[S.cam];
+  S.base[S.cam] = clone(doc());
+  v.active = v.draft; v.draft++;
+  cs().dirty = false; S.actAt[S.cam] = now().slice(0, 5); S.cmp = null;
+  closeModal(); renderTabs();
+  log('info', `Kích hoạt ${S.cam} v${v.active} (${when}): ${note}`);
+  toast(`Đã kích hoạt v${v.active} cho ${S.cam} (${when}). Đã ghi audit log.`);
+}
+function openVp(n) {
+  const def = DEFS[n.type];
+  openModal(`<h3>${esc(n.name)} · editor VisionPro</h3><div class="vp"><div><b class="mono">${edName(def.tool)}</b><br>Control WinForms của VisionPro 9.0, nhúng qua WindowsFormsHost.<br>Dùng để train pattern, vẽ ROI, chỉnh tham số nâng cao.</div></div><p class="hint">Đóng hộp thoại thì tham số được ghi lại vào node. Bản demo không có control thật.</p><div class="mfoot"><button class="btn primary" data-m="close">Đóng</button></div>`, true);
+}
+function openKeys() {
+  const rows = [['Thêm tool tại vị trí chuột', 'Ctrl+Space'], ['Chạy 1 lần / chạy tiếp', 'F5'], ['Chạy từng bước', 'F10'], ['Đặt / bỏ breakpoint', 'F9'], ['Đổi tên node', 'F2'], ['Xóa node hoặc dây', 'Delete'],
+    ['Hoàn tác / làm lại', 'Ctrl+Z / Ctrl+Y'], ['Nhân bản', 'Ctrl+D'], ['Copy / dán', 'Ctrl+C / Ctrl+V'], ['Chọn tất cả', 'Ctrl+A'], ['Vừa khung', 'Ctrl+0'], ['Nhóm node', 'Ctrl+G'],
+    ['Di chuyển canvas', 'Kéo nền'], ['Zoom', 'Con lăn'], ['Chọn nhiều', 'Shift+kéo / Ctrl+bấm'], ['Nối dây', 'Kéo cổng ra → cổng vào'], ['Gỡ dây', 'Kéo dây ra khỏi cổng vào'], ['Thả dây ra nền', 'Mở danh sách tool hợp kiểu']];
+  openModal(`<h3>Phím tắt</h3><table class="keys">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table><div class="mfoot"><button class="btn primary" data-m="close">Đóng</button></div>`);
+}
+
+/* ---------- init ---------- */
+const samples = { CAM1: sampleCam1, CAM2: sampleCam2, CAM3: sampleCam3, CAM4: sampleCam4 };
+CAMS.forEach(c => {
+  S.flows[c.id] = samples[c.id]();
+  S.base[c.id] = clone(S.flows[c.id]);
+  S.cs[c.id] = { R: {}, final: null, total: 0, img: 12, dirty: false, view: { x: 30, y: 30, k: 0.8 }, fitted: false };
+});
+S.ver = { CAM1: { active: 5, draft: 6 }, CAM2: { active: 2, draft: 3 }, CAM3: { active: 3, draft: 4 }, CAM4: { active: 0, draft: 1 } };
+// running version v3 of CAM3: looser width tolerance and large min blob area (misses small scratches)
+(() => {
+  const b = S.base.CAM3;
+  b.nodes.find(n => n.type === 'blob').params.minArea = 350;
+  b.nodes.find(n => n.type === 'condition').params.rules[0] = { src: 'A', op: 'in', a: '11.85', b: '12.15' };
+})();
+renderLib(); renderHud();
+log('info', 'Mở recipe ABC-01 · CAM3 bản nháp v4');
+renderAll();
+cs().fitted = true; fit();
+prepare(); while (!S.runner.done) stepOne();
+S.sel = new Set([doc().nodes.find(n => n.type === 'blob').id]);
+renderAll();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { renderWires(); drawImage(); });
+})();
+</script>

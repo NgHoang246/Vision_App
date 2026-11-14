@@ -1,0 +1,235 @@
+<Window x:Class="VisionApp.UI.Views.DeviceSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cài đặt thiết bị · Camera &amp; PLC" Width="980" Height="680" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource PanelBrush}" Foreground="{StaticResource FgBrush}">
+    <Window.Resources>
+        <Style x:Key="Tab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Padding="16,8" BorderThickness="0,0,0,2" BorderBrush="Transparent" Background="Transparent">
+                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="T" Property="Foreground" Value="{StaticResource FgBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Lbl" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Height" Value="26" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="8,0">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="TabCam" Style="{StaticResource Tab}" Content="Camera" IsChecked="True" GroupName="t" />
+                <RadioButton x:Name="TabPlc" Style="{StaticResource Tab}" Content="PLC (Modbus TCP)" GroupName="t" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Lưu &amp; áp dụng" Style="{StaticResource PrimaryButton}" MinWidth="120" Click="OnSave" />
+                    <Button Content="Hủy" IsCancel="True" MinWidth="80" Margin="8,0,0,0" />
+                </StackPanel>
+                <TextBlock x:Name="FileText" Style="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <!-- ================= CAMERA ================= -->
+            <Grid Visibility="{Binding IsChecked, ElementName=TabCam, Converter={StaticResource BoolToVis}}" Margin="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+                <ListBox x:Name="CamList" DisplayMemberPath="CameraId" Background="{StaticResource AppBrush}" BorderBrush="{StaticResource LineBrush}"
+                         Foreground="{StaticResource FgBrush}" SelectionChanged="OnCameraSelected" FontSize="14" />
+
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="14,0">
+                    <Grid x:Name="CamForm">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Nguồn ảnh" Style="{StaticResource Lbl}" />
+                        <ComboBox x:Name="KindBox" Grid.Column="1" SelectedValuePath="Key" DisplayMemberPath="Label" Margin="0,3"
+                                  SelectedValue="{Binding Kind}" SelectionChanged="OnKindChanged" />
+
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="CAMERA MVS (HIKROBOT)" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Grid.Row="2" Text="Serial" Style="{StaticResource Lbl}" />
+                        <DockPanel Grid.Row="2" Grid.Column="1">
+                            <Button DockPanel.Dock="Right" Content="Quét camera…" Margin="6,3,0,3" Click="OnScan" />
+                            <TextBox x:Name="SerialBox" Text="{Binding Serial}" ToolTip="Để trống = camera MVS đầu tiên tìm thấy" />
+                        </DockPanel>
+                        <TextBlock Grid.Row="3" Text="Exposure (µs)" Style="{StaticResource Lbl}" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ExposureUs}" />
+                        <TextBlock Grid.Row="4" Text="Gain" Style="{StaticResource Lbl}" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Gain}" />
+                        <TextBlock Grid.Row="5" Text="Timeout chụp (ms)" Style="{StaticResource Lbl}" />
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding GrabTimeoutMs}" />
+                        <TextBlock Grid.Row="6" Text="Trigger lại khi timeout" Style="{StaticResource Lbl}" />
+                        <DockPanel Grid.Row="6" Grid.Column="1">
+                            <TextBlock DockPanel.Dock="Right" Text="lần · 2 lần timeout liên tiếp sẽ tự mở lại camera" Style="{StaticResource Hint}" />
+                            <TextBox Text="{Binding GrabRetries}" Width="60" HorizontalAlignment="Left" />
+                        </DockPanel>
+                        <TextBlock Grid.Row="7" Text="Ép ảnh Mono8" Style="{StaticResource Lbl}" />
+                        <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding ForceMono8}" Content="Chuyển mọi định dạng sang ảnh xám 8 bit" Margin="0,6" />
+                        <TextBlock Grid.Row="8" Text="Line đèn" Style="{StaticResource Lbl}" />
+                        <DockPanel Grid.Row="8" Grid.Column="1">
+                            <TextBlock DockPanel.Dock="Right" Text="vd 1,2 · trống = không dùng" Style="{StaticResource Hint}" />
+                            <TextBox Text="{Binding LightLines}" />
+                        </DockPanel>
+                        <TextBlock Grid.Row="9" Text="Chờ đèn sáng (ms)" Style="{StaticResource Lbl}" />
+                        <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding LightDelayMs}" />
+
+                        <TextBlock Grid.Row="10" Grid.ColumnSpan="2" Text="THƯ MỤC ẢNH (CHẠY THỬ KHÔNG CẦN CAMERA)" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Grid.Row="11" Text="Thư mục" Style="{StaticResource Lbl}" />
+                        <DockPanel Grid.Row="11" Grid.Column="1">
+                            <Button DockPanel.Dock="Right" Content="Chọn…" Margin="6,3,0,3" Click="OnBrowse" />
+                            <TextBox Text="{Binding Folder}" />
+                        </DockPanel>
+                        <TextBlock Grid.Row="12" Grid.ColumnSpan="2" Style="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Ảnh trong thư mục được lấy lần lượt mỗi lần trigger. Có labels.csv (file,OK/NG) thì dùng được cho So sánh phiên bản flow." />
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Chụp thử -->
+                <DockPanel Grid.Column="2">
+                    <Button DockPanel.Dock="Top" Content="Chụp thử (theo cấu hình đang sửa)" Click="OnTestGrab" Margin="0,0,0,8" />
+                    <TextBlock x:Name="GrabText" DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0" />
+                    <Border Background="#0B0D10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                        <Image x:Name="GrabImage" Stretch="Uniform" />
+                    </Border>
+                </DockPanel>
+            </Grid>
+
+            <!-- ================= PLC ================= -->
+            <ScrollViewer Visibility="{Binding IsChecked, ElementName=TabPlc, Converter={StaticResource BoolToVis}}" VerticalScrollBarVisibility="Auto">
+                <Grid x:Name="PlcForm" Margin="16,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <CheckBox Grid.ColumnSpan="3" IsChecked="{Binding Enabled}" FontWeight="SemiBold" Margin="0,0,0,8"
+                              Content="Dùng PLC ở chế độ AUTO (tắt = AUTO dùng trigger giả lập)" />
+
+                    <!-- Kết nối -->
+                    <StackPanel Grid.Row="1">
+                        <TextBlock Text="KẾT NỐI" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                            <TextBlock Text="IP" Style="{StaticResource Lbl}" /><TextBox Grid.Column="1" Text="{Binding Ip}" />
+                            <TextBlock Grid.Row="1" Text="Port" Style="{StaticResource Lbl}" /><TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Port}" />
+                            <TextBlock Grid.Row="2" Text="Unit ID" Style="{StaticResource Lbl}" /><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding UnitId}" />
+                            <TextBlock Grid.Row="3" Text="Chu kỳ đọc (ms)" Style="{StaticResource Lbl}" /><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PollMs}" />
+                            <TextBlock Grid.Row="4" Text="Timeout (ms)" Style="{StaticResource Lbl}" /><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding TimeoutMs}" />
+                        </Grid>
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Left" Content="Kiểm tra kết nối" Click="OnTestPlc" />
+                            <TextBlock x:Name="PlcTestText" Style="{StaticResource Hint}" />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Handshake chung -->
+                    <StackPanel Grid.Row="1" Grid.Column="2">
+                        <TextBlock Text="HANDSHAKE (THANH GHI D, -1 = KHÔNG DÙNG)" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="90" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                            <TextBlock Text="Trigger chung" Style="{StaticResource Lbl}" /><TextBox Grid.Column="1" Text="{Binding TriggerRegister}" />
+                            <TextBlock Grid.Column="2" Text="PLC ghi mã camera" Style="{StaticResource Hint}" />
+                            <TextBlock Grid.Row="1" Text="Mã chạy tất cả" Style="{StaticResource Lbl}" /><TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RunAllCode}" />
+                            <TextBlock Grid.Row="2" Text="Trạng thái" Style="{StaticResource Lbl}" /><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding StatusRegister}" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="1 bận · 2 xong · 3 lỗi" Style="{StaticResource Hint}" />
+                            <TextBlock Grid.Row="3" Text="Kết quả chu kỳ" Style="{StaticResource Lbl}" /><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding CycleResultRegister}" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="1 OK · 2 NG (mã chạy tất cả)" Style="{StaticResource Hint}" />
+                            <TextBlock Grid.Row="4" Text="Kết quả lần chạy" Style="{StaticResource Lbl}" /><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding LastResultRegister}" />
+                            <TextBlock Grid.Row="5" Text="Heartbeat" Style="{StaticResource Lbl}" /><TextBox Grid.Row="5" Grid.Column="1" Text="{Binding HeartbeatRegister}" />
+                            <TextBlock Grid.Row="5" Grid.Column="2" Text="PC tăng mỗi giây" Style="{StaticResource Hint}" />
+                            <CheckBox Grid.Row="6" Grid.ColumnSpan="3" IsChecked="{Binding PcClearTrigger}" Margin="0,6" Content="PC tự ghi 0 vào Trigger khi xong (bỏ chọn = chờ PLC tự xóa)" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Theo camera -->
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0">
+                        <TextBlock Text="THEO CAMERA" Style="{StaticResource SectionTitle}" />
+                        <DataGrid x:Name="ChannelGrid" ItemsSource="{Binding Channels}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="{StaticResource AppBrush}" RowBackground="{StaticResource AppBrush}"
+                                  Foreground="{StaticResource FgBrush}" BorderBrush="{StaticResource LineBrush}" HorizontalGridLinesBrush="{StaticResource LineBrush}">
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="{StaticResource Panel2Brush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                    <Setter Property="Padding" Value="8,5" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Padding" Value="6,3" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource FgBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.CellStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Camera" Binding="{Binding CameraId}" IsReadOnly="True" Width="90" />
+                                <DataGridTextColumn Header="Mã trên Trigger chung" Binding="{Binding TriggerCode}" Width="*" />
+                                <DataGridTextColumn Header="Trigger riêng (D)" Binding="{Binding TriggerRegister}" Width="*" />
+                                <DataGridTextColumn Header="Trạng thái riêng (D)" Binding="{Binding StatusRegister}" Width="*" />
+                                <DataGridTextColumn Header="Kết quả (D)" Binding="{Binding ResultRegister}" Width="*" />
+                                <DataGridTextColumn Header="Mã lỗi (D)" Binding="{Binding DefectRegister}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+
+                    <Border Grid.Row="3" Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12,10" CornerRadius="4" Background="{StaticResource Panel2Brush}">
+                        <TextBlock x:Name="HandshakeText" TextWrapping="Wrap" FontSize="12" LineHeight="19" />
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

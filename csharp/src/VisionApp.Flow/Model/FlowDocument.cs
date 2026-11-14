@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace VisionApp.Flow.Model
+{
+    /// <summary>Một flow của một camera trong một recipe. Lưu thành JSON.</summary>
+    public sealed class FlowDocument
+    {
+        public const int CurrentSchemaVersion = 1;
+
+        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+        public string Name { get; set; } = "";
+        public string CameraId { get; set; } = "";
+        public List<FlowNode> Nodes { get; set; } = new List<FlowNode>();
+        public List<FlowLink> Links { get; set; } = new List<FlowLink>();
+
+        public FlowNode Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
+
+        public FlowLink LinkInto(string nodeId, string portId) =>
+            Links.FirstOrDefault(l => l.ToNode == nodeId && l.ToPort == portId);
+    }
+
+    public sealed class FlowNode
+    {
+        public string Id { get; set; }
+        /// <summary>Khóa loại node trong <see cref="Nodes.NodeRegistry"/>, ví dụ "patmax".</summary>
+        public string Type { get; set; }
+        public string Name { get; set; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        /// <summary>Giá trị tham số dạng chuỗi (InvariantCulture).</summary>
+        public Dictionary<string, string> Params { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, ParamBinding> Bindings { get; set; } = new Dictionary<string, ParamBinding>();
+        /// <summary>Chỉ dùng cho node Điều kiện.</summary>
+        public List<ConditionRule> Rules { get; set; } = new List<ConditionRule>();
+        public JoinMode Join { get; set; } = JoinMode.And;
+        public bool Disabled { get; set; }
+        public bool Breakpoint { get; set; }
+    }
+
+    public sealed class FlowLink
+    {
+        public string Id { get; set; }
+        public string FromNode { get; set; }
+        public string FromPort { get; set; }
+        public string ToNode { get; set; }
+        public string ToPort { get; set; }
+    }
+
+    public enum BindingKind { Global, NodeOutput, Expression }
+
+    public sealed class ParamBinding
+    {
+        public BindingKind Kind { get; set; }
+        public string Global { get; set; }
+        public string Node { get; set; }
+        public string Port { get; set; }
+        public string Expression { get; set; }
+    }
+
+    public enum CompareOp { InRange, Equal, NotEqual, Greater, Less }
+    public enum JoinMode { And, Or }
+
+    public sealed class ConditionRule
+    {
+        /// <summary>Cổng vào A, B hoặc C.</summary>
+        public string Source { get; set; } = "A";
+        public CompareOp Op { get; set; } = CompareOp.Equal;
+        public string A { get; set; } = "0";
+        public string B { get; set; } = "";
+    }
+
+    public sealed class GlobalVariable
+    {
+        public string Name { get; set; }
+        public PortType Type { get; set; } = PortType.Number;
+        public string Value { get; set; }
+    }
+}

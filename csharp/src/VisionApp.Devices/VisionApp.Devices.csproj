@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Thiết bị sản xuất (port từ SmartInspection): camera Hikrobot MVS + PLC Modbus TCP.
+    - NModbus4.dll và MvCameraControl.Net.dll nằm trong csharp/lib (copy từ SmartInspection).
+    - MvCameraControl.Net.dll chỉ là lớp bọc .NET: máy chạy cần cài MVS runtime (MvCameraControl.dll gốc).
+    - Camera MVS trả ảnh VisionPro (CogImage8Grey) nên chỉ build khi có VisionPro.
+  -->
+  <PropertyGroup>
+    <RootNamespace>VisionApp.Devices</RootNamespace>
+    <AssemblyName>VisionApp.Devices</AssemblyName>
+    <LibDir>$(MSBuildThisFileDirectory)..\..\lib</LibDir>
+    <VisionProDir Condition="'$(VisionProDir)' == ''">C:\Program Files\Cognex\VisionPro\ReferencedAssemblies</VisionProDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />
+    <Reference Include="NModbus4"><HintPath>$(LibDir)\NModbus4.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('$(VisionProDir)\Cognex.VisionPro.dll') And Exists('$(LibDir)\MvCameraControl.Net.dll')">
+    <HasMvs>true</HasMvs>
+    <DefineConstants>$(DefineConstants);HAS_MVS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HasMvs)' == 'true'">
+    <Reference Include="MvCameraControl.Net"><HintPath>$(LibDir)\MvCameraControl.Net.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="Cognex.VisionPro"><HintPath>$(VisionProDir)\Cognex.VisionPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Core"><HintPath>$(VisionProDir)\Cognex.VisionPro.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+</Project>

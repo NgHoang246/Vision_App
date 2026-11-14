@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using VisionApp.Flow.Nodes.Simulated;
+
+namespace VisionApp.Flow.Nodes
+{
+    /// <summary>Danh sách loại node. Đăng ký node VisionPro thật bằng <see cref="Register"/> để thay node giả lập cùng Key.</summary>
+    public sealed class NodeRegistry
+    {
+        public static readonly string[] CategoryOrder =
+            { "Nguồn ảnh", "Xử lý ảnh", "Định vị", "Đo lường", "Phát hiện", "Nhận dạng", "Logic", "Kết quả & I/O", "Tương thích" };
+
+        private readonly Dictionary<string, NodeType> _types = new Dictionary<string, NodeType>(StringComparer.Ordinal);
+
+        public static NodeRegistry CreateSimulated()
+        {
+            var r = new NodeRegistry();
+            r.Register(new SimCameraNode());
+            r.Register(new ImageFileNode());
+            r.Register(new SimPatMaxNode());
+            r.Register(new SimFixtureNode());
+            r.Register(new SimCaliperNode());
+            r.Register(new SimBlobNode());
+            r.Register(new SimConvertNode());
+            r.Register(new SimFilterNode());
+            r.Register(new SimFindLineNode());
+            r.Register(new SimFindCircleNode());
+            r.Register(new SimHistogramNode());
+            r.Register(new SimIdNode());
+            r.Register(new SimOcrNode());
+            r.Register(new SimToolBlockNode());
+            r.Register(new ConditionNode());
+            r.Register(new SwitchNode());
+            r.Register(new ExpressionNode());
+            r.Register(new LimitNode());
+            r.Register(new VariableNode());
+            r.Register(new DistancePointPointNode());
+            r.Register(new DistancePointLineNode());
+            r.Register(new AngleLineLineNode());
+            r.Register(new ResultNode());
+            r.Register(new PublishNode());
+            r.Register(new SaveImageNode());
+            r.Register(new LogNode());
+            return r;
+        }
+
+        public void Register(NodeType type) => _types[type.Key] = type;
+
+        public NodeType Get(string key) =>
+            _types.TryGetValue(key, out var t) ? t : throw new KeyNotFoundException($"Không có loại node \"{key}\"");
+
+        public bool TryGet(string key, out NodeType type) => _types.TryGetValue(key, out type);
+
+        public IEnumerable<NodeType> All =>
+            _types.Values.OrderBy(t => Array.IndexOf(CategoryOrder, t.Category)).ThenBy(t => t.Label);
+    }
+}

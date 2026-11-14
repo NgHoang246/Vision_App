@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Node chạy tool VisionPro 9.0 thật. Chỉ build được trên máy có cài VisionPro (có giấy phép). -->
+  <PropertyGroup>
+    <RootNamespace>VisionApp.Flow.VisionPro</RootNamespace>
+    <AssemblyName>VisionApp.Flow.VisionPro</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <VisionProDir Condition="'$(VisionProDir)' == ''">C:\Program Files\Cognex\VisionPro\ReferencedAssemblies</VisionProDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VisionApp.Flow.Tests" />
+    <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Không copy DLL Cognex ra thư mục build: máy chạy app phải cài VisionPro runtime (DLL nằm trong GAC). -->
+    <Reference Include="Cognex.VisionPro"><HintPath>$(VisionProDir)\Cognex.VisionPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Core"><HintPath>$(VisionProDir)\Cognex.VisionPro.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ImageFile"><HintPath>$(VisionProDir)\Cognex.VisionPro.ImageFile.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PMAlign"><HintPath>$(VisionProDir)\Cognex.VisionPro.PMAlign.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PMAlign.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.PMAlign.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Blob"><HintPath>$(VisionProDir)\Cognex.VisionPro.Blob.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Blob.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.Blob.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Caliper"><HintPath>$(VisionProDir)\Cognex.VisionPro.Caliper.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.Caliper.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.Caliper.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.CalibFix"><HintPath>$(VisionProDir)\Cognex.VisionPro.CalibFix.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.CalibFix.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.CalibFix.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ImageProcessing"><HintPath>$(VisionProDir)\Cognex.VisionPro.ImageProcessing.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ImageProcessing.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ImageProcessing.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ID"><HintPath>$(VisionProDir)\Cognex.VisionPro.ID.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ID.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ID.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.OCRMax"><HintPath>$(VisionProDir)\Cognex.VisionPro.OCRMax.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.OCRMax.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.OCRMax.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ToolGroup"><HintPath>$(VisionProDir)\Cognex.VisionPro.ToolGroup.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ToolGroup.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ToolGroup.Controls.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

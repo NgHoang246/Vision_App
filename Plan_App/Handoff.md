@@ -1,0 +1,179 @@
+# Handoff — Vision App (cập nhật 2026-11-14)
+
+File này tóm tắt trạng thái dự án để bắt đầu session mới. Đọc kèm [Plan.md](Plan.md) (mục 10.11, 10.12) và [csharp/README.md](../csharp/README.md).
+
+## 1. Dự án là gì
+
+- **App desktop kiểm tra ngoại quan công nghiệp:** tối đa 4 camera mỗi trạm, mỗi camera có trigger riêng và trả OK/NG riêng về PLC.
+- **Gửi kết quả lên backend**, nơi Claude review kết quả.
+- **Ngôn ngữ giao diện:** VI / EN.
+- **Đăng nhập:** thẻ RFID (đầu đọc qua cổng COM), có đăng nhập bằng mật khẩu dự phòng.
+
+| Thư mục | Nội dung |
+|---|---|
+| `csharp/` | `VisionApp.sln`: app WPF .NET Framework 4.8 x64 (MVVM, CommunityToolkit.Mvvm, Nodify 6.0) |
+| `backend/` | Python FastAPI (venv `backend/.venv`); dev dùng SQLite + hàng đợi DB + Claude mock |
+| `Plan_App/` | `Plan.md`, `Wireframe_UI.md`, `Demo/` |
+| `SmartInspection/` | App cũ của người dùng; nguồn port camera MVS + PLC Modbus |
+
+### Project trong `csharp/src`
+
+| Project | Vai trò |
+|---|---|
+| `VisionApp.Flow` | Engine flow node, node giả lập, node logic/hình học, phiên bản flow, so sánh, runtime `CameraChannel` |
+| `VisionApp.Flow.VisionPro` | Node VisionPro 9.0 thật (cùng Key với node giả lập), `VisionProToolStore` (.vpp), đọc thư mục ảnh |
+| `VisionApp.Devices` | Camera Hikrobot MVS (`MvsCamera`), PLC Modbus TCP (`PlcService`), `devices.json` |
+| `VisionApp.Publishing` | Gửi kết quả lên backend |
+| `VisionApp.UI` | Shell, Run (S2), Setup › Flow, Duyệt (S8), Lịch sử (S9), Thống kê (S10), Cài đặt thiết bị |
+| `tests/VisionApp.Flow.Tests` | xunit, **74 test đạt** (máy có VisionPro chạy thêm test với tool Cognex thật) |
+
+## 2. Quyết định đã chốt (không hỏi lại)
+
+- **Nền tảng:** VisionPro 9.0 CR2 x64 có license, cài ở `C:\Program Files\Cognex\VisionPro`. App là WPF (không dùng Python UI vì không nhúng được editor VisionPro). Thao tác chuột + bàn phím, một màn hình, độ phân giải mỗi trạm khác nhau.
+- **Truyền thông:** PLC chỉ qua Ethernet, giao thức **Modbus TCP**. Ngoại vi chỉ gồm **camera MVS, PLC và đầu đọc RFID (COM)**.
+- **PLC không gửi mã sản phẩm**, app tự sinh `inspection_id`. **Cách đặt mã sản phẩm: người dùng tự quyết sau, KHÔNG hỏi lại.**
+- **Setup = flow editor dạng node** (giống cách làm của Hikrobot VisionMaster, nhưng giao diện riêng).
+- **Quyết định 2026-11-14 (thay quyết định 2026-11-13 về editor):** người dùng thấy phải mở editor Cognex để chỉnh là bất tiện → **cài đặt tool ngay trong app** (panel + vẽ ROI + Train PatMax), engine vẫn là Cognex. Editor gốc chỉ còn là nút "Nâng cao (editor VisionPro)…". Plan đã duyệt: `C:\Users\hnguy\.claude\plans\b-y-gi-1-l-curried-matsumoto.md`.
+- **Quyết định 2026-11-13:**
+  - Giữ giao diện node.
+  - **Phần app cần tối ưu là tích hợp camera và kiểm tra truyền thông** với PLC và ngoại vi.
+- **Phản hồi người dùng:** app còn **nhiều thao tác thừa**. Cần cắt bước quanh editor VisionPro: không để tham số trùng hoặc không có tác dụng, có mặc định hợp lý.
+- **Hướng dài hạn (2026-11-14):** người dùng muốn **bỏ hẳn VisionPro về lâu dài** và **chạy được khi không có VisionPro**. Hiện mọi trạm có license đầy đủ. Kế hoạch ở mục 6.2, **chưa được duyệt**.
+- **Không dùng FG003** (`E:\PROJECT2026\FG003`) trong dự án này: người dùng yêu cầu bỏ ra.
+
+## 3. Đã làm xong (đã thử trên app thật)
+
+- **Màn Run (S2):**
+  - Lưới camera, AUTO, chạy tất cả (F5), bộ đếm, log, Live, chạy từ file, trạng thái thiết bị.
+  - Nút "Thiết bị…" mở cài đặt camera / PLC.
+- **Flow editor:**
+  - Menu chuột phải trên node: chạy đến đây, breakpoint, tắt, mở editor VisionPro, đổi tên, nhân bản, xóa.
+  - Thả dây ra nền → menu tool hợp kiểu, chọn là tự thêm + nối.
+  - Liên kết 🔗 dạng biểu thức, xem trước giá trị khi gõ.
+  - Menu theme tối.
+- **Tool:**
+  - Kiểm tra giới hạn (Min/Max cho 4 giá trị).
+  - ToolBlock chấm như SmartInspection; input `Model` = tên recipe.
+- **Camera MVS + PLC Modbus** (port từ SmartInspection):
+  - Handshake: Trigger chung D100 (mã camera 1–4, 99 = chạy tất cả), Trạng thái D101 (1 bận / 2 xong / 3 lỗi), Kết quả chu kỳ D102.
+  - Mỗi camera: thanh ghi Kết quả 110 / 112 / … (1 OK / 2 NG / 3 lỗi) và Mã lỗi 111 / 113 / …; trigger riêng chạy song song.
+  - Heartbeat, tự kết nối lại.
+  - Đã chạy đầu–cuối với PLC giả; **chưa thử camera / PLC thật** (máy dev chưa cài MVS runtime).
+- **Sửa lỗi ROI / editor VisionPro (2026-11-13):**
+  - Editor nhận đúng ảnh / ROI / Pose đầu vào của node (`FlowEditorViewModel.InputsForEditor` → `VisionProToolStore.OpenEditor(..., inputs)`). Trước đó editor Fixture không có ảnh.
+  - Đóng editor thì lưu `.vpp` và flow tự chạy lại.
+  - Pose của Fixture không bắt buộc: không nối thì dùng phép biến đổi đặt trong editor; có nối mà thiếu Pose thì báo lỗi.
+- **Node mới "Ảnh từ file"** (`imagefile`):
+  - Chế độ một file hoặc thư mục lần lượt; nút "…" chọn đường dẫn (`ParamSpec.Browse`).
+  - Khung ảnh hiện ảnh đã đọc (`DisplayFrame`).
+  - Màn Run không chụp camera nếu flow chỉ dùng ảnh file (`ImageFileNode.NeedsCamera`).
+- **Engine:**
+  - Node VisionPro chọn chạy thật hay giả lập theo ảnh ở cổng vào (`VisionProNode.Execute`).
+  - Có `FlowEngine.InputsOf`.
+
+- **Panel cài đặt tool trong app (2026-11-14, đã thử trên app thật với Blob và PatMax):**
+  - Schema trung lập `VisionApp.Flow/Settings/ToolSettings.cs` (trường, ROI, thao tác); adapter Cognex ở `VisionApp.Flow.VisionPro/VisionProSettings.cs`. Backend OpenCV sau này chỉ cần adapter mới.
+  - Có adapter: PatMax (score, góc, co giãn, số kết quả, timeout, vùng tìm, vùng mẫu + Train), Blob, Caliper (mũi tên hướng tìm), Fixture (tên hệ tọa độ; gốc/góc khi không nối Pose), Histogram, Màu → xám, Mã vạch (bật loại mã, số mã), Tìm đường thẳng / tròn, vùng của Lọc và OCR. Chuỗi phép lọc, font OCR, ToolBlock vẫn dùng "Nâng cao…".
+  - Tool Cognex là nơi giữ tham số duy nhất. `ParamSpec.ToolOwned` đánh dấu tham số cũ; mở node lần đầu thì chuyển giá trị cũ vào tool, xóa khỏi JSON và ghi file đánh dấu `Tools/<CAM>_<node>.params-migrated` (khóa cũ còn sót trong flow chưa lưu không ghi đè nữa). Tham số đang 🔗 vẫn ghi đè lúc chạy. Tham số chưa từng có tác dụng (góc PatMax, phép lọc, số caliper, loại mã) chỉ bị bỏ, không áp vào tool.
+  - Khung ảnh `VisionImageView`: zoom con lăn, kéo nền để di chuyển, bấm đúp vừa khung; ROI kéo / đổi cỡ / xoay (Shift 15°), phím mũi tên dịch 1 px. Khung ảnh và panel phải kéo giãn được.
+  - Đổi tham số → sau 250 ms lưu `.vpp` + chạy lại flow (`FlowEditorViewModel.RerunNow`); panel giữ nguyên khi chạy lại.
+  - ROI và đồ họa kết quả đổi tọa độ qua `ICogImage.GetTransform`, nên đúng cả sau Fixture.
+  - `.vpp` lưu không kèm ảnh vào / kết quả (khoảng 5 KB thay vì 4,9 MB); PatMax giữ ảnh train.
+- **Cửa sổ chỉnh tool + vẽ kết quả (2026-11-14, đã thử trên app thật với PatMax, Blob, Fixture):**
+  - Bấm đúp node / menu "Chỉnh tool…" / nút "⤢ Mở cửa sổ chỉnh tool…" → `Views/ToolEditorWindow` (ảnh lớn, ROI, panel đầy đủ, bảng KẾT QUẢ TOOL, Chạy F5, ảnh trước/sau). Dùng chung InspectorViewModel với panel bên phải. Node chưa có panel (ToolBlock) thì bấm đúp mở editor VisionPro.
+  - Node thật vẽ kết quả + bảng chi tiết: PatMax (khung mẫu tại từng kết quả), Blob (viền từng blob), Caliper (vạch cạnh), Fixture (trục X/Y), Mã vạch (viền mã + chuỗi), Histogram, OCR; vẽ cả viền vùng tìm.
+  - Thêm tham số (mục "Nâng cao" trong panel): PatMax (tương phản, ngoài vùng, clutter, thuật toán chạy/train, bỏ qua cực tính), Blob (kiểu ngưỡng cố định / tương đối), Mã vạch (IDMax/IDQuick, timeout, kết quả một phần), Fixture (kéo gốc tọa độ trên ảnh).
+  - Chạy ngầm khi chỉnh tham số / lấy ảnh vào giữ nguyên ảnh (`FlowRun.HoldImage`), node "Ảnh từ file" chế độ thư mục không nhảy ảnh.
+  - **Nhiều ROI trong một node Mã vạch (2026-11-14, đã thử trên app thật với ảnh 3 mã QR):** nút "+ Thêm vùng", mỗi vùng có tên sửa được và nút ×. Danh sách vùng lưu trong tham số `regions` của flow JSON (`Settings/RegionList.cs`, tọa độ "."), nên đi theo phiên bản flow / Undo / Nhân bản. Node đọc lần lượt từng vùng (mỗi vùng 1 mã); cổng ra mới "Các mã (theo vùng)" (vùng không đọc được = chuỗi rỗng) và "Số mã đọc được"; OK khi mọi vùng đều đọc được. Xóa hết vùng → về một vùng của tool như cũ. Cổng ROI có vùng thật thì cổng đó thắng.
+  - CogIDTool: bật một mã 2D thì mọi loại mã khác phải tắt → panel tự tắt (bật QR tự tắt DataMatrix / mã 1D…).
+  - `csharp/global.json` ghim .NET SDK 8.0.428: máy có thêm SDK 9.0.321 cài thiếu workload, làm hỏng mọi lệnh build.
+  - Sửa 2026-11-14 (người dùng báo): đóng editor VisionPro gốc không còn nhảy ảnh (chạy lại bằng `RerunNow`); vùng chỉ bị khóa khi cổng ROI thật sự có vùng (dây `Fixture.roiEdge → roi` không còn khóa vùng); thêm tay nắm giữa cạnh để kéo dãn một chiều; Blob thêm kiểu ngưỡng "Tự động (động)" (mặc định của CogBlobTool mới).
+
+- **Giao diện app = bản sao của demo VisionMaster đã chốt (2026-11-14, người dùng yêu cầu "y hệt demo"):**
+  - Demo gốc: `Plan_App/Demo/visionmaster-ui.html`; ảnh tham khảo `Plan_App/Demo/VisionMaster_UI/`.
+  - Code ở `csharp/src/VisionApp.UI/Demo/` (port 1-1 từ JavaScript của demo). **Tool hoàn toàn GIẢ LẬP**; engine / VisionPro cũ không dùng ở màn này. Người dùng sẽ tự lên kế hoạch phần tool sau.
+    - `DemoCatalog`: 13 nhóm, khoảng 80 tool, tham số, kiểm tra kết quả, ROI mặc định, trợ giúp.
+    - `DemoModel`: giải pháp → luồng → module 1 cổng vào / 1 cổng ra; JSON `.vsol` / `.vflow`.
+    - `DemoFrame`: ảnh giả 1280×960, 20% khung có lỗi (lỗ nhỏ, QR bẩn, thiếu ký tự).
+    - `DemoSim`: kết quả giả của từng tool.
+    - `DemoFlowCanvas` + `DemoMinimap`: canvas tự vẽ, không dùng Nodify.
+    - `DemoImageView`: zoom, ROI chữ nhật / tròn, vẽ kết quả, X,Y + RGB.
+    - `DemoApp*.cs`: menu, thanh công cụ, hộp công cụ bung / ghim, tab luồng, tổng quan luồng, thanh luồng, vùng ảnh / kết quả, hộp tham số nổi, các cửa sổ (Biến toàn cục, Giao tiếp, Camera, Đèn, Trigger, Script, Cài đặt, Nhật ký, Trang chào, Vận hành, Cài đặt mô hình), hoàn tác / làm lại, khóa, chạy 1 lần / liên tục.
+    - `DemoSettings`: màu nhấn + trang chào lưu ở `%LOCALAPPDATA%\VisionApp\ui-settings.json`; màu nhấn áp ở `App.OnStartup` (đổi màu cần khởi động lại app).
+  - `MainWindow`: khung cửa sổ tự vẽ (WindowChrome, thanh menu kiêm thanh tiêu đề); cửa sổ con là lớp phủ trong cửa sổ chính như demo.
+  - Màn của bản trước (sản xuất / AUTO, Duyệt, Lịch sử, Thống kê) vẫn mở được qua **Hệ thống › Màn của bản trước**. FlowEditorView / Nodify cũ còn trong code nhưng không hiển thị.
+  - **Thử giao diện:** đặt biến môi trường `VISIONAPP_UI_TEST` = run / panel / fly / res / model / op / gv / comm / cam / set / hist / welcome, app sẽ tự mở sẵn trạng thái đó (giống `#hash` của demo).
+  - 74 test vẫn đạt. Mã UI trước khi đổi chỉ được sao lưu tạm ở scratchpad của session (thư mục dự án không có git).
+
+## 4. Lỗi / việc còn tồn
+
+| # | Mức | Vấn đề |
+|---|---|---|
+| 1 | **Cao** | `.vpp` lưu theo `CAM_nodeId`, **dùng chung giữa bản nháp, bản đang chạy và So sánh**. Sửa bản nháp là đổi luôn sản xuất. Cần tách theo phiên bản |
+| 2 | — | **Đã sửa 2026-11-14** (panel cài đặt tool, node không ghi đè tham số nữa) |
+| 3 | TB | `.vpp` không còn kèm ảnh (đã sửa). Còn: xóa node không xóa `.vpp` / file đánh dấu; node mới trùng id có thể nhận nhầm cấu hình cũ |
+| 6 | TB | Panel cài đặt: chưa có Undo (Ctrl+Z) cho thay đổi trong tool. Mới thử trên app thật với Blob và PatMax; Caliper, Fixture, Mã vạch, Tìm đường thẳng / tròn mới qua build và test đơn vị, cần ảnh thật để thử |
+| 4 | TB | Ba chấm PLC / Server / Claude trên thanh tiêu đề vẫn tĩnh |
+| 5 | Thấp | Chưa có node Vòng lặp và Nhóm; chưa ghi giá trị đo lên PLC; chưa thử RFID thật |
+
+**Bản nháp CAM4 của người dùng** (`%LOCALAPPDATA%\VisionApp\Flows\ABC-01\CAM4\draft.flow.json`):
+- Gồm 3 node: Ảnh từ file → Fixture → Mã vạch.
+- **Thiếu node Kết quả**, nên không kích hoạt được.
+- Dây `Fixture.roiEdge → ID.roi` thừa (Fixture VisionPro không xuất vùng này).
+- Fixture không có Pose nên không có tác dụng.
+- Thư mục ảnh `E:\ProjectVision\04. Vision\Vision` lẫn nhiều ảnh khác loại.
+- Đã báo người dùng; người dùng tự sửa flow.
+
+## 5. Môi trường và cách thử
+
+- **Build / test:**
+  - `cd csharp; dotnet build VisionApp.sln -p:Platform=x64`
+  - `dotnet test tests/VisionApp.Flow.Tests -p:Platform=x64`
+  - `csharp/nuget.config` xóa các nguồn NuGet: giữ nguyên file này.
+- **Dữ liệu app:** `%LOCALAPPDATA%\VisionApp` (Flows, Tools/*.vpp, devices.json, counters.json).
+  - Biến môi trường: `VISIONAPP_APPDATA` (thư mục khác), `VISIONAPP_DEVICES`, `VISIONAPP_SERVER`.
+- **Không động vào dữ liệu thật của người dùng khi test:**
+  - Backend thử chạy cổng **8765**: `VISIONAPP_DATA_DIR=<scratch>\bedata`, `.venv\Scripts\python.exe -m visionapp all --port 8765`, tài khoản `eng` / `123`.
+  - App thử: chép build vào thư mục tạm và đặt `VISIONAPP_APPDATA` ra thư mục tạm.
+  - `admin` / `123` chỉ dùng cho dev.
+- **Thử giao diện:** script PowerShell UI Automation (Click-At, Drag, chụp màn hình). PLC giả Modbus TCP viết bằng Python (FC3 / FC6 / FC16).
+- Thông tin cá nhân của người dùng (email) là riêng tư.
+
+## 6. Kế hoạch đang chờ duyệt
+
+### 6.1 Node theo VisionPro + màn "Kiểm tra thiết bị"
+(Người dùng muốn lên plan trước khi làm, chưa duyệt.)
+
+1. ~~Editor VisionPro là nơi cấu hình duy nhất~~ → đã thay bằng panel cài đặt trong app (2026-11-14, xem mục 3).
+2. **Tách `.vpp` theo phiên bản:** `Flows/<recipe>/<cam>/draft/tools`, `.../vN/tools`. Kích hoạt thì chép sang; không lưu ảnh vào `.vpp` (trừ ảnh train PatMax); xóa node thì xóa `.vpp`.
+3. **Màn "Kiểm tra thiết bị"** (cần quyền Kỹ sư):
+   - **Camera:** quét, Live + FPS, chỉnh Exposure/Gain, thử chụp N lần (thời gian, timeout), thử đèn.
+   - **PLC:** bảng theo dõi thanh ghi, ghi tay, thử handshake từng bước, nhật ký gói tin, thời gian phản hồi. Chỉ khi không ở AUTO và phải xác nhận.
+   - **RFID:** dữ liệu thô hex, quy tắc tách mã, thử đăng nhập.
+   - **Máy chủ:** ping, số kết quả chờ gửi.
+4. **Chấm trạng thái thật** trên thanh tiêu đề + nhật ký thiết bị ghi theo ngày.
+5. **Còn hỏi người dùng:**
+   - Bảng thanh ghi PLC ở trạm thật có giống SmartInspection không (D100…), địa chỉ Modbus bắt đầu từ 0 hay 1?
+   - Định dạng khung dữ liệu và baud của đầu đọc RFID.
+
+### 6.2 Thay dần VisionPro bằng OpenCV
+Bản đầy đủ: `C:\Users\hnguy\.claude\plans\shiny-cuddling-pillow.md`. Người dùng đã **từ chối gọi ExitPlanMode**, nên coi là **chưa duyệt**; cần hỏi lại trước khi làm.
+
+- **Nguyên tắc:** sản xuất chạy VisionPro cho tới khi từng tool OpenCV đạt chuẩn trên golden set ảnh thật.
+- **Các bước:**
+  - **Bước 0:** lõi ảnh trung lập `VisionApp.Imaging` (OpenCvSharp4, `VImage` bọc `Mat`); MVS trả `VImage`.
+  - **Bước 1:** chọn backend theo trạm / theo loại tool; cấu hình tool OpenCV lưu trong flow JSON; công cụ chuyển `.vpp` sang JSON.
+  - **Bước 2:** editor tool WPF bố cục giống VisionPro (Settings / Region / Graphics / Results, vẽ ROI).
+  - **Bước 3:** thay theo đợt:
+    - A: lọc, chuyển màu, Blob, Histogram, Fixture, ảnh / camera
+    - B: Caliper subpixel, Tìm đường thẳng/tròn
+    - C: Đọc mã (ZXing), OCR
+    - D: PatMax (shape matching, DLL C++) — rủi ro cao nhất
+    - E: AI phát hiện bất thường (ONNX)
+  - ToolBlock `.vpp` không thay được, phải dựng lại thành flow.
+- **Kiểm chứng:** mở rộng `FlowComparer` để đối chiếu hai backend (khớp OK/NG, sai lệch px, thời gian), cộng unit test bằng ảnh tổng hợp.
+- **Cần từ người dùng:** golden set ảnh có nhãn OK/NG cho từng camera; danh sách tool thực sự dùng trong sản xuất.
+
+### 6.3 Tham khảo đã đánh giá
+- Tài liệu "Cognex VisionPro: danh sách tool và cách thay thế bằng OpenCV" (claude.ai/artifact/8Xo9vTCBK1nif6UUxhV8hs).
+- Đánh giá: đáng tin để làm bản đồ tổng quan (tên hàm, thư viện đúng). Nhưng tài liệu viết cho VisionPro 9.5 / 9.8, không có số đo, ví dụ bằng Python. Các tool khó (PatMax, Caliper subpixel, OCV) là phần quyết định chất lượng.

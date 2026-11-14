@@ -1,0 +1,21 @@
+# Recipe sản phẩm ABC-01 (chi tiết kim loại, kiểm tra cạnh trái - CAM3 trong flow mẫu)
+# Thay đổi file này = thay đổi cách định tuyến/quyết định; commit kèm lý do (Plan.md mục 7).
+product_code: ABC-01
+version: "1"
+description: Chi tiết kim loại 12 mm, kiểm tra xước gờ trái và độ rộng
+
+routing:
+  enabled: true
+  margin_band: 0.2            # gửi Claude khi kết quả tầng nhanh sát ngưỡng (margin <= 0.2)
+  always_send_defects: []     # ví dụ: ["Móp"] để luôn gửi loại lỗi khó
+  send_all_ng: true           # giai đoạn đầu: mọi ca NG đều có ý kiến thứ hai
+  sample_rate: 0.02           # lấy mẫu 2% ca OK để phát hiện bỏ sót
+
+decision:
+  auto_accept_confidence: 0.85
+  ng_requires_human: true     # NG luôn cần người xác nhận trong giai đoạn chạy song song
+
+claude:
+  prompt_version: v001
+  roi: null                   # ví dụ {x: 300, y: 200, w: 1600, h: 1200} để chỉ gửi vùng cần kiểm tra
+  reference_images: []        # ví dụ - {path: ABC-01/ok_1.png, caption: "Mẫu OK, gờ trái sạch"}

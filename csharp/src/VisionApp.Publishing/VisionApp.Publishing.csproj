@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Gửi kết quả kiểm tra + ảnh lên backend Python (POST /api/inspections). Không phụ thuộc VisionPro hay UI. -->
+  <PropertyGroup>
+    <RootNamespace>VisionApp.Publishing</RootNamespace>
+    <AssemblyName>VisionApp.Publishing</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,193 @@
+<UserControl x:Class="VisionApp.UI.Views.ReviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:VisionApp.UI.ViewModels"
+             Focusable="True">
+    <UserControl.InputBindings>
+        <!-- Phím 1/2/3, ←/→ xử lý trong code-behind để không kích hoạt khi đang gõ ghi chú -->
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+    </UserControl.InputBindings>
+    <UserControl.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style x:Key="Kv" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,2,10,2" />
+        </Style>
+        <Style x:Key="DecisionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource AppBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Thanh trên -->
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,12,0">
+                        <Run Text="Đã duyệt trong phiên: " /><Run Text="{Binding DecidedToday, Mode=OneWay}" Foreground="{StaticResource FgBrush}" />
+                    </TextBlock>
+                    <Button Content="↻ Làm mới (F5)" Command="{Binding RefreshCommand}" />
+                </StackPanel>
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold">
+                    <Run Text="DUYỆT › " Foreground="{StaticResource MutedBrush}" FontWeight="Normal" /><Run Text="Hàng đợi (" /><Run Text="{Binding PendingCount, Mode=OneWay}" /><Run Text=")" />
+                </TextBlock>
+                <TextBlock Text="{Binding Message}" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource WarnBrush}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Danh sách ca -->
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="10,8" />
+                            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                            <Setter Property="BorderThickness" Value="0,0,0,1" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ReviewItem}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="{StaticResource WarnSoftBrush}" CornerRadius="3" Padding="6,1">
+                                        <TextBlock Text="{Binding Tag}" Foreground="{StaticResource WarnBrush}" FontSize="11" FontWeight="SemiBold" />
+                                    </Border>
+                                    <TextBlock FontWeight="SemiBold"><Run Text="{Binding CameraId, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="Normal" /></TextBlock>
+                                </DockPanel>
+                                <TextBlock Text="{Binding SubText}" Style="{StaticResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- Trạng thái rỗng / mất kết nối -->
+            <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Không có ca nào chờ duyệt" FontSize="18" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="12">
+                    <Run Text="Danh sách tự làm mới mỗi 5 giây · máy chủ " /><Run Text="{Binding ServerUrl, Mode=OneWay}" />
+                </TextBlock>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding IsOffline, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Không kết nối được máy chủ" FontSize="18" Foreground="{StaticResource NgBrush}" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center">
+                    <Run Text="Kiểm tra backend đang chạy tại " /><Run Text="{Binding ServerUrl, Mode=OneWay}" /><Run Text=". Kiểm tra trên dây chuyền không bị ảnh hưởng; danh sách tự tải lại khi có kết nối." />
+                </TextBlock>
+            </StackPanel>
+
+            <!-- Ảnh -->
+            <Grid Grid.Column="1" Margin="12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,6">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ImageNote}" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Selected.Id}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Border Grid.Row="1" Background="#0B0D10" CornerRadius="4">
+                    <Image Source="{Binding Image}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                </Border>
+            </Grid>
+
+            <!-- Kết quả + quyết định -->
+            <Border Grid.Column="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0"
+                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="TẦNG NHANH" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                    <TextBlock Text="Kết quả" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Selected.FastText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Row="1" Text="Độ sát ngưỡng" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Selected.MarginText}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                                    <TextBlock Grid.Row="2" Text="Vì sao gửi" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Selected.RouteText}" TextWrapping="Wrap" FontSize="12" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="CLAUDE" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                    <TextBlock Text="Kết quả" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Selected.ClaudeResult}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Row="1" Text="Tin cậy" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Selected.ClaudeConfidence}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                                    <TextBlock Grid.Row="2" Text="Lỗi thấy" Style="{StaticResource Kv}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Selected.ClaudeDefects}" TextWrapping="Wrap" FontSize="12" />
+                                </Grid>
+                                <TextBlock Text="{Binding Selected.ClaudeReason}" TextWrapping="Wrap" Margin="0,8,0,0" FontStyle="Italic" />
+                                <TextBlock Text="{Binding Selected.ClaudeMeta}" Style="{StaticResource Muted}" Margin="0,8,0,0" FontSize="10.5" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="QUYẾT ĐỊNH CỦA BẠN" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <Button Style="{StaticResource DecisionButton}" Background="{StaticResource OkBrush}" BorderBrush="{StaticResource OkBrush}"
+                                    Command="{Binding DecideOkCommand}" Content="1   OK" ToolTip="Phím 1" />
+                            <Button Grid.Column="2" Style="{StaticResource DecisionButton}" Background="{StaticResource NgBrush}" BorderBrush="{StaticResource NgBrush}"
+                                    Command="{Binding DecideNgCommand}" Content="2   NG" ToolTip="Phím 2" />
+                        </Grid>
+                        <Button Content="3   Bỏ qua (xem sau)" Command="{Binding SkipCommand}" Margin="0,8,0,0" ToolTip="Phím 3 — đưa ca xuống cuối danh sách" />
+
+                        <TextBlock Text="Loại lỗi (khi chọn NG)" Style="{StaticResource Kv}" Margin="0,12,0,4" />
+                        <ComboBox ItemsSource="{Binding DefectTypes}" SelectedItem="{Binding SelectedDefect}" />
+
+                        <TextBlock Text="Lý do ghi đè (bắt buộc khi quyết định ngược Claude / tầng nhanh)" Style="{StaticResource Kv}" Margin="0,12,0,4" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding OverrideReasons}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding}" GroupName="reason" Margin="0,2,12,2" Foreground="{StaticResource FgBrush}"
+                                                 Command="{Binding DataContext.ChooseReasonCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                 CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Ghi chú" Style="{StaticResource Kv}" Margin="0,8,0,4" />
+                        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Height="54" TextWrapping="Wrap" AcceptsReturn="False" VerticalContentAlignment="Top" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Phím tắt: 1 = OK · 2 = NG · 3 = Bỏ qua · ← → chuyển ca. Quyết định của bạn được lưu làm nhãn huấn luyện và ghi audit log." />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

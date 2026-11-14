@@ -1,0 +1,43 @@
+<Window x:Class="VisionApp.UI.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Đăng nhập · Vision App" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource PanelBrush}" FontFamily="{StaticResource UiFont}" FontSize="13">
+    <StackPanel Margin="24,20">
+        <TextBlock Text="VISION APP" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" />
+        <TextBlock x:Name="StationText" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,0" FontSize="12" />
+        <TextBlock x:Name="NeedText" Foreground="{StaticResource WarnBrush}" HorizontalAlignment="Center" Margin="0,10,0,0" TextWrapping="Wrap" TextAlignment="Center" />
+
+        <Border Margin="0,16,0,0" Padding="16" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line2Brush}" Background="{StaticResource Panel2Brush}">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="▭  )))" FontSize="34" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                <TextBlock Text="QUẸT THẺ ĐỂ ĐĂNG NHẬP" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                <TextBlock x:Name="RfidText" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource NgBrush}" TextWrapping="Wrap" Margin="0,10,0,0" HorizontalAlignment="Center" TextAlignment="Center" />
+
+        <Expander Header="Dùng mật khẩu" Margin="0,12,0,0" Foreground="{StaticResource FgBrush}" x:Name="PasswordExpander">
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="Tên đăng nhập" Style="{StaticResource Muted}" />
+                <TextBox x:Name="UserBox" Margin="0,4,0,8" />
+                <TextBlock Text="Mật khẩu" Style="{StaticResource Muted}" />
+                <PasswordBox x:Name="PassBox" Margin="0,4,0,8" Height="26" Background="{StaticResource AppBrush}" Foreground="{StaticResource FgBrush}"
+                             BorderBrush="{StaticResource Line2Brush}" CaretBrush="{StaticResource FgBrush}" VerticalContentAlignment="Center" />
+                <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" Click="OnPasswordLogin" IsDefault="True" />
+            </StackPanel>
+        </Expander>
+        <Expander Header="Nhập mã thẻ bằng tay (đầu đọc hỏng / thử nghiệm)" Margin="0,8,0,0" Foreground="{StaticResource FgBrush}">
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Content="Đăng nhập" Margin="6,0,0,0" Click="OnManualCard" />
+                <TextBox x:Name="CardBox" />
+            </DockPanel>
+        </Expander>
+
+        <DockPanel Margin="0,18,0,0">
+            <Button DockPanel.Dock="Right" Content="Đóng" IsCancel="True" Width="80" />
+            <TextBlock x:Name="ServerText" Style="{StaticResource Muted}" VerticalAlignment="Center" FontSize="11" />
+        </DockPanel>
+    </StackPanel>
+</Window>

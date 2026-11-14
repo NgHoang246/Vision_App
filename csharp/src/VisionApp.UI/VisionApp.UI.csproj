@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>VisionApp.UI</RootNamespace>
+    <AssemblyName>VisionApp</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <!-- Canvas node. Kiểm tra bản mới nhất còn hỗ trợ .NET Framework 4.7.2+ trước khi nâng version. -->
+    <PackageReference Include="Nodify" Version="6.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />
+    <ProjectReference Include="..\VisionApp.Publishing\VisionApp.Publishing.csproj" />
+    <ProjectReference Include="..\VisionApp.Devices\VisionApp.Devices.csproj" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <!-- Có VisionPro thì dùng node thật; không có thì app chạy với node giả lập -->
+  <PropertyGroup Condition="Exists('C:\Program Files\Cognex\VisionPro\ReferencedAssemblies\Cognex.VisionPro.dll')">
+    <HasVisionPro>true</HasVisionPro>
+    <DefineConstants>$(DefineConstants);HAS_VISIONPRO</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HasVisionPro)' == 'true'">
+    <ProjectReference Include="..\VisionApp.Flow.VisionPro\VisionApp.Flow.VisionPro.csproj" />
+  </ItemGroup>
+</Project>
