@@ -103,7 +103,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - `MainWindow`: khung cửa sổ tự vẽ (WindowChrome, thanh menu kiêm thanh tiêu đề); cửa sổ con là lớp phủ trong cửa sổ chính như demo.
   - Màn của bản trước (sản xuất / AUTO, Duyệt, Lịch sử, Thống kê) vẫn mở được qua **Hệ thống › Màn của bản trước**. FlowEditorView / Nodify cũ còn trong code nhưng không hiển thị.
   - **Thử giao diện:** đặt biến môi trường `VISIONAPP_UI_TEST` = run / panel / fly / res / model / op / gv / comm / cam / set / hist / welcome, app sẽ tự mở sẵn trạng thái đó (giống `#hash` của demo).
-  - 74 test vẫn đạt. Mã UI trước khi đổi chỉ được sao lưu tạm ở scratchpad của session (thư mục dự án không có git).
+  - 74 test vẫn đạt. Mã UI trước khi đổi nằm ở nhánh git `ui-truoc-visionmaster` (chỉ thay thư mục VisionApp.UI, dùng để tra cứu).
 
 ## 4. Lỗi / việc còn tồn
 
@@ -126,6 +126,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 
 ## 5. Môi trường và cách thử
 
+- **Git (2026-11-14):** repo ở `E:\ProjectVision\Vision_App`, nhánh `main`. Không đưa vào git: bin/obj/.vs, `backend/.venv`, `backend/data` (DB + ảnh thật). Chưa có remote.
 - **Build / test:**
   - `cd csharp; dotnet build VisionApp.sln -p:Platform=x64`
   - `dotnet test tests/VisionApp.Flow.Tests -p:Platform=x64`
