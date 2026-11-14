@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using VisionApp.UI.Demo.Bridge;
 using static VisionApp.UI.Demo.DemoUi;
 using WCanvas = System.Windows.Controls.Canvas;
 
@@ -103,10 +104,13 @@ namespace VisionApp.UI.Demo
             };
             _pnl = P;
             Select(n);
+            var real = IsRealModule(n); // module có engine thật: hộp đọc / ghi thẳng vào tool
 
             // ---- Tham số cơ bản ----
-            var basic = new StackPanel();
-            if (DemoCatalog.IsImgTool(n.K))
+            var basic = new StackPanel(); var run = new StackPanel(); var res = new StackPanel();
+            FrameworkElement realModel = null;
+            if (real) realModel = BuildRealPanel(n, basic, run, res);
+            else if (DemoCatalog.IsImgTool(n.K))
             {
                 basic.Children.Add(Section("Ảnh đầu vào"));
                 var up = UpstreamImg(n);
@@ -145,12 +149,12 @@ namespace VisionApp.UI.Demo
                     basic.Children.Add(Row("ROI hiện tại", P.RoiText));
                 }
             }
-            foreach (var f in p.Basic ?? new DField[0]) basic.Children.Add(Field(f, n));
+            if (!real) foreach (var f in p.Basic ?? new DField[0]) basic.Children.Add(Field(f, n));
             if (basic.Children.Count == 0) basic.Children.Add(Empty("Công cụ này không có tham số cơ bản."));
 
             // ---- Mô hình đặc trưng ----
-            FrameworkElement model = null;
-            if (DemoCatalog.HasModel(n.K))
+            FrameworkElement model = realModel;
+            if (!real && DemoCatalog.HasModel(n.K))
             {
                 P.TplRows = new ContentControl();
                 var list = new Border
@@ -170,14 +174,15 @@ namespace VisionApp.UI.Demo
             }
 
             // ---- Tham số chạy ----
-            var run = new StackPanel();
-            foreach (var f in p.Run ?? new DField[0]) run.Children.Add(Field(f, n));
-            foreach (var f in DemoCatalog.DefRun) run.Children.Add(Field(f, n));
+            if (!real)
+            {
+                foreach (var f in p.Run ?? new DField[0]) run.Children.Add(Field(f, n));
+                foreach (var f in DemoCatalog.DefRun) run.Children.Add(Field(f, n));
+            }
 
             // ---- Kết quả ----
-            var res = new StackPanel();
             var cks = DemoCatalog.ChecksOf(n.K);
-            if (cks.Length > 0)
+            if (!real && cks.Length > 0)
             {
                 res.Children.Add(Section("Kiểm tra kết quả"));
                 foreach (var ck in cks)
@@ -237,6 +242,11 @@ namespace VisionApp.UI.Demo
             exec.Margin = new Thickness(8, 0, 0, 0);
             var okb = Btn("Xác nhận", () => ClosePanel(true), primary: true); okb.Margin = new Thickness(8, 0, 0, 0);
             var btns = HStack(cont, exec, okb);
+            if (real && W.Vm.Registry.TryGet(ToolMap.EngineType(n), out var et) && et.HasVisionProEditor)
+            {
+                var adv = Btn("Nâng cao…", RealAdvanced, small: true); adv.ToolTip = "Mở editor VisionPro gốc (tham số chưa có trong hộp)"; adv.Margin = new Thickness(0, 0, 8, 0);
+                btns.Children.Insert(0, adv);
+            }
             var foot = new DockPanel { Margin = new Thickness(12, 0, 12, 0) };
             DockPanel.SetDock(btns, Dock.Right); foot.Children.Add(btns); foot.Children.Add(P.Msg);
             var footB = new Border { Height = 44, Background = Panel2, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
@@ -281,7 +291,7 @@ namespace VisionApp.UI.Demo
                 if (Running || _pnl != P) return;
                 Frame = DemoFrame.NewFrame(true);
                 foreach (var m in Sol.F.Nodes) { m.Res = null; m.St = DStatus.Idle; }
-                var r = RunModule(P.N); RenderPanelRes();
+                var r = RunModule(P.N, advance: true); RenderPanelRes();
                 P.Msg.Inlines.Clear(); P.Msg.Inlines.Add($"Khung #{Frame.No}: ");
                 P.Msg.Inlines.Add(new System.Windows.Documents.Run(r.Ok ? "OK" : "NG") { Foreground = r.Ok ? Ok : Ng }); P.Msg.Inlines.Add($" · {r.Ms:0.00} ms");
                 View.Redraw(); UpdStatus();
@@ -342,6 +352,7 @@ namespace VisionApp.UI.Demo
         {
             var P = _pnl; if (P == null) return;
             P.Cont?.Stop();
+            CloseReal(apply);
             if (apply == true)
             {
                 var after = (Roi: P.N.Roi, Mode: P.N.RoiMode, Checks: P.N.Checks, Disp: P.N.Disp, Params: P.N.Params);

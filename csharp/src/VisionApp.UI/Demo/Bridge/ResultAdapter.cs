@@ -22,7 +22,9 @@ namespace VisionApp.UI.Demo.Bridge
             if (r == null) { d.Ok = false; d.Rows.Add(new DRow(StatusLabel, "Chưa chạy", false)); return d; }
             var placeholder = FlowEngine.IsPlaceholder(node);
             d.Ok = r.Status == NodeStatus.Ok || r.Status == NodeStatus.Skipped || r.Status == NodeStatus.Disabled || placeholder;
-            d.Rows.Add(new DRow(StatusLabel, placeholder ? "Giả lập (chưa có engine)" : StatusText(r.Status), placeholder ? (bool?)null : d.Ok));
+            // Bảng kết quả tự hiện dòng "Trạng thái module" từ Ok; ở đây chỉ thêm khi cần nói rõ (giả lập / lỗi / bỏ qua)
+            if (placeholder) d.Rows.Add(new DRow("Engine", "Giả lập (chưa có engine thật, không tính OK/NG)"));
+            else if (r.Status != NodeStatus.Ok && r.Status != NodeStatus.Ng) d.Rows.Add(new DRow("Tình trạng", StatusText(r.Status), r.Status == NodeStatus.Error ? false : (bool?)null));
             if (!string.IsNullOrWhiteSpace(r.Summary)) d.Rows.Add(new DRow("Tóm tắt", r.Summary));
 
             if (reg.TryGet(node.Type, out var type))

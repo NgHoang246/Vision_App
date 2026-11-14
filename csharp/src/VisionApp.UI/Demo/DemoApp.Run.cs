@@ -143,14 +143,14 @@ namespace VisionApp.UI.Demo
         public void StopRun() { if (!Cont) return; Cont = false; UpdRunUI(); }
 
         /// <summary>Thực thi một module (và các module phía trước) bằng engine trên đúng ảnh đang xem.</summary>
-        public DResult RunModule(DNode n)
+        public DResult RunModule(DNode n, bool advance = false)
         {
             var fl = Sol.F; var reg = W.Vm.Registry; var engine = W.Vm.FlowEngine;
             Flow.Model.FlowDocument doc;
             try { doc = Bridge.ToDocument(fl); Bridge.Docs[fl.Id] = doc; }
             catch (Exception ex) { Toast("Không dựng được luồng: " + ex.Message); return n.Res; }
-            var run = engine.Start(doc, Eng.NextTestFrame(false), n.Id);
-            run.HoldImage = true;
+            var run = engine.Start(doc, Eng.NextTestFrame(advance), n.Id);
+            run.HoldImage = !advance; // Thực thi: giữ ảnh đang xem; Tiếp tục: sang ảnh kế
             while (!run.IsDone)
             {
                 var id = run.NextNodeId; var r = engine.Step(run); var m = fl.Node(id);

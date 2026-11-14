@@ -217,7 +217,6 @@ namespace VisionApp.UI.Demo
                 if (v.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { Toast("Tên có ký tự không dùng được trong tên thư mục"); return; }
                 if (!string.Equals(v, Recipe, StringComparison.OrdinalIgnoreCase) && Flow.Vm.RecipeStore.Recipes(Bridge.Store.Root).Contains(v, StringComparer.OrdinalIgnoreCase))
                 { Toast($"Đã có giải pháp \"{v}\" – chọn tên khác hoặc mở giải pháp đó"); return; }
-                if (!string.Equals(v, Recipe, StringComparison.OrdinalIgnoreCase)) Bridge.Docs.Clear(); // lưu sang recipe mới: không trộn bản lưu cũ
                 Recipe = v; SaveRecipe();
             });
         }

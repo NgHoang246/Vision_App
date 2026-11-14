@@ -38,31 +38,37 @@ namespace VisionApp.UI.Demo.Bridge
 
         // ---------------- DFlow → FlowDocument ----------------
 
+        /// <summary>
+        /// Đồng bộ luồng trên màn vào FlowDocument của luồng — cập nhật tại chỗ (giữ nguyên đối tượng FlowNode khi loại không đổi),
+        /// để hộp tham số / ToolSettings đang mở luôn ghi vào đúng node. Tham số engine, lựa chọn đầu vào, kiểm tra kết quả giữ nguyên.
+        /// </summary>
         public FlowDocument ToDocument(DFlow fl)
         {
-            Docs.TryGetValue(fl.Id, out var prev);
-            var doc = new FlowDocument { Name = fl.Name, CameraId = fl.Id, ToolDir = prev?.ToolDir ?? (Recipe != null ? Store.ToolDir(Recipe, fl.Id, null) : null) };
+            if (!Docs.TryGetValue(fl.Id, out var doc))
+            {
+                doc = new FlowDocument { CameraId = fl.Id, ToolDir = Recipe != null ? Store.ToolDir(Recipe, fl.Id, null) : null };
+                Docs[fl.Id] = doc;
+            }
+            doc.Name = fl.Name;
             doc.Ui["enabled"] = fl.Enabled ? "1" : "0";
             doc.Ui["stopOnNg"] = fl.StopOnNG ? "1" : "0";
             doc.Ui["interval"] = fl.Interval.ToString(CultureInfo.InvariantCulture);
+            var nodes = new List<FlowNode>();
             foreach (var n in fl.Nodes)
             {
                 var type = ToolMap.EngineType(n);
-                var old = prev?.Find(n.Id);
-                FlowNode fn;
-                if (old != null && old.Type == type)
-                {
-                    fn = FlowSerializer.FromJson(FlowSerializer.ToJson(new FlowDocument { Nodes = { old } })).Nodes[0]; // giữ tham số engine
-                }
-                else fn = Registry.TryGet(type, out _) ? SampleFlows.NewNode(Registry, type, n.Id, 0, 0) : new FlowNode { Id = n.Id, Type = type };
-                fn.Id = n.Id; fn.Name = n.Name; fn.X = n.X; fn.Y = n.Y; fn.Disabled = !n.Enabled;
+                var fn = doc.Find(n.Id);
+                if (fn == null || fn.Type != type)
+                    fn = Registry.TryGet(type, out _) ? SampleFlows.NewNode(Registry, type, n.Id, 0, 0) : new FlowNode { Id = n.Id, Type = type };
+                fn.Name = n.Name; fn.X = n.X; fn.Y = n.Y; fn.Disabled = !n.Enabled;
                 ApplySource(n, fn);
                 fn.Params[MetaKey] = JsonConvert.SerializeObject(n, Js);
-                doc.Nodes.Add(fn);
+                nodes.Add(fn);
             }
+            doc.Nodes.Clear(); doc.Nodes.AddRange(nodes);
+            doc.Sequence.Clear();
             foreach (var e in fl.Edges) doc.Sequence.Add(new FlowEdge { From = e.From, To = e.To });
-            // Dây dữ liệu: giữ lựa chọn cũ nếu còn hợp lệ, còn lại tự nối từ module phía trên
-            if (prev != null) doc.Links.AddRange(prev.Links.Select(l => new FlowLink { Id = l.Id, FromNode = l.FromNode, FromPort = l.FromPort, ToNode = l.ToNode, ToPort = l.ToPort }));
+            // Dây dữ liệu: giữ lựa chọn còn hợp lệ, còn lại tự nối từ module phía trên
             VmFlow.AutoLinkAll(doc, Registry);
             return doc;
         }
@@ -153,7 +159,22 @@ namespace VisionApp.UI.Demo.Bridge
         public List<string> SaveRecipe(string recipe, IEnumerable<DFlow> flows)
         {
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (!string.Equals(Recipe, recipe, StringComparison.OrdinalIgnoreCase)) { Recipe = recipe; foreach (var d in Docs.Values) d.ToolDir = null; }
+            if (!string.Equals(Recipe, recipe, StringComparison.OrdinalIgnoreCase))
+            {
+                // Lưu sang recipe khác: chép cấu hình tool của từng luồng sang thư mục bản nháp của recipe mới
+                foreach (var kv in Docs)
+                {
+                    var to = Store.ToolDir(recipe, kv.Key, null);
+                    var from = kv.Value.ToolDir;
+                    if (!string.IsNullOrEmpty(from) && System.IO.Directory.Exists(from))
+                    {
+                        System.IO.Directory.CreateDirectory(to);
+                        foreach (var f in System.IO.Directory.EnumerateFiles(from)) System.IO.File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
+                    }
+                    kv.Value.ToolDir = to;
+                }
+                Recipe = recipe;
+            }
             foreach (var fl in flows)
             {
                 var doc = ToDocument(fl);

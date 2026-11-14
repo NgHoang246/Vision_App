@@ -95,7 +95,7 @@ namespace VisionApp.UI.Demo
                 OnZoom = s => _imgZoom.Text = Math.Round(s * 100) + "%",
                 OnTool = (t, sh) => { foreach (var kv in _toolBtns) kv.Value.IsChecked = t == "roi" ? kv.Key == (sh == "circle" ? "roic" : "roi") : kv.Key == t; },
                 OnRoi = UpdPanelRoi,
-                OnRoiDone = (n, old) => { var cur = n.Roi; n.Roi = old; PushUndo(); n.Roi = cur; UpdPanelRoi(); },
+                OnRoiDone = (n, old) => { if (RealRoiDone(n)) return; var cur = n.Roi; n.Roi = old; PushUndo(); n.Roi = cur; UpdPanelRoi(); },
             };
             wrap.Children.Add(View);
             var res = Txt($"{DemoFrame.W} * {DemoFrame.H}", 12, Hex("#DDDDDD")); res.HorizontalAlignment = HorizontalAlignment.Right; res.VerticalAlignment = VerticalAlignment.Top; res.Margin = new Thickness(0, 6, 8, 0); res.IsHitTestVisible = false;
@@ -131,6 +131,7 @@ namespace VisionApp.UI.Demo
         private IDRoiHolder MainRoiNode()
         {
             var n = _pnl?.N ?? Sel;
+            if (n != null && _real != null && _real.N == n && _real.Region != null && !_real.Region.FromPort) return new NodeRoi(n); // vùng của tool thật
             return n != null && DemoCatalog.RoiKinds.Contains(n.K) ? new NodeRoi(n) : null;
         }
 
