@@ -52,7 +52,7 @@ namespace VisionApp.UI.Demo
             if (Auto)
             {
                 Prod.Stop();
-                Log("Dừng AUTO");
+                Log("Dừng sản xuất");
                 UpdRunUI(); UpdDeviceStatus();
                 return;
             }
@@ -60,14 +60,14 @@ namespace VisionApp.UI.Demo
             if (!Views.LoginWindow.Ensure(W, "operator", "Chạy sản xuất cần đăng nhập.")) return;
             if (AppServices.Plc == null || !AppServices.Plc.IsEnabled)
             {
-                Toast("Chưa bật PLC – mở Giao tiếp để cấu hình (Vận hành › Trigger tay vẫn thử được)");
+                Toast("Chưa bật PLC – mở Giao tiếp để cấu hình (nút Chạy một lần vẫn thử được)");
                 return;
             }
             if (!LoadProduction()) return;
             StopRun();
             try { Prod.Start(); }
             catch (Exception ex) { Toast(ex.Message); return; }
-            Log($"Vào AUTO · {Recipe} · lắng nghe trigger PLC {AppServices.Devices.Plc.Ip}:{AppServices.Devices.Plc.Port}");
+            Log($"Bắt đầu sản xuất · {Recipe} · chờ trigger PLC {AppServices.Devices.Plc.Ip}:{AppServices.Devices.Plc.Port}");
             foreach (var ch in Prod.Channels)
                 Log($"  {ch.CameraId}: " + string.Join(", ", ch.Flows.Select(f => $"{f.Name} v{f.Version.Version}")));
             foreach (var n in Prod.Notes) Log("  bỏ qua " + n);
@@ -78,8 +78,8 @@ namespace VisionApp.UI.Demo
         private void OnActivated(Flow.Versioning.FlowVersionInfo info, DFlow f)
         {
             if (!Auto || info == null) return;
-            if (info.Apply == "now") { Prod.Load(Recipe); Log($"AUTO: {f.Name} chạy v{info.Version} từ trigger kế tiếp"); }
-            else Log($"AUTO: {f.Name} v{info.Version} sẽ áp dụng khi bật lại AUTO (đổi ca)");
+            if (info.Apply == "now") { Prod.Load(Recipe); Log($"Sản xuất: {f.Name} chạy v{info.Version} từ trigger kế tiếp"); }
+            else Log($"Sản xuất: {f.Name} v{info.Version} áp dụng khi chạy lại (đổi ca)");
         }
 
         /// <summary>Trigger tay một camera (hoặc mọi camera) — thử kênh sản xuất khi chưa có PLC.</summary>
@@ -101,7 +101,11 @@ namespace VisionApp.UI.Demo
                 (r.Runs.Count > 0 ? " · " + string.Join(", ", r.Runs.Select(x => $"{x.FlowName} v{x.Version} {V(x.Verdict)}")) : "") +
                 (r.Error != null ? " · " + r.Error : ""), r.Verdict == FlowVerdict.Ok);
             if (r.Source == "plc")
-                CommLog("TX", "PLC", $"{r.CameraId} kết quả {(r.Verdict == FlowVerdict.Ok ? 1 : r.Verdict == FlowVerdict.Ng ? 2 : 3)} ({V(r.Verdict)})");
+            {
+                var pcfg = AppServices.Devices.Plc; var pch = pcfg.Channel(r.CameraId);
+                CommLog("RX", "PLC", pch.TriggerRegister >= 0 ? $"D{pch.TriggerRegister} ≠ 0 → trigger {r.CameraId}" : $"D{pcfg.TriggerRegister} = {pch.TriggerCode} → trigger {r.CameraId}");
+                CommLog("TX", "PLC", $"D{pch.ResultRegister} = {(r.Verdict == FlowVerdict.Ok ? 1 : r.Verdict == FlowVerdict.Ng ? 2 : 3)} ({r.CameraId} {V(r.Verdict)})");
+            }
 
             var reg = W.Vm.Registry; var shown = false;
             foreach (var fr in r.Runs.Where(x => x.Run != null))
@@ -193,34 +197,35 @@ namespace VisionApp.UI.Demo
             _sbDevices.Children.Add(si);
         }
 
-        // ---------------- giao diện vận hành ----------------
+        // ---------------- giao diện vận hành (bố cục demo / VisionMaster Operation Interface) ----------------
+
+        /// <summary>Dừng sản xuất (nút Dừng của màn Vận hành).</summary>
+        private void StopAuto() { if (Auto) ToggleAuto(); }
 
         private void OpWin()
         {
-            if (Recipe != null && (Prod.Channels.Count == 0 || Prod.Recipe != Recipe)) { Prod.Load(Recipe); }
+            if (Recipe != null && (Prod.Channels.Count == 0 || Prod.Recipe != Recipe)) Prod.Load(Recipe);
             var view = new DemoImageView { GetOverlays = () => Sol.F.Nodes.SelectMany(NodeOv), GetRoiNode = () => null };
-            var big = new Border { Height = 130, CornerRadius = new CornerRadius(3), Background = Hex("#3A3A3E") };
-            var bigT = new TextBlock { Text = "—", FontSize = 52, FontWeight = FontWeights.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var bigS = Txt("", 12, Hex("#EEEEEE")); bigS.HorizontalAlignment = HorizontalAlignment.Center; bigS.Margin = new Thickness(0, 0, 0, 8);
-            var bigD = new DockPanel(); DockPanel.SetDock(bigS, Dock.Bottom); bigD.Children.Add(bigS); bigD.Children.Add(bigT);
-            big.Child = bigD;
+            var big = new Border { Height = 150, CornerRadius = new CornerRadius(3), Background = Hex("#3A3A3E") };
+            var bigT = new TextBlock { Text = "—", FontSize = 56, FontWeight = FontWeights.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            big.Child = bigT;
             TextBlock StatVal() => new TextBlock { FontSize = 20, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
             var tT = StatVal(); var tP = StatVal(); var tO = StatVal(); var tN = StatVal();
             Border Stat(string l, TextBlock v, Brush c = null) => new Border { Background = Hex("#2A2A2D"), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 8, 8), Child = VStack(Txt(l, 12, c ?? Fg), v) };
             var stats = new UniformGrid { Columns = 2 };
             stats.Children.Add(Stat("Tổng", tT)); stats.Children.Add(Stat("Tỷ lệ OK", tP)); stats.Children.Add(Stat("OK", tO, Ok)); stats.Children.Add(Stat("NG", tN, Ng));
-            var chans = new ContentControl();
-            var plcText = Txt("", 12, Muted, wrap: true);
-            Button BigBtn(string ic, string label, Action a)
+            var vars = new ContentControl();
+            var ms = Txt("", 12, Muted, wrap: true);
+            Button BigBtn(string ic, string tip, Action a)
             {
-                var b = new Button { Height = 84, Background = Hex("#2F2F33"), BorderBrush = Line2, Margin = new Thickness(0, 0, 12, 0), Content = VStack(Icon(ic, 36, Hex("#DDDDDD"), ic != "playLoop"), Txt(label, 12, Hex("#DDDDDD"))) };
-                foreach (FrameworkElement c in ((StackPanel)b.Content).Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+                var b = new Button { ToolTip = tip, Height = 96, Background = Hex("#2F2F33"), BorderBrush = Line2, Margin = new Thickness(0, 0, 12, 0), Content = Icon(ic, 44, Hex("#DDDDDD"), ic != "playLoop") };
                 b.Click += (_, __) => a(); return b;
             }
-            var bAuto = BigBtn("plc", "AUTO (trigger PLC)", ToggleAuto);
-            var btns = new UniformGrid { Columns = 2 };
-            btns.Children.Add(bAuto);
-            btns.Children.Add(BigBtn("play", "Trigger tay mọi camera", () => { if (Auto) { Toast("Đang AUTO – trigger do PLC gửi"); return; } ManualTrigger(null); }));
+            var bLoop = BigBtn("playLoop", "Chạy liên tục: sản xuất theo trigger PLC", () => { if (!Auto) ToggleAuto(); });
+            var btns = new UniformGrid { Columns = 3 };
+            btns.Children.Add(BigBtn("play", "Chạy một lần: trigger tay mọi camera", () => { if (Auto) { Toast("Đang chạy liên tục – trigger do PLC gửi"); return; } ManualTrigger(null); }));
+            btns.Children.Add(bLoop);
+            btns.Children.Add(BigBtn("stop", "Dừng sản xuất", StopAuto));
             void Upd()
             {
                 var r = _lastProd;
@@ -228,46 +233,37 @@ namespace VisionApp.UI.Demo
                 {
                     bigT.Text = V(r.Verdict);
                     big.Background = r.Verdict == FlowVerdict.Ok ? Hex("#1F9D55") : r.Verdict == FlowVerdict.Ng ? Hex("#E5383B") : Hex("#B7791F");
-                    bigS.Text = $"{r.CameraId} · {r.Time:HH:mm:ss} · {r.TotalMs:0.#} ms" + (r.Error != null ? " · " + r.Error : "");
                 }
                 tT.Text = Cycle.ToString(); tO.Text = OkCount.ToString(); tN.Text = NgCount.ToString(); tP.Text = Cycle > 0 ? $"{OkCount * 100.0 / Cycle:0.0}%" : "—";
-                var t = new Table(new[] { "Camera", "Luồng", "Tổng / OK / NG", "Gần nhất", "" }, new[] { "62", "2*", "100", "72", "84" });
-                foreach (var ch in Prod.Channels)
-                {
-                    var id = ch.CameraId; var last = ch.Last;
-                    var trig = Btn("Trigger", () => { if (Auto) { Toast("Đang AUTO – trigger do PLC gửi"); return; } ManualTrigger(id); }, small: true);
-                    t.AddRow(new object[]
-                    {
-                        id, string.Join(", ", ch.Flows.Select(f => $"{f.Name} v{f.Version.Version}")),
-                        $"{ch.Counters.Total} / {ch.Counters.Ok} / {ch.Counters.Ng}", last == null ? "—" : V(last.Verdict), trig,
-                    });
-                }
-                chans.Content = Prod.Channels.Count > 0 ? (UIElement)t.Grid
-                    : Empty("Chưa có luồng nào đã kích hoạt dùng camera (Nguồn ảnh = Camera, chuột phải tab luồng › Kích hoạt)." +
-                            (Prod.Notes.Count > 0 ? "\n" + string.Join("\n", Prod.Notes) : ""));
-                var plc = AppServices.Plc;
-                plcText.Text = (Auto ? "AUTO · " : "Đang dừng · ") + (plc?.StatusText ?? "PLC chưa bật (Giao tiếp › PLC)");
-                bAuto.BorderBrush = Auto ? Ok : Line2; bAuto.Background = Auto ? Hex("#1F4D33") : Hex("#2F2F33");
+                var chans = Prod.Channels.Count == 0 ? "chưa có luồng đã kích hoạt dùng camera"
+                    : string.Join(" · ", Prod.Channels.Select(c => $"{c.CameraId}: {string.Join(", ", c.Flows.Select(f => $"{f.Name} v{f.Version.Version}"))}"));
+                ms.Text = (r == null ? "Thời gian: —" : $"Thời gian: {r.TotalMs:0.#} ms · {r.CameraId} {r.Time:HH:mm:ss}") +
+                          $" · {Prod.Channels.Count}/4 camera\n{chans}\n{(Auto ? "Đang chạy liên tục · " : "")}{AppServices.Plc?.StatusText ?? "PLC chưa bật (Giao tiếp)"}";
+                var t = new Table(new[] { "Biến", "Giá trị" }, new[] { "*", "*" });
+                foreach (var g in Sol.Gvars) t.AddRow(new object[] { g.Name, g.Val });
+                vars.Content = t.Grid;
+                bLoop.BorderBrush = Auto ? Accent : Line2;
                 view.Redraw();
             }
             var side = new DockPanel { Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(big, Dock.Top); side.Children.Add(big);
             stats.Margin = new Thickness(0, 12, 0, 0); DockPanel.SetDock(stats, Dock.Top); side.Children.Add(stats);
-            DockPanel.SetDock(plcText, Dock.Bottom); side.Children.Add(plcText);
-            side.Children.Add(new Border { Background = Hex("#2A2A2D"), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 4, 0, 8), Child = Scroll(chans) });
+            DockPanel.SetDock(ms, Dock.Bottom); side.Children.Add(ms);
+            side.Children.Add(new Border { Background = Hex("#2A2A2D"), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 4, 0, 8), Child = Scroll(vars) });
             var imgB = new Grid { Background = Hex("#141414") };
             imgB.Children.Add(view);
             var left = new DockPanel(); btns.Margin = new Thickness(0, 12, -12, 0); DockPanel.SetDock(btns, Dock.Bottom); left.Children.Add(btns);
             left.Children.Add(new Border { BorderBrush = Line2, BorderThickness = new Thickness(1), Child = imgB });
             var body = new Grid { Margin = new Thickness(12) };
-            body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440) });
+            body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
             body.Children.Add(left); Grid.SetColumn(side, 1); body.Children.Add(side);
             Action hook = Upd;
             _hooks.Add(hook); Upd();
             OpenWin(new WinOpts
             {
-                Id = "op", Title = "Giao diện vận hành", Icon = "monitor", W = 1240, H = 780, Body = body, Modal = false,
-                FootLeft = Txt("Sản xuất chạy bản đang chạy (vN) của các luồng · ảnh hiển thị là của luồng đang mở", 12, Muted),
+                Id = "op", Title = "Giao diện vận hành", Icon = "monitor", W = 1240, H = 780, Body = body,
+                FootLeft = Txt("Màn hình cho công nhân vận hành – chỉ chạy/dừng và xem kết quả", 12, Muted),
+                Foot = new UIElement[] { Btn("Chỉnh sửa bố cục", () => Toast("Trình thiết kế giao diện vận hành (chưa làm)"), icon: "edit"), Btn("Xuất chương trình", () => Toast("Xuất chương trình (chưa làm)")) },
                 OnClose = () => _hooks.Remove(hook),
             });
         }

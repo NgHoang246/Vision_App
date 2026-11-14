@@ -103,7 +103,7 @@ namespace VisionApp.UI.Demo
         public async Task RunOnceAsync(List<DFlow> list = null)
         {
             if (Running) return;
-            if (Auto) { Toast("Đang AUTO – dừng AUTO trước khi chạy thử"); return; }
+            if (Auto) { Toast("Đang chạy sản xuất – dừng ở Giao diện vận hành trước khi chạy thử"); return; }
             list = list ?? Sol.Flows.Where(f => f.Enabled).ToList();
             if (list.Count == 0) { Toast("Không có luồng nào đang bật"); return; }
             if (!list.Any(f => f.Nodes.Count > 0)) { Toast("Chưa có module nào trong luồng"); return; }
@@ -132,7 +132,7 @@ namespace VisionApp.UI.Demo
         public async void RunLoop(List<DFlow> list = null)
         {
             if (Cont) return;
-            if (Auto) { Toast("Đang AUTO – dừng AUTO trước khi chạy thử"); return; }
+            if (Auto) { Toast("Đang chạy sản xuất – dừng ở Giao diện vận hành trước khi chạy thử"); return; }
             Cont = true; Log("Bắt đầu chạy liên tục"); UpdRunUI();
             while (Cont)
             {

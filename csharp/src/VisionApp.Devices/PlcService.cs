@@ -97,7 +97,7 @@ namespace VisionApp.Devices
 
         public string StatusText =>
             !_cfg.Enabled ? "PLC: không dùng" :
-            !_running ? $"PLC: {_cfg.Ip}:{_cfg.Port} (chưa chạy AUTO)" :
+            !_running ? $"PLC: {_cfg.Ip}:{_cfg.Port} (chưa chạy sản xuất)" :
             IsConnected ? $"PLC: đã kết nối {_cfg.Ip} · {Triggers} trigger" : $"PLC: MẤT KẾT NỐI {_cfg.Ip} — {LastError}";
 
         public void Start()

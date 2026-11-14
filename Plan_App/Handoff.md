@@ -145,12 +145,13 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
       - Sửa lỗi cũ của `FlowComparer`: hai bản dùng chung một ảnh, Fixture VisionPro của bản chạy trước sửa ảnh làm bản sau ra LỖI → mỗi bản đọc ảnh riêng.
       - `FlowVersionStore.Active` / `Meta` / `HasDraft` không tạo thư mục rỗng nữa (trước đây hỏi trạng thái là tạo `Flows/<recipe>/<luồng>` rỗng — dữ liệu thật của người dùng có `ABC-01/CAM1`, `CAM2` rỗng vì vậy).
     - G (2026-11-15, đã thử trên app thật với PLC giả `tools/plc_sim.py`):
-      - Nút AUTO trên thanh công cụ (cần đăng nhập, PLC đã bật): dựng kênh theo camera từ **bản đang chạy vN** của mọi luồng đang bật (`ProductionPlan.Build`). Trigger CAMn → chụp **một** ảnh → chạy mọi luồng có Nguồn ảnh = CAMn → kết luận gộp (LỖI > NG > OK) → `PlcService` ghi thanh ghi của CAMn. Đang AUTO thì khóa Chạy 1 lần / Liên tục; kích hoạt bản mới "áp dụng ngay" thì nạp lại kênh.
+      - Bắt đầu sản xuất ở **Giao diện vận hành** (như VisionMaster: nút Chạy liên tục = chờ trigger PLC, Chạy một lần = trigger tay mọi camera, Dừng; cần đăng nhập, PLC đã bật). Không có nút AUTO riêng trên thanh công cụ: dựng kênh theo camera từ **bản đang chạy vN** của mọi luồng đang bật (`ProductionPlan.Build`). Trigger CAMn → chụp **một** ảnh → chạy mọi luồng có Nguồn ảnh = CAMn → kết luận gộp (LỖI > NG > OK) → `PlcService` ghi thanh ghi của CAMn. Đang AUTO thì khóa Chạy 1 lần / Liên tục; kích hoạt bản mới "áp dụng ngay" thì nạp lại kênh.
       - Đã thử: D100=3 → D101 1→2, D114=1, D103=1, D100 về 0; D100=99 → D102=1; D100=7 → D101=3. Kết quả từng module hiện trên màn chỉnh, có lịch sử, gửi máy chủ.
       - `PlcService` dùng chung qua `IPlcHost` (RunViewModel cũ và VmProduction); chỉ một bên AUTO được giữ PLC.
       - Camera dùng chung `AppServices.Cameras` (SharedCamera đếm tham chiếu, chụp có khóa): màn cũ, màn chỉnh, kênh sản xuất cùng một camera MVS. Lưu cấu hình camera → đóng hết, lần chụp sau tạo theo cấu hình mới.
-      - Cửa sổ Camera (loại sim / thư mục / MVS + quét serial, phơi sáng, gain…, Chụp thử), Giao tiếp (PLC Modbus TCP + Kiểm tra kết nối + Nhật ký), Trigger (mã trigger, thanh ghi riêng / kết quả / mã lỗi từng camera, luồng dùng camera) đọc / ghi `devices.json`; sửa cần Kỹ sư và không đang AUTO. App luôn tạo đủ kênh PLC CAM1…4 khi nạp cấu hình.
-      - Màn Vận hành: OK/NG lớn, bộ đếm, bảng kênh (luồng vN, đếm, gần nhất, nút Trigger tay), nút AUTO, Trigger tay mọi camera (thử khi chưa có PLC).
+      - Các cửa sổ giữ đúng bố cục demo / MO_TA.md, dữ liệu thật bên dưới: Camera (Thông tin: Giao tiếp sim / thư mục / MVS, địa chỉ, trạng thái + Kết nối lại; Thông số chụp; Chụp thử), Giao tiếp (cột icon Thiết bị / Nhận / Gửi / Heartbeat / Phản hồi; thiết bị "1 PLC Modbus TCP"; thanh ghi bắt tay nằm ở Nhận / Gửi / Heartbeat / Phản hồi; Dữ liệu nhận / gửi = nhật ký PLC), Trigger toàn cục (STT / Sự kiện "PLC D100 = n" / Kiểu / Cấu hình "Chạy CAMn: luồng" / Bật; thêm trigger riêng) đọc / ghi `devices.json`; sửa cần Kỹ sư và không đang AUTO. App luôn tạo đủ kênh PLC CAM1…4 khi nạp cấu hình.
+      - Màn Vận hành (bố cục demo): ảnh, 3 nút lớn, OK/NG lớn, bộ đếm, bảng biến, dòng thời gian / kênh / PLC.
+      - **Nguyên tắc (người dùng nhắc 2026-11-15): mọi UI bám `Plan_App/Demo/visionmaster-ui.html` và `Plan_App/Demo/VisionMaster_UI/VisionMaster_UI/MO_TA.md`** — không thêm nút / bố cục riêng; chức năng thật gắn vào đúng chỗ tương ứng của VisionMaster.
       - Thanh trạng thái thật: Cam1–4 (chưa mở / kết nối / lỗi), PLC (số trigger / mất kết nối), Máy chủ (hàng đợi gửi).
       - Node `plcwrite` (module "Gửi PLC"): ghi giá trị × hệ số vào D (số âm ghi bù hai). Chỉ ghi khi AUTO (`PlcHooks.Write`), chạy thử thì chỉ báo giá trị.
       - Nguồn ảnh = Camera mà chưa chọn camera → camera hiện trong ô (mặc định Cam1), thấy gì chạy nấy. Luồng CAM1…4 cũ chưa chọn camera → camera cùng tên.
@@ -196,7 +197,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - Backend thử chạy cổng **8765**: `VISIONAPP_DATA_DIR=<scratch>\bedata`, `.venv\Scripts\python.exe -m visionapp all --port 8765`, tài khoản `eng` / `123`.
   - App thử: chép build vào thư mục tạm và đặt `VISIONAPP_APPDATA` ra thư mục tạm.
   - `admin` / `123` chỉ dùng cho dev.
-- **Thử trigger PLC không cần PLC thật:** `python tools/plc_sim.py --port 1502` (slave Modbus TCP, in mọi lệnh ghi). App: Giao tiếp › PLC 127.0.0.1:1502, Lưu, AUTO. Modbus Poll (master) kết nối cùng cổng, ghi D100 (địa chỉ 0-based), đọc D101–D117. Hai master không nói chuyện trực tiếp với nhau được, phải qua slave này.
+- **Thử trigger PLC không cần PLC thật:** `python tools/plc_sim.py --port 1502` (slave Modbus TCP, in mọi lệnh ghi). App: Giao tiếp › Thiết bị › 1 PLC: 127.0.0.1:1502, Lưu; Giao diện vận hành › Chạy liên tục. Modbus Poll (master) kết nối cùng cổng, ghi D100 (địa chỉ 0-based), đọc D101–D117. Hai master không nói chuyện trực tiếp với nhau được, phải qua slave này.
 - **Thử giao diện:** script PowerShell UI Automation (Click-At, Drag, chụp màn hình). PLC giả Modbus TCP viết bằng Python (FC3 / FC6 / FC16).
 - Thông tin cá nhân của người dùng (email) là riêng tư.
 
