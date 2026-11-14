@@ -1,6 +1,37 @@
-# Handoff — Vision App (cập nhật 2026-11-14)
+# Handoff — Vision App (cập nhật 2026-11-15)
 
 File này tóm tắt trạng thái dự án để bắt đầu session mới. Đọc kèm [Plan.md](Plan.md) (mục 10.11, 10.12) và [csharp/README.md](../csharp/README.md).
+
+## 0. Bắt đầu session mới (đọc trước)
+
+- **Đang làm:** nối engine thật vào giao diện kiểu VisionMaster (`csharp/src/VisionApp.UI/Demo/`).
+  - Plan đã duyệt: `C:\Users\hnguy\.claude\plans\b-y-gi-1-l-curried-matsumoto.md` (7 bước A–G).
+  - Nhánh git **`vm-engine`**, mỗi bước một commit; `main` còn ở trước khi nối engine.
+- **Đã xong A–E** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **88 test đạt**.
+- **Việc tiếp theo:**
+  - **Bước F — Kích hoạt / So sánh / Khóa / phân quyền trên màn mới:**
+    - Menu tab Luồng: "Kích hoạt…", "So sánh…". Dùng lại `Views/ActivateWindow` + `CompareWindow`; cần adapter vì 2 cửa sổ này nhận `FlowEditorViewModel`. Gọi `FlowVersionStore.Activate` với `Bridge.Docs[luồng]` (ToolDir = draft → tool tự chép sang vN).
+    - Hiện phiên bản đang chạy / "bản nháp chưa lưu" trên tab.
+    - Khóa giải pháp + sửa tham số cần quyền Kỹ sư (`AppServices.Session.User.AtLeast("engineer")`, `LoginWindow.Ensure`); kiểm tra cả trong hộp tham số và khi kéo ROI.
+  - **Bước G — Thiết bị + sản xuất:**
+    - Cửa sổ Camera / Giao tiếp / Trigger đọc / ghi `AppServices.Devices` (devices.json, PlcSettings).
+    - Kênh sản xuất theo camera: PLC trigger CAMn → chạy mọi luồng đang bật có Nguồn ảnh = CAMn trên cùng một ảnh, kết luận gộp ghi thanh ghi CAMn (dùng lại `PlcService`, `RunViewModel.Publish`, bộ đếm).
+    - Màn Vận hành, thanh trạng thái thật, node ghi giá trị lên PLC (`plcwrite`).
+    - Chỉ một nơi mở camera MVS (hiện màn chỉnh mở riêng trong `Bridge/EngineRun`).
+  - **Sau G:** hỏi người dùng trước khi xóa màn cũ (FlowEditorView / Nodify, RunView…).
+- **File chính của phần mới:**
+  - Engine: `VisionApp.Flow/Vm/VmFlow.cs`, `Engine/FlowEngine.cs` (Checks, VerdictOfModules), `Model/FlowDocument.cs` (Sequence, Checks, Ui, ToolDir), `Versioning/FlowVersionStore.cs` (ToolDir, DraftFrom, PruneDraftTools).
+  - Giao diện: `UI/Demo/Bridge/` (ToolMap, VmBridge, EngineRun, ResultAdapter), `UI/Demo/DemoApp.Panel.Real.cs` (hộp tham số module thật), `DemoApp.Run.cs` (chạy bằng engine), `DemoFrame.cs` (ảnh thật).
+  - Test: `tests/VisionApp.Flow.Tests/` VmEngineTests, VmFlowTests, ToolVersionTests, ToolSettingsTests (VisionPro thật).
+- **Thử trên app (không đụng dữ liệu thật):**
+  - Chép `csharp/src/VisionApp.UI/bin/x64/Debug/net48` ra thư mục tạm, đặt `VISIONAPP_APPDATA` = thư mục tạm, chạy app.
+  - Màn mới mở recipe trong `<APPDATA>/Flows/` (recipe mở lần trước ghi trong `ui-settings.json`).
+  - Backend thử: cổng 8765 (mục 5). Backend thật: task `backend: run` (cổng 8000); DB thật chỉ có tài khoản `admin`.
+  - UI Automation: cửa sổ phóng to lệch -8 px; luôn đưa app lên trước khi bấm, để không bấm vào cửa sổ khác.
+- **Hạn chế đang biết:** ROI trên khung ảnh chỉ chữ nhật thẳng / tròn (góc xoay nhập số); Undo không gồm thay đổi trong tool; ResultAdapter đặt nhãn chữ ở góc trái trên ảnh.
+- **Lưu ý môi trường:**
+  - `csharp/global.json` ghim SDK 8.0.428 (máy có SDK 9.0.321 cài thiếu, làm lỗi build) — giữ file này.
+  - Người dùng vừa chuyển `Vision_App/.CLAUDE` ra gốc `.CLAUDE` (thay đổi của người dùng, chưa commit).
 
 ## 1. Dự án là gì
 
