@@ -98,7 +98,8 @@ namespace VisionApp.UI.Demo
                 OnRoiDone = (n, old) => { var cur = n.Roi; n.Roi = old; PushUndo(); n.Roi = cur; UpdPanelRoi(); },
             };
             wrap.Children.Add(View);
-            var res = Txt("1280 * 960", 12, Hex("#DDDDDD")); res.HorizontalAlignment = HorizontalAlignment.Right; res.VerticalAlignment = VerticalAlignment.Top; res.Margin = new Thickness(0, 6, 8, 0); res.IsHitTestVisible = false;
+            var res = Txt($"{DemoFrame.W} * {DemoFrame.H}", 12, Hex("#DDDDDD")); res.HorizontalAlignment = HorizontalAlignment.Right; res.VerticalAlignment = VerticalAlignment.Top; res.Margin = new Thickness(0, 6, 8, 0); res.IsHitTestVisible = false;
+            _imgSizeText = res;
             wrap.Children.Add(res);
             Button Nav(string icon, string tip, HorizontalAlignment ha, Action a)
             {
@@ -160,8 +161,8 @@ namespace VisionApp.UI.Demo
         private void ShowHist(int i)
         {
             if (Hist.Count == 0) { Toast("Chưa có lịch sử chạy"); return; }
-            if (i < 0 || i >= Hist.Count) { HistIdx = null; DemoFrame.Draw(Frame); }
-            else { HistIdx = i; DemoFrame.Draw(Hist[i].Pose); }
+            if (i < 0 || i >= Hist.Count) { HistIdx = null; DemoFrame.Draw(Frame); UpdImage(); }
+            else { HistIdx = i; DemoFrame.Draw(Hist[i].Pose); DemoFrame.Real = Hist[i].Img; FitIfResized(); }
             UpdHistBadge(); View.Redraw();
             if (_resTab == "hist") RenderResults();
         }

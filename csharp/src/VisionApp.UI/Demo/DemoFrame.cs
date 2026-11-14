@@ -28,12 +28,39 @@ namespace VisionApp.UI.Demo
     /// <summary>Ảnh giả lập 1280×960 (chép từ demo): chi tiết kim loại 2 lỗ, chữ LOT, mã vạch, QR; 20% khung có lỗi.</summary>
     public static class DemoFrame
     {
-        public const int W = 1280, H = 960;
+        /// <summary>Kích thước ảnh giả lập.</summary>
+        public const int SimW = 1280, SimH = 960;
+        /// <summary>Kích thước ảnh đang hiển thị (ảnh thật nếu có, không thì ảnh giả lập).</summary>
+        public static int W => Real?.PixelWidth ?? SimW;
+        public static int H => Real?.PixelHeight ?? SimH;
+
+        private static BitmapSource _real;
+        private static byte[] _realPx;
+        private static int _realStride;
+        /// <summary>Ảnh thật từ engine (ảnh ra / ảnh vào của module); null = hiện ảnh giả lập.</summary>
+        public static BitmapSource Real
+        {
+            get => _real;
+            set
+            {
+                _real = value; _realPx = null;
+                if (value == null) return;
+                try
+                {
+                    var c = new FormatConvertedBitmap(value, PixelFormats.Bgra32, null, 0);
+                    _realStride = c.PixelWidth * 4;
+                    _realPx = new byte[_realStride * c.PixelHeight];
+                    c.CopyPixels(_realPx, _realStride, 0);
+                }
+                catch { _realPx = null; }
+            }
+        }
         public const double MmPx = 0.05;
         private static readonly Random Rnd = new Random();
         private static int _frameNo;
 
-        public static BitmapSource Image { get; private set; }
+        private static BitmapSource _sim;
+        public static BitmapSource Image { get => _real ?? _sim; private set => _sim = value; }
         private static byte[] _px;
 
         public static double R(double a, double b) => a + Rnd.NextDouble() * (b - a);
@@ -157,19 +184,26 @@ namespace VisionApp.UI.Demo
                     x.DrawRectangle(nb, null, new Rect(rn() * W, rn() * H, 1.5, 1.5));
                 }
             }
-            var rtb = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
+            var rtb = new RenderTargetBitmap(SimW, SimH, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
             rtb.Freeze();
             Image = rtb;
-            _px = new byte[W * H * 4];
-            rtb.CopyPixels(_px, W * 4, 0);
+            _px = new byte[SimW * SimH * 4];
+            rtb.CopyPixels(_px, SimW * 4, 0);
         }
 
         /// <summary>Màu tại điểm ảnh (R, G, B).</summary>
         public static (byte R, byte G, byte B) Pixel(int x, int y)
         {
-            if (_px == null || x < 0 || y < 0 || x >= W || y >= H) return (0, 0, 0);
-            var i = (y * W + x) * 4;
+            if (x < 0 || y < 0 || x >= W || y >= H) return (0, 0, 0);
+            if (_real != null)
+            {
+                if (_realPx == null) return (0, 0, 0);
+                var j = y * _realStride + x * 4;
+                return (_realPx[j + 2], _realPx[j + 1], _realPx[j]);
+            }
+            if (_px == null) return (0, 0, 0);
+            var i = (y * SimW + x) * 4;
             return (_px[i + 2], _px[i + 1], _px[i]);
         }
 

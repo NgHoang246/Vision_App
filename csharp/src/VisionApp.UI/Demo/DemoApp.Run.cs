@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace VisionApp.UI.Demo
 {
-    // Chạy luồng (giả lập): một lần, liên tục, dừng; lịch sử ảnh; biến toàn cục; nhật ký; dữ liệu giao tiếp.
+    // Chạy luồng bằng engine thật: một lần, liên tục, dừng; lịch sử ảnh; biến toàn cục; nhật ký; dữ liệu giao tiếp.
     public sealed partial class DemoApp
     {
         public sealed class LogLine { public string Time, Text; public bool? Ok; }
@@ -45,24 +45,57 @@ namespace VisionApp.UI.Demo
             }
         }
 
-        private async Task<bool> RunFlow(DFlow fl, bool anim)
+        /// <summary>Lần chạy thật bằng engine (FlowEngine của app): luồng → FlowDocument (bridge) → từng module → kết quả hiển thị.</summary>
+        public Bridge.EngineRun Eng;
+        private System.Windows.Controls.TextBlock _imgSizeText;
+        private int _shownW, _shownH;
+
+        private async Task<bool> RunFlow(DFlow fl, bool anim, bool hold = false)
         {
-            var order = fl.Topo(); var ctx = NewCtx(fl); double tool = 0; var stopped = false;
+            var reg = W.Vm.Registry; var engine = W.Vm.FlowEngine;
             foreach (var n in fl.Nodes) { n.St = DStatus.Idle; n.Res = null; }
-            if (anim) { Canvas.InvalidateVisual(); View?.Redraw(); }
-            var delay = Cont ? 14 : 55;
-            foreach (var n in order)
+            if (anim) Canvas.InvalidateVisual();
+            Flow.Model.FlowDocument doc;
+            try { doc = Bridge.ToDocument(fl); Bridge.Docs[fl.Id] = doc; }
+            catch (Exception ex) { Log($"{fl.Name}: không dựng được luồng · {ex.Message}", false); return false; }
+            var run = engine.Start(doc, Eng.NextTestFrame(false));
+            run.HoldImage = hold;
+            var sw = System.Diagnostics.Stopwatch.StartNew(); double tool = 0; var delay = Cont ? 0 : 30;
+            while (!run.IsDone)
             {
-                if (stopped || !n.Enabled) continue;
-                n.St = DStatus.Run;
-                if (anim) { Canvas.InvalidateVisual(); await Task.Delay(delay); }
-                var r = DemoSim.Simulate(n, ctx); ctx.Res[n.Id] = r; n.Res = r; n.St = r.Ok ? DStatus.Ok : DStatus.Ng; tool += r.Ms;
+                var id = run.NextNodeId; var n = fl.Node(id);
+                if (n != null) { n.St = DStatus.Run; if (anim && delay > 0) { Canvas.InvalidateVisual(); await Task.Delay(delay); } }
+                var r = engine.Step(run);
+                if (n == null) continue;
+                if (r.Status == Flow.Engine.NodeStatus.Disabled) { n.St = DStatus.Idle; continue; }
+                n.Res = VisionApp.UI.Demo.Bridge.ResultAdapter.From(r, doc.Find(id), reg, DemoFrame.W);
+                n.St = n.Res.Ok ? DStatus.Ok : DStatus.Ng; tool += r.Ms;
                 ApplyBindings(n);
-                if (anim) { Canvas.InvalidateVisual(); if (n == Sel) RenderResults(); View?.Redraw(); Mini.InvalidateVisual(); }
-                if (!r.Ok && fl.StopOnNG) stopped = true;
+                if (anim) { Canvas.InvalidateVisual(); if (n == Sel) RenderResults(); Mini.InvalidateVisual(); }
+                if (!n.Res.Ok && fl.StopOnNG) break;
             }
-            fl.Runs++; fl.ToolMs = tool; fl.AlgMs = tool * .94; fl.LastMs = tool + DemoFrame.R(.4, 1.2);
-            return order.All(n => n.Res == null || n.Res.Ok);
+            Eng.Last[fl.Id] = run;
+            fl.Runs++; fl.ToolMs = tool; fl.AlgMs = tool; fl.LastMs = sw.Elapsed.TotalMilliseconds;
+            if (fl == Sol.F) UpdImage();
+            return run.IsDone && (run.Verdict == Flow.Engine.FlowVerdict.Ok || run.Verdict == Flow.Engine.FlowVerdict.None);
+        }
+
+        /// <summary>Ảnh của luồng đang xem: ảnh ra / ảnh vào của module đang chọn từ lần chạy gần nhất (giả lập nếu không có ảnh thật).</summary>
+        public void UpdImage()
+        {
+            if (HistIdx != null || Eng == null) return;
+            Eng.Last.TryGetValue(Sol.F.Id, out var run);
+            Bridge.Docs.TryGetValue(Sol.F.Id, out var doc);
+            DemoFrame.Real = Eng.DisplayImage(doc, run, Sel?.Id, W.Vm.Registry);
+            FitIfResized();
+        }
+
+        private void FitIfResized()
+        {
+            if (_imgSizeText != null) _imgSizeText.Text = $"{DemoFrame.W} * {DemoFrame.H}";
+            if (DemoFrame.W == _shownW && DemoFrame.H == _shownH) return;
+            _shownW = DemoFrame.W; _shownH = DemoFrame.H;
+            View?.Fit();
         }
 
         public async void RunOnce(List<DFlow> list = null) => await RunOnceAsync(list);
@@ -75,6 +108,7 @@ namespace VisionApp.UI.Demo
             if (!list.Any(f => f.Nodes.Count > 0)) { Toast("Chưa có module nào trong luồng"); return; }
             Running = true; HistIdx = null; UpdHistBadge(); UpdRunUI();
             Frame = DemoFrame.NewFrame(true);
+            Eng.NextTestFrame(true); // ảnh thử kế tiếp (luồng không tự chụp từ camera)
             var all = true; double ms = 0;
             foreach (var fl in list) { var ok = await RunFlow(fl, fl == Sol.F); all = all && ok; ms += fl.LastMs ?? 0; }
             Cycle++; if (all) OkCount++; else NgCount++;
@@ -83,7 +117,7 @@ namespace VisionApp.UI.Demo
             var cur = Sol.F;
             if (list.Contains(cur))
             {
-                var h = new DHist { No = Cycle, Time = DateTime.Now.ToString("yyyy-MM-dd ") + Ts(), Pose = Frame, Ok = all, Ms = cur.LastMs ?? 0, Flow = cur.Id };
+                var h = new DHist { No = Cycle, Time = DateTime.Now.ToString("yyyy-MM-dd ") + Ts(), Pose = Frame, Img = DemoFrame.Real, Ok = all, Ms = cur.LastMs ?? 0, Flow = cur.Id };
                 foreach (var n in cur.Nodes.Where(n => n.Res != null)) h.Res[n.Id] = (n.Res.Ok, n.Res.Rows, NodeOv(n).ToList());
                 Hist.Insert(0, h); if (Hist.Count > 50) Hist.RemoveAt(Hist.Count - 1);
             }
@@ -108,19 +142,26 @@ namespace VisionApp.UI.Demo
 
         public void StopRun() { if (!Cont) return; Cont = false; UpdRunUI(); }
 
-        /// <summary>Thực thi một module (chạy các module phía trước nếu chưa có kết quả) trên ảnh hiện tại.</summary>
+        /// <summary>Thực thi một module (và các module phía trước) bằng engine trên đúng ảnh đang xem.</summary>
         public DResult RunModule(DNode n)
         {
-            var fl = Sol.F; var ctx = NewCtx(fl); var need = fl.Ancestors(n);
-            foreach (var m in fl.Topo())
+            var fl = Sol.F; var reg = W.Vm.Registry; var engine = W.Vm.FlowEngine;
+            Flow.Model.FlowDocument doc;
+            try { doc = Bridge.ToDocument(fl); Bridge.Docs[fl.Id] = doc; }
+            catch (Exception ex) { Toast("Không dựng được luồng: " + ex.Message); return n.Res; }
+            var run = engine.Start(doc, Eng.NextTestFrame(false), n.Id);
+            run.HoldImage = true;
+            while (!run.IsDone)
             {
-                if (!need.Contains(m)) continue;
-                if (m.Res == null) { m.Res = DemoSim.Simulate(m, ctx); m.St = m.Res.Ok ? DStatus.Ok : DStatus.Ng; }
-                ctx.Res[m.Id] = m.Res;
+                var id = run.NextNodeId; var r = engine.Step(run); var m = fl.Node(id);
+                if (m == null) continue;
+                if (r.Status == Flow.Engine.NodeStatus.Disabled) { m.St = DStatus.Idle; continue; }
+                m.Res = VisionApp.UI.Demo.Bridge.ResultAdapter.From(r, doc.Find(id), reg, DemoFrame.W);
+                m.St = m.Res.Ok ? DStatus.Ok : DStatus.Ng; ApplyBindings(m);
             }
-            var r = DemoSim.Simulate(n, ctx); n.Res = r; n.St = r.Ok ? DStatus.Ok : DStatus.Ng; ApplyBindings(n);
-            Canvas.InvalidateVisual(); RefreshSel();
-            return r;
+            Eng.Last[fl.Id] = run;
+            UpdImage(); Canvas.InvalidateVisual(); RefreshSel();
+            return n.Res;
         }
 
         public static IEnumerable<DShape> NodeOv(DNode n) => n.Res == null ? Enumerable.Empty<DShape>() : n.Res.Ov.Where(o => n.DispOn(o.Cat));

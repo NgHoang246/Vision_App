@@ -129,7 +129,10 @@ namespace VisionApp.UI.ViewModels
             }
         }
 
-        private static System.Windows.Media.Imaging.BitmapSource ToSource(FrameInput frame)
+        private static System.Windows.Media.Imaging.BitmapSource ToSource(FrameInput frame) => ToBitmapSource(frame);
+
+        /// <summary>Ảnh của FrameInput (ICogImage…) → BitmapSource để hiển thị; null với ảnh giả lập.</summary>
+        public static System.Windows.Media.Imaging.BitmapSource ToBitmapSource(FrameInput frame)
         {
             {
                 var bmp = FrameImaging.ToBitmap?.Invoke(frame?.Image);

@@ -57,6 +57,8 @@ namespace VisionApp.UI.Demo
             t.Tick += (_, __) => { if (_clock != null) _clock.Text = DateTime.Now.ToString("HH:mm:ss"); };
             t.Start();
             Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
+            Eng = new Bridge.EngineRun();
+            W.Closed += (_, __) => Eng.CloseCameras();
             LoadRecipe(string.IsNullOrWhiteSpace(DemoSettings.Cur.Recipe) ? "ABC-01" : DemoSettings.Cur.Recipe);
             var test = Environment.GetEnvironmentVariable("VISIONAPP_UI_TEST");
             if (string.IsNullOrEmpty(test)) { if (!DemoSettings.Cur.NoWelcome) WelcomeWin(); }
@@ -177,6 +179,7 @@ namespace VisionApp.UI.Demo
         private void ResetSolutionState()
         {
             Sel = null; SelEdge = null; _undo.Clear(); _redo.Clear(); Hist.Clear(); HistIdx = null; Cycle = OkCount = NgCount = 0; Comm.Clear(); LastAll = null;
+            Eng?.Last.Clear(); DemoFrame.Real = null;
             Frame = DemoFrame.NewFrame(false);
             RenderFlow(); RefreshSel(); UpdRunUI();
         }
@@ -270,6 +273,7 @@ namespace VisionApp.UI.Demo
 
         public void RefreshSel()
         {
+            UpdImage();
             RenderResults(); RenderTree(); View?.Redraw(); Mini.InvalidateVisual();
             if (_imgWho != null) _imgWho.Text = Sel != null ? $"{Sel.No} {Sel.Name}" : Sol.F.Name;
         }

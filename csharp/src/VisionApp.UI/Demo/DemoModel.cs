@@ -182,6 +182,8 @@ namespace VisionApp.UI.Demo
         public int No;
         public string Time, Flow;
         public DFramePose Pose;
+        /// <summary>Ảnh thật của lần chạy (null: ảnh giả lập dựng lại từ Pose).</summary>
+        [JsonIgnore] public System.Windows.Media.Imaging.BitmapSource Img;
         public bool Ok;
         public double Ms;
         public Dictionary<string, (bool Ok, List<DRow> Rows, List<DShape> Ov)> Res = new Dictionary<string, (bool, List<DRow>, List<DShape>)>();
