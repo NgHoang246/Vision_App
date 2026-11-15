@@ -40,6 +40,37 @@ namespace VisionApp.Flow.Tests
         }
 
         [Fact]
+        public void OldFlow_KeepsItsDataLinks_WhenOpenedInVmMode()
+        {
+            // Lỗi đã gặp: mở flow CAM3 cũ trên màn mới làm rơi dây vào A/B/C của "Đạt tiêu chuẩn?" → điều kiện rỗng → OK sai
+            var doc = SampleFlows.Cam3(_reg);
+            var before = doc.Links.Select(l => (l.FromNode, l.FromPort, l.ToNode, l.ToPort)).OrderBy(x => x.ToString()).ToList();
+            VmFlow.DeriveSequence(doc);
+            VmFlow.AutoLinkAll(doc, _reg);
+            var after = doc.Links.Select(l => (l.FromNode, l.FromPort, l.ToNode, l.ToPort)).OrderBy(x => x.ToString()).ToList();
+            Assert.Equal(before, after);
+            var cond = doc.Nodes.Single(n => n.Type == "condition");
+            Assert.True(cond.Params.Keys.Count(k => k.StartsWith("in:")) >= 2);   // dây cũ được lưu thành lựa chọn
+
+            // Ảnh không có chi tiết (PatMax không thấy) → phải NG / LỖI, không được OK
+            var engine = new FlowEngine(_reg, SampleFlows.Globals());
+            var missing = Enumerable.Range(1, 400).First(i => !SimulatedImages.Part(i).Found);
+            Assert.NotEqual(FlowVerdict.Ok, engine.RunToEnd(doc, SimulatedImages.Frame(missing)).Verdict);
+            Assert.Equal(FlowVerdict.Ng, engine.RunToEnd(doc, SimulatedImages.Frame(12)).Verdict);   // ảnh 12 có xước
+        }
+
+        [Fact]
+        public void Condition_WithNothingLinked_IsError_NotPass()
+        {
+            var doc = SampleFlows.Cam3(_reg);
+            var cond = doc.Nodes.Single(n => n.Type == "condition");
+            doc.Links.RemoveAll(l => l.ToNode == cond.Id && l.ToPort != "run");
+            var run = new FlowEngine(_reg, SampleFlows.Globals()).RunToEnd(doc, SimulatedImages.Frame(1));
+            Assert.Equal(NodeStatus.Error, run.Results[cond.Id].Status);
+            Assert.NotEqual(FlowVerdict.Ok, run.Verdict);
+        }
+
+        [Fact]
         public void AutoLink_PicksNearestUpstreamOfSameType()
         {
             var d = Chain();

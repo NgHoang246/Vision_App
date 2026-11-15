@@ -57,6 +57,7 @@ namespace VisionApp.UI.Services
         public async Task<bool> LoginCardAsync(string uid)
         {
             uid = CardUid.Normalize(uid);
+            await BackendLauncher.WaitReadyAsync();
             var r = await _api.LoginCardAsync(uid);
             if (r.Ok) { Apply(r.Value, LocalHash(uid)); return true; }
             if (r.Offline)
@@ -82,6 +83,7 @@ namespace VisionApp.UI.Services
 
         public async Task<bool> LoginPasswordAsync(string username, string password)
         {
+            await BackendLauncher.WaitReadyAsync();
             var r = await _api.LoginPasswordAsync(username, password);
             if (r.Ok) { Apply(r.Value, null); return true; }
             LastMessage = r.Offline ? $"Không kết nối được máy chủ {_api.BaseUrl} — kiểm tra backend đang chạy" : Explain(r.StatusCode, r.Error);

@@ -33,6 +33,12 @@ namespace VisionApp.UI.Demo
             Prod.DevicesChanged += () => W.Dispatcher.BeginInvoke(new Action(UpdDeviceStatus));
             AppServices.DeviceLog = (level, text) => W.Dispatcher.BeginInvoke(new Action(() => Log(text, level == "info" ? (bool?)null : false)));
             W.Closed += (_, __) => Prod.Stop();
+            _ = AppServices.Devices;
+            if (AppServices.DevicesLoadError != null)
+            {
+                Log(AppServices.DevicesLoadError, false);
+                W.Dispatcher.BeginInvoke(new Action(() => Toast(AppServices.DevicesLoadError)), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
         }
 
         private static string V(FlowVerdict v) => v == FlowVerdict.Ok ? "OK" : v == FlowVerdict.Ng ? "NG" : "LỖI";
@@ -162,10 +168,13 @@ namespace VisionApp.UI.Demo
         // ---------------- thanh trạng thái: thiết bị thật ----------------
 
         private StackPanel _sbDevices;
+        /// <summary>Dòng trạng thái của màn Vận hành đang mở (làm mới mỗi giây cùng thanh trạng thái: PLC rớt phải thấy ngay).</summary>
+        private Action _opStatus;
 
         /// <summary>Chấm trạng thái camera / PLC / máy chủ (cập nhật mỗi giây và khi PLC đổi trạng thái).</summary>
         public void UpdDeviceStatus()
         {
+            _opStatus?.Invoke();
             if (_sbDevices == null) return;
             _sbDevices.Children.Clear();
             var gray = Hex("#777777");
@@ -226,6 +235,17 @@ namespace VisionApp.UI.Demo
             btns.Children.Add(BigBtn("play", "Chạy một lần: trigger tay mọi camera", () => { if (Auto) { Toast("Đang chạy liên tục – trigger do PLC gửi"); return; } ManualTrigger(null); }));
             btns.Children.Add(bLoop);
             btns.Children.Add(BigBtn("stop", "Dừng sản xuất", StopAuto));
+            void UpdStatusLine()
+            {
+                var r = _lastProd;
+                var chans = Prod.Channels.Count == 0 ? "chưa có luồng đã kích hoạt dùng camera"
+                    : string.Join(" · ", Prod.Channels.Select(c => $"{c.CameraId}: {string.Join(", ", c.Flows.Select(f => $"{f.Name} v{f.Version.Version}"))}"));
+                var plc = AppServices.Plc;
+                ms.Text = (r == null ? "Thời gian: —" : $"Thời gian: {r.TotalMs:0.#} ms · {r.CameraId} {r.Time:HH:mm:ss}") +
+                          $" · {Prod.Channels.Count}/4 camera\n{chans}\n{(Auto ? "Đang chạy liên tục · " : "")}{plc?.StatusText ?? "PLC chưa bật (Giao tiếp)"}";
+                ms.Foreground = Auto && plc != null && !plc.IsConnected ? Ng : Muted;
+                bLoop.BorderBrush = Auto ? Accent : Line2;
+            }
             void Upd()
             {
                 var r = _lastProd;
@@ -235,14 +255,10 @@ namespace VisionApp.UI.Demo
                     big.Background = r.Verdict == FlowVerdict.Ok ? Hex("#1F9D55") : r.Verdict == FlowVerdict.Ng ? Hex("#E5383B") : Hex("#B7791F");
                 }
                 tT.Text = Cycle.ToString(); tO.Text = OkCount.ToString(); tN.Text = NgCount.ToString(); tP.Text = Cycle > 0 ? $"{OkCount * 100.0 / Cycle:0.0}%" : "—";
-                var chans = Prod.Channels.Count == 0 ? "chưa có luồng đã kích hoạt dùng camera"
-                    : string.Join(" · ", Prod.Channels.Select(c => $"{c.CameraId}: {string.Join(", ", c.Flows.Select(f => $"{f.Name} v{f.Version.Version}"))}"));
-                ms.Text = (r == null ? "Thời gian: —" : $"Thời gian: {r.TotalMs:0.#} ms · {r.CameraId} {r.Time:HH:mm:ss}") +
-                          $" · {Prod.Channels.Count}/4 camera\n{chans}\n{(Auto ? "Đang chạy liên tục · " : "")}{AppServices.Plc?.StatusText ?? "PLC chưa bật (Giao tiếp)"}";
+                UpdStatusLine();
                 var t = new Table(new[] { "Biến", "Giá trị" }, new[] { "*", "*" });
                 foreach (var g in Sol.Gvars) t.AddRow(new object[] { g.Name, g.Val });
                 vars.Content = t.Grid;
-                bLoop.BorderBrush = Auto ? Accent : Line2;
                 view.Redraw();
             }
             var side = new DockPanel { Margin = new Thickness(12, 0, 0, 0) };
@@ -259,12 +275,13 @@ namespace VisionApp.UI.Demo
             body.Children.Add(left); Grid.SetColumn(side, 1); body.Children.Add(side);
             Action hook = Upd;
             _hooks.Add(hook); Upd();
+            _opStatus = UpdStatusLine;
             OpenWin(new WinOpts
             {
                 Id = "op", Title = "Giao diện vận hành", Icon = "monitor", W = 1240, H = 780, Body = body,
                 FootLeft = Txt("Màn hình cho công nhân vận hành – chỉ chạy/dừng và xem kết quả", 12, Muted),
                 Foot = new UIElement[] { Btn("Chỉnh sửa bố cục", () => Toast("Trình thiết kế giao diện vận hành (chưa làm)"), icon: "edit"), Btn("Xuất chương trình", () => Toast("Xuất chương trình (chưa làm)")) },
-                OnClose = () => _hooks.Remove(hook),
+                OnClose = () => { _hooks.Remove(hook); _opStatus = null; },
             });
         }
     }

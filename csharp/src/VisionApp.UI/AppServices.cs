@@ -37,9 +37,13 @@ namespace VisionApp.UI
         private static VisionApp.Devices.DeviceSettings _devices;
         public static VisionApp.Devices.DeviceSettings Devices => _devices ?? (_devices = LoadDevices());
 
+        /// <summary>Lỗi đọc devices.json lúc mở app (null: đọc được) — màn chính báo cho người dùng.</summary>
+        public static string DevicesLoadError { get; private set; }
+
         private static VisionApp.Devices.DeviceSettings LoadDevices()
         {
-            var d = VisionApp.Devices.DeviceSettings.Load(DevicesFile);
+            var d = VisionApp.Devices.DeviceSettings.Load(DevicesFile, out var err);
+            DevicesLoadError = err;
             // Trạm luôn có CAM1…4: bảng kênh PLC thiếu camera nào thì thêm mặc định (mã trigger 1..4, kết quả D110, D112…)
             foreach (var id in new[] { "CAM1", "CAM2", "CAM3", "CAM4" }) d.Plc.Channel(id);
             ApplyPlc(d);

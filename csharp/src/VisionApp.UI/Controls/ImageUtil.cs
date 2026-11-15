@@ -1,7 +1,9 @@
 using System;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using VisionApp.Flow.Nodes.Simulated;
 using VisionApp.Flow.Engine;
 using VisionApp.Flow.Model;
 
@@ -13,6 +15,7 @@ namespace VisionApp.UI.Controls
         /// <summary>Ảnh của FrameInput (ICogImage…) → BitmapSource để hiển thị; null với ảnh giả lập.</summary>
         public static BitmapSource ToBitmapSource(FrameInput frame)
         {
+            if (frame?.Image is SimulatedPart part) return RenderPart(part);
             var bmp = FrameImaging.ToBitmap?.Invoke(frame?.Image);
             if (bmp == null) return null;
             using (bmp)
@@ -26,6 +29,59 @@ namespace VisionApp.UI.Controls
                 }
                 finally { DeleteObject(h); }
             }
+        }
+
+        /// <summary>
+        /// Ảnh giả lập của engine (chi tiết 2448×2048, tool giả lập đo trên đúng hình này) → ảnh xám cùng kích thước, để đồ họa
+        /// kết quả (tọa độ ảnh 2448×2048) nằm đúng chỗ. Không có ảnh này thì khung ảnh vẽ tấm demo khác hẳn, đồ họa lệch.
+        /// </summary>
+        public static BitmapSource RenderPart(SimulatedPart p)
+        {
+            int w = (int)SimulatedPart.ImageW, h = (int)SimulatedPart.ImageH;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(new RadialGradientBrush(Color.FromRgb(0x3A, 0x3A, 0x3D), Color.FromRgb(0x1C, 0x1C, 0x1E)), null, new Rect(0, 0, w, h));
+                Point P(PointD q) => new Point(q.X, q.Y);
+                if (p.Found)
+                {
+                    var body = Poly(new[] { p.Map(0, 0), p.Map(1, 0), p.Map(1, 1), p.Map(0, 1) }, P);
+                    var grad = new LinearGradientBrush
+                    {
+                        StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+                        GradientStops = { new GradientStop(Color.FromRgb(0x8E, 0x97, 0x9F), 0), new GradientStop(Color.FromRgb(0xCF, 0xD5, 0xDA), 0.45), new GradientStop(Color.FromRgb(0x7F, 0x88, 0x90), 1) },
+                    };
+                    dc.DrawGeometry(grad, null, body);
+                    dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x26, 0, 0, 0)), null, Poly(new[] { p.Map(0, 0), p.Map(0.3, 0), p.Map(0.3, 1), p.Map(0, 1) }, P));
+                    var hole = P(p.Map(0.75, 0.5));
+                    var holeR = Math.Abs(P(p.Map(0.75, 0.67)).Y - hole.Y);
+                    dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x1D, 0x22, 0x28)), null, hole, holeR, holeR);
+                    var scratch = new Pen(new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x28)), 5);
+                    foreach (var m in p.Scratches) dc.DrawLine(scratch, P(p.Map(m.U, m.V)), P(p.Map(m.EndU, m.EndV)));
+                    if (p.Dust != null) dc.DrawEllipse(scratch.Brush, null, P(p.Map(p.Dust.U, p.Dust.V)), 6, 6);
+                }
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            // Ảnh xám 8 bit (5 MB) thay vì 32 bit (20 MB) — giữ trong lịch sử như ảnh camera Mono8
+            var gray = new FormatConvertedBitmap(rtb, PixelFormats.Gray8, null, 0);
+            var px = new byte[w * h];
+            gray.CopyPixels(px, w, 0);
+            var src = BitmapSource.Create(w, h, 96, 96, PixelFormats.Gray8, null, px, w);
+            src.Freeze();
+            return src;
+        }
+
+        private static StreamGeometry Poly(PointD[] pts, Func<PointD, Point> P)
+        {
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(P(pts[0]), true, true);
+                for (var i = 1; i < pts.Length; i++) c.LineTo(P(pts[i]), false, false);
+            }
+            g.Freeze();
+            return g;
         }
 
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]

@@ -110,8 +110,11 @@ namespace VisionApp.UI.Demo
                 var pc2 = AppServices.Cameras.Peek(id);
                 var on = pc2 != null && pc2.IsConnected && pc2.LastError == null;
                 var stText = pc2 == null ? "Chưa mở" : pc2.LastError != null ? "Lỗi: " + pc2.LastError : pc2.IsConnected ? "Đã kết nối" : "Mất kết nối";
-                var st = HStack(Txt(stText + "  ", 12, on ? Ok : pc2?.LastError != null ? Ng : Muted),
-                    Btn(on ? "Chụp lại" : "Kết nối lại", () => { if (dirty) { Toast("Lưu cấu hình trước"); return; } TestGrab(id, Render); }, small: true));
+                // Nút trước, chữ trạng thái xuống dòng được (lỗi MVS có thể dài)
+                var reBtn = Btn(on ? "Chụp lại" : "Kết nối lại", () => { if (dirty) { Toast("Lưu cấu hình trước"); return; } TestGrab(id, Render); }, small: true);
+                reBtn.VerticalAlignment = VerticalAlignment.Top; reBtn.Margin = new Thickness(0, 0, 10, 0);
+                var stT = Txt(stText, 12, on ? Ok : pc2?.LastError != null ? Ng : Muted, wrap: true);
+                var st = new DockPanel(); DockPanel.SetDock(reBtn, Dock.Left); st.Children.Add(reBtn); st.Children.Add(stT);
                 p.Children.Add(Row("Trạng thái", st));
                 if (c.Kind == CameraKinds.Mvs)
                 {
@@ -132,7 +135,9 @@ namespace VisionApp.UI.Demo
                     p.Children.Add(Row("Chờ ảnh tối đa (ms)", IntBox(c.GrabTimeoutMs, v => { c.GrabTimeoutMs = Math.Max(100, v); dirty = true; })));
                     p.Children.Add(Row("Số lần chụp lại", IntBox(c.GrabRetries, v => { c.GrabRetries = Math.Max(0, v); dirty = true; })));
                     p.Children.Add(Row("Ép Mono8", Switch(c.ForceMono8, v => { c.ForceMono8 = v; dirty = true; })));
-                    p.Children.Add(Row("Line bật đèn", Input(c.LightLines, v => { c.LightLines = v; dirty = true; }, 120, mono: true)));
+                    var lines = Input(c.LightLines, v => { c.LightLines = v; dirty = true; }, 120, mono: true); lines.HorizontalAlignment = HorizontalAlignment.Left;
+                    lines.ToolTip = "Line output bật đèn khi chụp, cách nhau dấu phẩy (vd 1,2). Trống = không dùng";
+                    p.Children.Add(Row("Line bật đèn", lines));
                     p.Children.Add(Row("Trễ sau bật đèn (ms)", IntBox(c.LightDelayMs, v => { c.LightDelayMs = Math.Max(0, v); dirty = true; })));
                 }
                 else if (c.Kind == CameraKinds.Folder)
@@ -181,7 +186,11 @@ namespace VisionApp.UI.Demo
                 Toast($"{cam}: {f.Width}×{f.Height} · {ms:0} ms");
                 Log($"Chụp thử {cam}: {f.Width}×{f.Height} · {ms:0} ms");
             }
-            catch (Exception ex) { Toast($"{cam}: {ex.Message}"); Log($"Chụp thử {cam}: {ex.Message}", false); }
+            catch (Exception ex)
+            {
+                var m = ex.Message.StartsWith(cam, StringComparison.OrdinalIgnoreCase) ? ex.Message : $"{cam}: {ex.Message}";
+                Toast(m); Log("Chụp thử " + m, false);
+            }
             after?.Invoke(); UpdDeviceStatus();
         }
 

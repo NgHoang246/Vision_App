@@ -82,8 +82,9 @@ namespace VisionApp.Flow.Vm
         }
 
         /// <summary>
-        /// Nối các đầu vào của một node theo lựa chọn đã lưu ("in:port"); chưa chọn thì tự lấy module phía trên gần nhất cùng kiểu
-        /// cho đầu vào bắt buộc và đầu vào Pose (gốc tọa độ). Đầu vào tùy chọn khác (ROI, A/B/C…) chỉ nối khi người dùng chọn.
+        /// Nối các đầu vào của một node theo lựa chọn đã lưu ("in:port"). Chưa chọn: dây đang có còn hợp lệ thì giữ nguyên và lưu
+        /// thành lựa chọn (flow cũ dựng bằng editor trước — vd dây vào A/B/C của module điều kiện); không có dây thì tự lấy module
+        /// phía trên gần nhất cùng kiểu cho đầu vào bắt buộc và đầu vào Pose. Đầu vào tùy chọn khác chỉ nối khi người dùng chọn.
         /// Cổng Flow không nối (chế độ VisionMaster: module luôn chạy theo thứ tự).
         /// </summary>
         public static void AutoLink(FlowDocument d, NodeRegistry reg, string nodeId)
@@ -99,6 +100,12 @@ namespace VisionApp.Flow.Vm
                 {
                     if (choice == None) { Unlink(d, nodeId, p.Id); continue; }
                     pick = sources.FirstOrDefault(s => s.Value == choice);
+                }
+                else
+                {
+                    var cur0 = d.LinkInto(nodeId, p.Id);
+                    var keep = cur0 == null ? null : sources.FirstOrDefault(s => s.Node.Id == cur0.FromNode && s.Port.Id == cur0.FromPort);
+                    if (keep != null) { node.Params[ChoiceKey(p.Id)] = keep.Value; continue; }
                 }
                 if (pick == null && (!p.Optional || p.Type == PortType.Pose)) pick = sources.FirstOrDefault();
                 if (pick == null) { Unlink(d, nodeId, p.Id); continue; }

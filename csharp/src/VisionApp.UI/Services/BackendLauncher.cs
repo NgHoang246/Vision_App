@@ -16,6 +16,7 @@ namespace VisionApp.UI.Services
     public static class BackendLauncher
     {
         private static Process _proc;
+        private static Task _starting = Task.CompletedTask;
         private static StreamWriter _log;
 
         /// <summary>Trạng thái cho nhật ký / tooltip.</summary>
@@ -25,12 +26,15 @@ namespace VisionApp.UI.Services
         {
             if (Environment.GetEnvironmentVariable("VISIONAPP_BACKEND_AUTOSTART") == "0") return;
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri) || !uri.IsLoopback) return; // máy chủ ở máy khác: không tự chạy
-            Task.Run(() =>
+            _starting = Task.Run(() =>
             {
                 try { Start(uri, log); }
                 catch (Exception ex) { Status = "Không tự chạy được backend: " + ex.Message; log?.Invoke("err", Status); }
             });
         }
+
+        /// <summary>Chờ backend do app tự chạy sẵn sàng (đăng nhập ngay khi vừa mở app) — tối đa <paramref name="ms"/>.</summary>
+        public static Task WaitReadyAsync(int ms = 20000) => Task.WhenAny(_starting, Task.Delay(ms));
 
         private static bool PortOpen(string host, int port)
         {

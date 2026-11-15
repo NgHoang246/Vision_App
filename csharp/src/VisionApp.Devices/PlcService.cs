@@ -132,7 +132,27 @@ namespace VisionApp.Devices
                     return true;
                 }
             }
-            catch (Exception ex) { message = ex.Message; return false; }
+            catch (Exception ex) { message = Friendly(ex, cfg); return false; }
+        }
+
+        /// <summary>Lỗi mạng / Modbus → câu tiếng Việt dễ hiểu (thông báo gốc của Windows thường là tiếng Anh, khó hiểu).</summary>
+        public static string Friendly(Exception ex, PlcSettings cfg)
+        {
+            var at = $"{cfg.Ip}:{cfg.Port}";
+            switch (ex)
+            {
+                case TimeoutException _ when ex.Message.StartsWith("Không"): return ex.Message;
+                case TimeoutException _: return $"PLC {at} không trả lời (quá {cfg.TimeoutMs} ms)";
+                case System.IO.IOException _:
+                case SocketException _:
+                case ObjectDisposedException _:
+                    return $"Mất kết nối tới PLC {at}";
+                case InvalidOperationException _ when ex.Message.IndexOf("socket", StringComparison.OrdinalIgnoreCase) >= 0
+                                                   || ex.Message.IndexOf("connect", StringComparison.OrdinalIgnoreCase) >= 0:
+                    return $"Mất kết nối tới PLC {at}";
+                default:
+                    return ex.GetType().Name == "SlaveException" ? $"PLC {at} từ chối lệnh (sai địa chỉ thanh ghi / Unit ID?): {ex.Message}" : ex.Message;
+            }
         }
 
         // ---------------- I/O có khóa ----------------
@@ -172,7 +192,7 @@ namespace VisionApp.Devices
                 catch (Exception ex)
                 {
                     _port?.Dispose(); _port = null;
-                    SetConnected(false, ex.Message);
+                    SetConnected(false, Friendly(ex, _cfg));
                     return false;
                 }
             }
@@ -203,7 +223,7 @@ namespace VisionApp.Devices
                 catch (Exception ex)
                 {
                     lock (_io) { _port?.Dispose(); _port = null; }
-                    SetConnected(false, ex.Message);
+                    SetConnected(false, Friendly(ex, _cfg));
                     Sleep(1000);
                 }
             }

@@ -19,14 +19,28 @@ namespace VisionApp.Devices
             return c;
         }
 
-        public static DeviceSettings Load(string path)
+        public static DeviceSettings Load(string path) => Load(path, out _);
+
+        /// <summary>
+        /// Đọc cấu hình. File hỏng: không chặn app khởi động (dùng mặc định) nhưng giữ bản sao "&lt;file&gt;.bad-&lt;thời gian&gt;"
+        /// để lần Lưu sau không làm mất cấu hình cũ, và trả <paramref name="error"/> để báo người dùng.
+        /// </summary>
+        public static DeviceSettings Load(string path, out string error)
         {
+            error = null;
+            if (!File.Exists(path)) return new DeviceSettings();
             try
             {
-                if (File.Exists(path)) return JsonConvert.DeserializeObject<DeviceSettings>(File.ReadAllText(path)) ?? new DeviceSettings();
+                return JsonConvert.DeserializeObject<DeviceSettings>(File.ReadAllText(path)) ?? new DeviceSettings();
             }
-            catch { /* file hỏng → dùng mặc định, không chặn app khởi động */ }
-            return new DeviceSettings();
+            catch (Exception ex)
+            {
+                var bak = path + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                try { File.Copy(path, bak, true); } catch { bak = null; }
+                error = $"{Path.GetFileName(path)} bị lỗi ({ex.Message}) — đang dùng cấu hình thiết bị mặc định (PLC tắt)" +
+                        (bak != null ? $"; bản gốc giữ ở {Path.GetFileName(bak)}" : "");
+                return new DeviceSettings();
+            }
         }
 
         public void Save(string path)

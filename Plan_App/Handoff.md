@@ -7,7 +7,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
 - **Đang làm:** nối engine thật vào giao diện kiểu VisionMaster (`csharp/src/VisionApp.UI/Demo/`).
   - Plan đã duyệt: `C:\Users\hnguy\.claude\plans\b-y-gi-1-l-curried-matsumoto.md` (7 bước A–G).
   - Nhánh git **`vm-engine`**, mỗi bước một commit; `main` còn ở trước khi nối engine.
-- **Đã xong A–G** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **96 test đạt**.
+- **Đã xong A–G** (xem mục 3, "Nối engine vào giao diện VisionMaster"). Build sạch, **105 test đạt**.
 - **Việc tiếp theo:**
   - **Đã xóa màn cũ (người dùng duyệt 2026-11-15):** flow editor Nodify (FlowEditorView + FlowEditorViewModel, ToolEditorWindow, Inspector…), màn Sản xuất cũ (RunView / RunViewModel), DeviceSettingsWindow, VisionImageView, gói Nodify. **Giữ** Duyệt ca (Claude), Lịch sử, Thống kê — mở qua Hệ thống › Duyệt và truy vết. Code cũ tra cứu ở commit trước `xóa màn cũ` hoặc nhánh `ui-truoc-visionmaster`.
   - Người dùng sẽ tự thử trigger bằng Modbus Poll + `tools/plc_sim.py` (xem mục 5). Chờ phản hồi.
@@ -162,8 +162,14 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - Thay đổi chỉ nằm trong tool (.vpp, ghi ngay vào draft/tools) không làm tab hiện "*".
     - Trạng thái Khóa chưa lưu theo recipe (mở lại app là mở khóa).
     - Luồng có Nguồn ảnh "Ảnh cục bộ" không chạy trong sản xuất (không gắn camera).
+  - **Sửa sau khi tự mô phỏng (2026-11-15):**
+    - **Nghiêm trọng:** `VmFlow.AutoLink` xóa dây vào đầu vào tùy chọn (A/B/C của module điều kiện) của flow cũ khi chưa có lựa chọn đã lưu → module điều kiện không kiểm gì → `All()` rỗng = đạt → OK sai, PLC nhận OK. Sửa: giữ dây hợp lệ đang có (lưu thành lựa chọn); module điều kiện không kiểm được điều kiện nào → LỖI. Dữ liệu thật của người dùng (ABC-01/CAM3 nháp, v1) còn đủ dây, không bị ảnh hưởng.
+    - Ảnh giả lập của engine (SimulatedPart 2448×2048) giờ vẽ thật (`ImageUtil.RenderPart`) thay vì tấm demo "LOT 2611-A" → đồ họa kết quả khớp ảnh; ảnh gửi máy chủ cũng đúng.
+    - `devices.json` hỏng: giữ bản `.bad-<thời gian>` và báo lên nhật ký / toast (trước đây lặng lẽ dùng mặc định, lần Lưu sau ghi đè mất cấu hình).
+    - Đăng nhập chờ backend tự chạy sẵn sàng (tối đa 20 s); màn Vận hành làm mới dòng PLC mỗi giây (PLC rớt thấy ngay, chữ đỏ); lỗi mạng PLC dịch sang tiếng Việt (`PlcService.Friendly`); bố cục hộp Camera (trạng thái lỗi dài, ô Line bật đèn).
+    - Test tích hợp Modbus TCP thật (`ModbusIntegrationTests`, PLC giả trong test): bắt tay, chạy tất cả, mã lạ, PLC rớt / có lại, PLC bật sau, trigger dồn dập, trigger riêng song song + heartbeat, kiểm tra kết nối, dừng khi đang chạy.
     - Bộ đếm sản xuất chưa lưu xuống đĩa (mở lại app về 0).
-  - Test: 96 đạt.
+  - Test: 105 đạt.
 
 ## 4. Lỗi / việc còn tồn
 

@@ -68,6 +68,14 @@ namespace VisionApp.Flow.Nodes
                 used.Add(ok);
                 res.Details.Add(new DetailLine(ok, $"{rule.Source} = {Format(v)} {OpLabel(rule.Op)} {rhs}"));
             }
+            if (used.Count == 0)
+            {
+                // Không kiểm được điều kiện nào (chưa nối A/B/C…) thì không được coi là đạt
+                res.Status = NodeStatus.Error;
+                res.Summary = "Chưa nối điều kiện nào — chọn nguồn cho A / B / C";
+                res.Outputs["t"] = false; res.Outputs["f"] = false;
+                return res;
+            }
             var pass = node.Join == JoinMode.Or ? used.Any(x => x) : used.All(x => x);
             res.Status = pass ? NodeStatus.Ok : NodeStatus.Ng;
             res.Outputs["t"] = pass;
