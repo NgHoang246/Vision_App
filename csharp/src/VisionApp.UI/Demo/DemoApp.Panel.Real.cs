@@ -74,17 +74,30 @@ namespace VisionApp.UI.Demo
                 foreach (var p in ins) basic.Children.Add(Row(p.Label, InputChoice(R, p)));
             }
 
-            // ---- Nguồn ảnh: chọn camera / ảnh cục bộ (tham số của giao diện), đường dẫn ảnh của node Ảnh từ file ----
+            // ---- Nguồn ảnh (Image Source của VisionMaster): Camera → chọn camera; Ảnh cục bộ → một file / thư mục ----
+            var local = n.K == "camera" && fn.Type == "imagefile";
             if (n.K == "camera")
             {
                 basic.Children.Add(Section("Nguồn ảnh"));
-                foreach (var f in (DemoCatalog.ParamsOf("camera").Basic ?? new DField[0]).Where(f => f.Label == ToolMap.SrcParam || f.Label == ToolMap.CamParam))
-                    basic.Children.Add(Field(f, n));
-                basic.Children.Add(Row("", Mut("Đổi nguồn ảnh xong bấm Xác nhận rồi Thực thi", 11)));
+                var srcOpts = new[] { ToolMap.SrcCamera, ToolMap.SrcLocal };
+                basic.Children.Add(Row(ToolMap.SrcParam, Combo(srcOpts, local ? ToolMap.SrcLocal : ToolMap.SrcCamera, v => SwitchImageSource(n, v))));
+                if (!local)
+                {
+                    foreach (var f in (DemoCatalog.ParamsOf("camera").Basic ?? new DField[0]).Where(f => f.Label == ToolMap.CamParam))
+                        basic.Children.Add(Field(f, n));
+                }
+                else
+                {
+                    var mode = type.Params.First(p => p.Id == "src");
+                    basic.Children.Add(Row("Kiểu", SpecField(R, mode)));
+                    basic.Children.Add(Row(fn.Params.TryGetValue("src", out var sm) && sm == ImageFileNode.SrcFolder ? "Thư mục ảnh" : "File ảnh", SpecField(R, type.Params.First(p => p.Id == "path"))));
+                    basic.Children.Add(Row("", Mut(LocalImageInfo(fn), 11, true)));
+                }
             }
 
             // ---- Tham số engine (tiêu chí của app, đường dẫn…) ----
-            var specs = type.Params.Where(p => !p.ToolOwned && p.Id != "cam" && !(s != null && s.Fields.Any(f => f.Id == p.Id))).ToList();
+            var specs = type.Params.Where(p => !p.ToolOwned && p.Id != "cam" && !(local && (p.Id == "src" || p.Id == "path"))
+                                               && !(s != null && s.Fields.Any(f => f.Id == p.Id))).ToList();
             if (specs.Count > 0)
             {
                 basic.Children.Add(Section(s != null ? "Tiêu chí" : "Tham số"));
@@ -172,10 +185,40 @@ namespace VisionApp.UI.Demo
             });
         }
 
+        /// <summary>Đổi Nguồn ảnh (Camera / Ảnh cục bộ): đổi loại node rồi dựng lại hộp tham số ngay để hiện đúng ô của nguồn mới.</summary>
+        private void SwitchImageSource(DNode n, string src)
+        {
+            var cur = n.Params.TryGetValue(ToolMap.SrcParam, out var c) ? c : ToolMap.SrcCamera;
+            if (cur == src) return;
+            PushUndo();
+            n.Params[ToolMap.SrcParam] = src;
+            W.Dispatcher.BeginInvoke(new Action(() => { ClosePanel(null); OpenPanel(n); }));
+        }
+
+        /// <summary>Dòng thông tin dưới đường dẫn: số ảnh trong thư mục / file có tồn tại không.</summary>
+        private static string LocalImageInfo(FlowNode fn)
+        {
+            var path = (fn.Params.TryGetValue("path", out var p) ? p : "").Trim().Trim('"');
+            var folder = fn.Params.TryGetValue("src", out var s) && s == ImageFileNode.SrcFolder;
+            if (path.Length == 0) return folder ? "Bấm nút mở để chọn thư mục ảnh — mỗi lần chạy lấy ảnh kế tiếp" : "Bấm nút mở để chọn file ảnh";
+            try
+            {
+                if (folder)
+                    return System.IO.Directory.Exists(path) ? $"{ImageFileNode.ListImages(path).Count} ảnh (.bmp .png .jpg .tif .idb .cdb) · mỗi lần chạy lấy ảnh kế tiếp" : "Không có thư mục này";
+                return System.IO.File.Exists(path) ? "" : "Không có file này";
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
         private UIElement SpecField(RealPnl R, ParamSpec p)
         {
             var cur = R.Fn.Params.TryGetValue(p.Id, out var v) ? v : p.Default;
-            void Set(string x) { R.Fn.Params[p.Id] = x; RealRerun(); }
+            // Kiểu / đường dẫn của Ảnh cục bộ: dựng lại hộp để nhãn + số ảnh cập nhật
+            void Set(string x)
+            {
+                R.Fn.Params[p.Id] = x; RealRerun();
+                if (R.Fn.Type == "imagefile" && p.Id == "src") W.Dispatcher.BeginInvoke(new Action(() => { var n = R.N; ClosePanel(null); OpenPanel(n); }));
+            }
             if (p.Kind == ParamKind.Choice) return Combo(p.Options, cur, Set);
             var box = Input(cur, Set);
             if (string.IsNullOrEmpty(p.Browse)) return box;
@@ -184,14 +227,14 @@ namespace VisionApp.UI.Demo
                 var folder = p.Browse == "folder" || (p.Browse == "image" && R.Fn.Params.TryGetValue("src", out var src) && src == ImageFileNode.SrcFolder);
                 if (folder)
                 {
-                    using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = p.Label })
-                        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK) box.Text = dlg.SelectedPath;
+                    using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = p.Label, SelectedPath = box.Text ?? "" })
+                        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK) { box.Text = dlg.SelectedPath; Reopen(R); }
                     return;
                 }
                 var filter = p.Browse == "image" ? "Ảnh (*.bmp;*.png;*.jpg;*.tif;*.idb;*.cdb)|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.idb;*.cdb|Tất cả|*.*"
                            : p.Browse.StartsWith("file:") ? p.Browse.Substring(5) + "|Tất cả|*.*" : "Tất cả|*.*";
                 var f = new Microsoft.Win32.OpenFileDialog { Filter = filter, Title = p.Label };
-                if (f.ShowDialog(W) == true) box.Text = f.FileName;
+                if (f.ShowDialog(W) == true) { box.Text = f.FileName; Reopen(R); }
             });
             return Fill(b, box);
         }
@@ -375,6 +418,13 @@ namespace VisionApp.UI.Demo
             foreach (var (r, g) in R.Regions0) { try { if (g != null && R.S.Regions.Contains(r)) r.Set(g); } catch { } }
             try { R.S?.Save?.Invoke(); } catch { }
             VmFlow.AutoLinkAll(R.Doc, W.Vm.Registry);
+        }
+
+        /// <summary>Chọn file / thư mục cho Ảnh cục bộ: dựng lại hộp để số ảnh cập nhật (và chạy lại module).</summary>
+        private void Reopen(RealPnl R)
+        {
+            if (R.Fn.Type != "imagefile") return;
+            W.Dispatcher.BeginInvoke(new Action(() => { if (_real != R) return; var n = R.N; ClosePanel(null); OpenPanel(n); }), DispatcherPriority.Background);
         }
 
         /// <summary>Mở editor VisionPro gốc cho module thật (tham số hiếm chưa có trong hộp).</summary>

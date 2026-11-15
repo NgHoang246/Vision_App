@@ -167,6 +167,7 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
     - Ảnh giả lập của engine (SimulatedPart 2448×2048) giờ vẽ thật (`ImageUtil.RenderPart`) thay vì tấm demo "LOT 2611-A" → đồ họa kết quả khớp ảnh; ảnh gửi máy chủ cũng đúng.
     - `devices.json` hỏng: giữ bản `.bad-<thời gian>` và báo lên nhật ký / toast (trước đây lặng lẽ dùng mặc định, lần Lưu sau ghi đè mất cấu hình).
     - Đăng nhập chờ backend tự chạy sẵn sàng (tối đa 20 s); màn Vận hành làm mới dòng PLC mỗi giây (PLC rớt thấy ngay, chữ đỏ); lỗi mạng PLC dịch sang tiếng Việt (`PlcService.Friendly`); bố cục hộp Camera (trạng thái lỗi dài, ô Line bật đèn).
+    - Nhóm "Thu nhận ảnh" (2026-11-15): Nguồn ảnh đổi Camera ↔ Ảnh cục bộ thì hộp tham số dựng lại ngay; Ảnh cục bộ có Kiểu (Một file / Thư mục lần lượt), đường dẫn + nút mở, số ảnh trong thư mục (trước đây không có chỗ chọn thư mục → không đọc được ảnh). "Xuất ảnh" nối node `saveimg` (ghi file thật). "Thu nhiều ảnh", "Nguồn sáng" vẫn giả lập (cần điều khiển đèn / phơi sáng nhiều lần — trạm không có bộ điều khiển đèn).
     - Test tích hợp Modbus TCP thật (`ModbusIntegrationTests`, PLC giả trong test): bắt tay, chạy tất cả, mã lạ, PLC rớt / có lại, PLC bật sau, trigger dồn dập, trigger riêng song song + heartbeat, kiểm tra kết nối, dừng khi đang chạy.
     - Bộ đếm sản xuất chưa lưu xuống đĩa (mở lại app về 0).
   - Test: 105 đạt.

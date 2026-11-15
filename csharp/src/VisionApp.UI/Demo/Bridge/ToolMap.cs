@@ -29,7 +29,7 @@ namespace VisionApp.UI.Demo.Bridge
             ["filter"] = "filter", ["colortrans"] = "convert",
             ["cond"] = "condition", ["branch"] = "switch", ["branchstr"] = "switch",
             ["varcalc"] = "expr", ["var"] = "var",
-            ["save"] = "saveimg",
+            ["save"] = "saveimg", ["imgout"] = "saveimg",
             ["limit"] = "limit", ["result"] = "result", ["log"] = "log", ["toolblock"] = "toolblock", ["publish"] = "publish",
             ["plc"] = "plcwrite",
         };
