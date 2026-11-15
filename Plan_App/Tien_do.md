@@ -1,0 +1,129 @@
+# Tiến độ — phần còn thiếu của Vision App
+
+Lập 2026-11-15 sau khi xong kế hoạch A–G (nối engine vào giao diện VisionMaster). Cập nhật ô đánh dấu khi làm xong từng việc.
+Chi tiết trạng thái dự án: [Handoff.md](Handoff.md).
+
+Ký hiệu: `[x]` xong · `[~]` đang làm / xong một phần · `[ ]` chưa làm.
+
+## 1. Chưa thử với thiết bị thật (rủi ro lớn nhất)
+
+- [ ] Camera MVS thật (máy dev chưa cài MVS runtime): chụp, phơi sáng, timeout, bật đèn theo line.
+- [ ] PLC thật: xác nhận bảng thanh ghi D100… của trạm, địa chỉ đếm từ 0 hay 1.
+- [ ] Đầu đọc RFID thật: định dạng khung dữ liệu, baud.
+- [ ] Claude thật (backend đang chạy chế độ mock vì chưa có API key).
+- [ ] Module "Gửi PLC" (plcwrite) chạy trên app (mới có test đơn vị).
+
+## 2. Tool còn giả lập
+
+Lúc lập danh sách: 33 / 86 tool chạy thật. Nguyên tắc: ưu tiên tool của VisionPro; thiếu thì bổ sung bằng OpenCV.
+Bảng chi tiết từng tool ở mục "Tool" cuối file.
+
+## 3. Cửa sổ còn là bản demo
+
+- [ ] Cài đặt hệ thống: mật khẩu phân quyền, tự khởi động cùng Windows, tự nạp giải pháp, tự động lưu, chiến lược chạy (hiện chỉ màu giao diện là thật).
+- [ ] Đèn (bộ điều khiển): tĩnh.
+- [ ] Script toàn cục: chỉ là ô soạn thảo.
+- [ ] Biến toàn cục: nhập / xuất CSV.
+- [ ] Vận hành: "Chỉnh sửa bố cục", "Xuất chương trình".
+- [ ] Hộp tham số: "Vẽ vùng loại trừ", "Nạp mô hình từ tệp".
+- [ ] Menu Công cụ: Hướng dẫn hiệu chuẩn, Hàng đợi dữ liệu.
+
+## 4. Hạn chế trong phần đã làm
+
+- [ ] ROI trên khung ảnh chỉ chữ nhật thẳng / tròn; góc xoay nhập số.
+- [ ] Hoàn tác (Ctrl+Z) không gồm thay đổi bên trong tool.
+- [ ] Thay đổi chỉ nằm trong tool không làm tab hiện dấu `*`.
+- [ ] Bộ đếm sản xuất và trạng thái Khóa không lưu qua lần mở app sau.
+- [ ] Luồng dùng "Ảnh cục bộ" không chạy trong sản xuất (không gắn camera).
+- [ ] "Áp dụng khi đổi ca" chỉ có hiệu lực khi dừng rồi chạy lại sản xuất; chưa có nút đổi ca.
+- [ ] Xóa module chưa chắc xóa hết file cấu hình tool cũ (lỗi #3 trong Handoff).
+- [ ] Chưa thử: bấm đúp ảnh đổi kết quả trong cửa sổ So sánh; chọn thư mục ảnh khi So sánh luồng dùng camera.
+
+## 5. Kế hoạch chưa được duyệt
+
+- [ ] Màn "Kiểm tra thiết bị" (Handoff mục 6.1): bảng theo dõi thanh ghi PLC trực tiếp, ghi tay, thử chụp N lần, dữ liệu thô RFID.
+- [ ] Thay dần VisionPro bằng OpenCV (Handoff mục 6.2).
+
+## 6. Quản lý mã nguồn
+
+- [ ] Gộp nhánh `vm-engine` về `main`.
+- [ ] Tạo remote để sao lưu ngoài máy này.
+- [ ] Thư mục `.CLAUDE` người dùng chuyển ra gốc: chưa commit (thay đổi của người dùng).
+
+## Thứ tự đề xuất
+
+1. Gộp `vm-engine` về `main`, tạo remote.
+2. Thử camera MVS và PLC thật.
+3. Nối thật các tool còn giả lập.
+4. Cài đặt hệ thống có tác dụng thật (tự nạp giải pháp, mở thẳng màn Vận hành).
+5. Lưu bộ đếm sản xuất, nút đổi ca.
+
+## Tool — trạng thái từng module
+
+Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (không cần thư viện ảnh) · — = chưa có.
+
+| Nhóm | Module (khóa) | Engine | Trạng thái |
+|---|---|---|---|
+| Thu nhận ảnh | Nguồn ảnh (camera) | VP / App | [x] |
+| | Xuất ảnh (imgout) | App | [x] |
+| | Thu nhiều ảnh (multi) | — | [ ] cần điều khiển phơi sáng / đèn theo lần chụp |
+| | Nguồn sáng (light) | — | [ ] trạm không có bộ điều khiển đèn |
+| Định vị | Khớp nhanh, Khớp chính xác cao, Tìm vòng tròn, Tìm đường thẳng, Blob, Caliper, Tìm cạnh, Hiệu chỉnh vị trí | VP | [x] |
+| | Định vị Mark (mark) | — | [ ] |
+| | Tìm hình chữ nhật (rect) | — | [ ] |
+| | Tìm đỉnh (peak) | — | [ ] |
+| | Giao điểm cạnh (edgex) | — | [ ] |
+| | Tìm tứ giác (quad) | — | [ ] |
+| | Tìm nhiều đường (multiline) | — | [ ] |
+| Đo lường | C2C, đường–tròn, đường–đường, đường kính, cường độ, histogram | VP / App | [x] |
+| | Khoảng cách cạnh (edgedist) | — | [ ] |
+| Tạo hình học | Khớp đường tròn (circlefit) | — | [ ] |
+| | Khớp đường thẳng (linefit) | — | [ ] |
+| | Tạo hình học (geogen) | — | [ ] |
+| Nhận dạng | Mã vạch, mã 2D, OCR | VP | [x] |
+| | OCR học sâu (dlocr) | — | [ ] |
+| | Đọc mã học sâu (dlcode) | — | [ ] |
+| Học sâu | Phân vùng ảnh (dlseg) | — | [ ] |
+| | Phát hiện đối tượng (dldet) | — | [ ] |
+| | Phân loại ảnh (dlcls) | — | [ ] |
+| | Phát hiện bất thường (dlanom) | — | [ ] |
+| Hiệu chuẩn | Bàn cờ (calboard) | — | [ ] |
+| | N điểm (caln) | — | [ ] |
+| | Méo (distort) | — | [ ] |
+| | Ánh xạ camera (cammap) | — | [ ] |
+| | Nạp hiệu chuẩn (loadcal) | — | [ ] |
+| Tính toán | Tính toán biến, Đọc biến toàn cục | App | [x] |
+| | Căn chỉnh 1 điểm (align) | — | [ ] |
+| | Tính tâm xoay (rotc) | — | [ ] |
+| | Chuyển đổi hiệu chuẩn (coord) | — | [ ] |
+| | Chuyển đổi tỷ lệ (scale) | — | [ ] |
+| Xử lý ảnh | Lọc ảnh | VP | [x] |
+| | Ghép ảnh (combine) | — | [ ] |
+| | Hình thái học (morph) | — | [ ] |
+| | Nhị phân hóa (binary) | — | [ ] |
+| | Phép toán ảnh (compute) | — | [ ] |
+| | Đánh giá độ nét (clarity) | — | [ ] |
+| | Hiệu chỉnh bóng (shade) | — | [ ] |
+| | Chuẩn hóa ảnh (normalize) | — | [ ] |
+| Xử lý màu | Chuyển đổi màu | VP | [x] |
+| | Trích xuất màu (colorext) | — | [ ] |
+| | Đo màu (colormeas) | — | [ ] |
+| | Nhận dạng màu (color) | — | [ ] |
+| Phát hiện lỗi | Kiểm tra ký tự OCV (ocv) | — | [ ] |
+| | Lỗi cạnh cung (arcdef) | — | [ ] |
+| | Lỗi cạnh thẳng (linedef) | — | [ ] |
+| | Tương phản lỗi (defcontrast) | — | [ ] |
+| Logic | Điều kiện, Rẽ nhánh, Rẽ nhánh chuỗi, Giới hạn, Kết quả, Nhật ký, Job VisionPro | App / VP | [x] |
+| | Logic (logicop) | — | [ ] |
+| | Định dạng chuỗi (format) | — | [ ] |
+| | Script (script) | — | [ ] |
+| | Nhóm (group) | — | [ ] |
+| | Đo thời gian (timer) | — | [ ] |
+| | Tập dữ liệu (dataset) | — | [ ] |
+| | Lưu văn bản (savetext) | — | [ ] |
+| | Vòng lặp (loop) | — | [ ] |
+| Giao tiếp | Gửi PLC, Lưu ảnh, Gửi máy chủ | App | [x] |
+| | Gửi dữ liệu (send) | — | [ ] |
+| | IO camera (camio) | — | [ ] |
+| | Phân tích giao thức (parse) | — | [ ] |
+| | Đóng gói giao thức (assemble) | — | [ ] |
