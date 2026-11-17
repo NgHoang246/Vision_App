@@ -205,6 +205,16 @@ namespace VisionApp.Flow.Tests
             var poly = r.Graphics.Last(x => x.Kind == GraphicKind.Polygon && x.Color == GraphicColor.Ok).Points;
             foreach (var t in new[] { new PointD(170, 150), new PointD(470, 150), new PointD(470, 290), new PointD(170, 290) })
                 Assert.True(poly.Min(p => Math.Abs(p.X - t.X) + Math.Abs(p.Y - t.Y)) < 4, $"thiếu góc ({t.X}; {t.Y})");
+
+            // Vùng loại trừ phủ cái tai → blob chỉ còn chữ nhật 300×100; viền vùng loại trừ vẽ đỏ nét đứt
+            Settings.MaskList.Write(doc.Find("r"), new[] { new double[] { 420, 140, 480, 140, 480, 189, 420, 189 } });
+            var m = Run(reg, doc, "rect", new Dictionary<string, object> { ["img"] = img }, id: "r");
+            Assert.Equal(NodeStatus.Ok, m.Status);
+            Assert.InRange((double)m.Output("h"), 97, 103);
+            Assert.InRange(((PointG)m.Output("center")).Y, 238, 242);
+            Assert.Contains(m.Graphics, x => x.Kind == GraphicKind.Polygon && x.Color == GraphicColor.Ng && x.Dashed);
+            Settings.MaskList.Write(doc.Find("r"), null);
+            Assert.InRange((double)Run(reg, doc, "rect", new Dictionary<string, object> { ["img"] = img }, id: "r").Output("h"), 137, 143); // bỏ mặt nạ
         }
 
         [Fact]

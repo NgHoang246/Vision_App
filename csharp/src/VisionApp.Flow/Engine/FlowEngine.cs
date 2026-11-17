@@ -39,6 +39,20 @@ namespace VisionApp.Flow.Engine
         /// Khác HoldImage: các module khác (bộ đếm, ghi file…) vẫn coi đây là một lần chạy mới. "Chạy liên tục" để false.
         /// </summary>
         public bool KeepImage { get; set; }
+
+        /// <summary>Vòng lặp đang chạy (module "loop"): các module phía sau nó chạy lại với chỉ số kế tiếp.</summary>
+        internal LoopState Loop;
+        /// <summary>Số vòng đã chạy của module Vòng lặp gần nhất (0 = chưa có vòng lặp).</summary>
+        public int LoopCount { get; internal set; }
+    }
+
+    internal sealed class LoopState
+    {
+        public string NodeId;
+        public int Pos, LastPos, Count;
+        public HashSet<string> Body;
+        public double Cur, End, Step;
+        public bool StopOnNg;
     }
 
     public sealed class FlowEngine
@@ -56,6 +70,19 @@ namespace VisionApp.Flow.Engine
         /// <summary>Tên recipe đang chạy (ToolBlock có input "Model" sẽ được gán giá trị này, như SmartInspection).</summary>
         public string Recipe { get; set; } = "";
         public IList<GlobalVariable> Globals => _globals;
+
+        /// <summary>Module ghi biến toàn cục (Gửi dữ liệu › Biến toàn cục…); phát trên luồng đang chạy.</summary>
+        public event Action<string, string> GlobalSet;
+
+        /// <summary>Ghi giá trị biến toàn cục đã khai báo; false nếu chưa có biến tên này.</summary>
+        public bool SetGlobalValue(string name, string value)
+        {
+            var g = _globals.FirstOrDefault(x => x.Name == name);
+            if (g == null) return false;
+            g.Value = value ?? "";
+            GlobalSet?.Invoke(name, g.Value);
+            return true;
+        }
 
         /// <param name="runTo">Nếu có: chỉ chạy node này và các node phía trước nó ("Chạy đến đây").</param>
         public FlowRun Start(FlowDocument doc, FrameInput frame, string runTo = null)
@@ -79,9 +106,51 @@ namespace VisionApp.Flow.Engine
                 res.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
             run.Results[id] = res;
             if (node.Type == "camera" && res.Output("img") is FrameInput grabbed) run.Frame = grabbed;
+            if (node.Type == "loop" && res.Status == NodeStatus.Ok) BeginLoop(run, node, res);
             run.Index++;
+            AdvanceLoop(run);
             if (run.IsDone) run.Verdict = VerdictOf(run.Document, run.Results);
             return res;
+        }
+
+        /// <summary>Tối đa số vòng của một module Vòng lặp (chống treo khi đặt sai bước).</summary>
+        public const int MaxLoops = 10000;
+
+        private void BeginLoop(FlowRun run, FlowNode node, NodeResult res)
+        {
+            if (run.Loop != null) { res.Status = NodeStatus.Error; res.Summary = "Không hỗ trợ vòng lặp lồng trong vòng lặp"; return; }
+            var body = FlowGraph.Descendants(run.Document, node.Id);
+            body.IntersectWith(run.Order);
+            double P(string id, double def) => Fmt.D(ResolveParam(node, id, run.Results)) ?? def;
+            var start = Fmt.D(res.Output("i")) ?? 0; var end = P("end", start); var step = P("step", 1);
+            run.LoopCount = 1;
+            if (body.Count == 0) return;
+            run.Loop = new LoopState
+            {
+                NodeId = node.Id, Pos = run.Index, LastPos = Enumerable.Range(0, run.Order.Count).Where(i => body.Contains(run.Order[i])).Max(), Count = 1, Body = body,
+                Cur = start, End = end, Step = step, StopOnNg = Convert.ToString(ResolveParam(node, "stopNg", run.Results), CultureInfo.InvariantCulture) == "Có",
+            };
+        }
+
+        /// <summary>Hết thân vòng: còn vòng thì đặt lại kết quả thân vòng và quay về module đầu thân vòng; đang lặp thì bỏ qua module ngoài thân vòng.</summary>
+        private static void AdvanceLoop(FlowRun run)
+        {
+            var lp = run.Loop;
+            if (lp == null) return;
+            if (run.Index > lp.LastPos)
+            {
+                var ng = lp.StopOnNg && lp.Body.Any(b => run.Results[b].Status == NodeStatus.Ng || run.Results[b].Status == NodeStatus.Error);
+                var next = lp.Cur + lp.Step;
+                var more = !ng && lp.Step != 0 && (lp.Step > 0 ? next <= lp.End + 1e-9 : next >= lp.End - 1e-9) && lp.Count < MaxLoops;
+                if (!more) { run.Loop = null; return; }
+                lp.Cur = next; lp.Count++; run.LoopCount = lp.Count;
+                var lr = run.Results[lp.NodeId];
+                lr.Outputs["i"] = lp.Cur; lr.Outputs["n"] = (double)lp.Count;
+                lr.Summary = $"Vòng {lp.Count} · i = {lp.Cur.ToString("0.###", CultureInfo.InvariantCulture)}";
+                foreach (var b in lp.Body) run.Results[b] = NodeResult.Of(NodeStatus.Pending, "");
+                run.Index = lp.Pos + 1;
+            }
+            while (lp.Count > 1 && run.Index <= lp.LastPos && !lp.Body.Contains(run.Order[run.Index])) run.Index++;
         }
 
         public FlowRun RunToEnd(FlowDocument doc, FrameInput frame)
@@ -204,6 +273,7 @@ namespace VisionApp.Flow.Engine
             var ctx = new NodeContext(d, n, frame, inputs, id => ResolveParam(n, id, R))
             {
                 Global = name => _globals.FirstOrDefault(g => g.Name == name)?.Value,
+                SetGlobal = SetGlobalValue,
                 Recipe = Recipe ?? "",
                 HoldImage = holdImage,
                 KeepImage = keepImage,

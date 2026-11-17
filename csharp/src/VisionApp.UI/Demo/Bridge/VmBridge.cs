@@ -264,6 +264,25 @@ namespace VisionApp.UI.Demo.Bridge
             System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(vars, Formatting.Indented, Js));
         }
 
+        // ---------------- hàng đợi dữ liệu (theo recipe) ----------------
+
+        public string QueuesPath(string recipe) => System.IO.Path.Combine(Store.Root, recipe, "data_queues.json");
+
+        public List<Flow.Vm.DataQueueDef> LoadQueues(string recipe)
+        {
+            var p = QueuesPath(recipe);
+            if (!System.IO.File.Exists(p)) return new List<Flow.Vm.DataQueueDef>();
+            try { return JsonConvert.DeserializeObject<List<Flow.Vm.DataQueueDef>>(System.IO.File.ReadAllText(p)) ?? new List<Flow.Vm.DataQueueDef>(); }
+            catch { return new List<Flow.Vm.DataQueueDef>(); }
+        }
+
+        public void SaveQueues(string recipe, IEnumerable<Flow.Vm.DataQueueDef> defs)
+        {
+            var p = QueuesPath(recipe);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+            System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(defs, Formatting.Indented));
+        }
+
         // ---------------- script toàn cục (theo recipe) ----------------
 
         public string ScriptPath(string recipe) => System.IO.Path.Combine(Store.Root, recipe, "global_script.cs");

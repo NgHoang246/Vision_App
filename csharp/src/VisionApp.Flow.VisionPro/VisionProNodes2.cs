@@ -135,12 +135,15 @@ namespace VisionApp.Flow.VisionPro
             var tool = Tool(ctx);
             tool.InputImage = img;
             if (ctx.In("roi") is ICogRegion roi) tool.Region = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.InputImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool);
             if (fail != null) return fail;
             var h = tool.Result;
             var res = NodeResult.Of(NodeStatus.Ok, $"TB {h.Mean:0.0} · σ {h.StandardDeviation:0.00}", tool.RunStatus.ProcessingTime);
             AddOutline(res, tool.Region, img);
+            res.Graphics.AddRange(masks);
             res.Details.Add(new DetailLine(null, $"TB {h.Mean:0.00} · σ {h.StandardDeviation:0.00} · min {h.Minimum} · max {h.Maximum}"));
             res.Outputs["mean"] = h.Mean; res.Outputs["std"] = h.StandardDeviation; res.Outputs["min"] = (double)h.Minimum; res.Outputs["max"] = (double)h.Maximum;
             return res;

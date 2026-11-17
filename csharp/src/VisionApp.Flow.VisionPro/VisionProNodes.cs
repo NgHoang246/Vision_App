@@ -194,6 +194,8 @@ namespace VisionApp.Flow.VisionPro
             tool.InputImage = img;
             ApplyLegacy(ctx, tool);
             if (ctx.In("roi") is ICogRegion roi) tool.SearchRegion = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.SearchImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool);
             if (fail != null) return fail;
@@ -228,6 +230,7 @@ namespace VisionApp.Flow.VisionPro
                 res.Graphics.Add(Caption("Không tìm thấy chi tiết", GraphicColor.Ng));
             }
             AddOutline(res, tool.SearchRegion, img);
+            res.Graphics.AddRange(masks);
             return res;
         }
 
@@ -333,6 +336,8 @@ namespace VisionApp.Flow.VisionPro
             tool.InputImage = img;
             ApplyLegacy(ctx, tool);
             if (ctx.In("roi") is ICogRegion roi) tool.Region = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.InputImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool);
             if (fail != null) return fail;
@@ -361,6 +366,7 @@ namespace VisionApp.Flow.VisionPro
             foreach (var b in list.OrderByDescending(b => b.Area).Take(20))
                 res.Details.Add(new DetailLine(null, $"#{++k}  diện tích {b.Area:0} · tâm ({b.CenterOfMassX:0.0}; {b.CenterOfMassY:0.0})"));
             AddOutline(res, tool.Region, img);
+            res.Graphics.AddRange(masks);
             res.Graphics.Add(Caption(res.Summary, list.Count > 0 ? GraphicColor.Ng : GraphicColor.Ok));
             return res;
         }

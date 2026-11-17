@@ -53,7 +53,7 @@ namespace VisionApp.Flow.Nodes
                 new AlignNode(), new RotCenterNode(), new CoordConvertNode(), new ScaleConvertNode(),
                 new CalibNPointNode(), new LoadCalibNode(), new CameraMapNode(),
                 new LogicOpNode(), new FormatNode(), new ScriptNode(), new GroupNode(), new TimerNode(), new DataSetNode(), new SaveTextNode(),
-                new ParseNode(), new AssembleNode(), new SendNode(),
+                new ParseNode(), new AssembleNode(), new SendNode(), new RecvNode(), new LoopNode(),
                 new MultiGrabNode(), new LightNode(), new CameraIoNode(),
             }) r.Register(n);
             // Module xử lý ảnh: khai báo sẵn, bản VisionPro / OpenCV thay thế cùng khóa khi có thư viện

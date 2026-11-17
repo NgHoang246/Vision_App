@@ -28,13 +28,15 @@ So với hướng dẫn DobotVisionStudio V4.1.2 (cùng gốc VisionMaster 4.1, 
 - [x] Đèn (bộ điều khiển) (A): thêm / đổi tên / xóa, COM (baud, bit dữ liệu, chẵn lẻ, bit dừng), mẫu lệnh, bật + độ sáng từng kênh, nút Gửi; lưu trong devices.json.
 - [x] Script toàn cục (A): biên dịch C# 5 thật, Init() một lần, Process() sau mỗi lần chạy / trigger sản xuất; Get/Set biến toàn cục (cả tên hàm SDK VisionMaster), Log; lưu `global_script.cs` theo recipe.
 - [x] Biến toàn cục (A): nhập / xuất CSV, đổi thứ tự.
-- [ ] Vận hành: "Chỉnh sửa bố cục", "Xuất chương trình".
-- [ ] Hộp tham số: "Vẽ vùng loại trừ", "Nạp mô hình từ tệp".
-- [ ] Menu Công cụ: Hướng dẫn hiệu chuẩn, Hàng đợi dữ liệu.
+- [~] Vận hành: [x] "Xuất chương trình" (B: thư mục chạy độc lập app\ + data\ portable + <tên>.cmd, mở thẳng Vận hành với giải pháp đã xuất); [ ] "Chỉnh sửa bố cục".
+- [x] Hộp tham số (B): "Vùng loại trừ" (đa giác ≤ 32 đỉnh vẽ trên khung ảnh → mặt nạ VisionPro cho Khớp mẫu, Blob, Tìm hình chữ nhật / tứ giác / đỉnh, Histogram; tọa độ pixel, không bám Fixture), "Nạp / Xuất mô hình" PatMax (.vpp).
+- [x] Menu Công cụ (B): Hướng dẫn hiệu chuẩn (tĩnh / động / ánh xạ → tạo luồng dựng sẵn), Hàng đợi dữ liệu (tên, kiểu, số dòng; Gửi dữ liệu đưa vào, module mới Nhận dữ liệu lấy ra).
+- [x] Module Vòng lặp (B): engine chạy lại các module phía sau với i = đầu…cuối theo bước, "Dừng khi NG"; chưa hỗ trợ vòng lặp lồng nhau.
+- [x] Gửi dữ liệu (B): đích TCP / thiết bị giao tiếp / hàng đợi / biến toàn cục.
 
 ## 4. Hạn chế trong phần đã làm
 
-- [ ] ROI trên khung ảnh chỉ chữ nhật thẳng / tròn; góc xoay nhập số.
+- [x] ROI chữ nhật xoay được trên khung ảnh (tay nắm tròn phía trên, Shift bước 15°) (B).
 - [ ] Hoàn tác (Ctrl+Z) không gồm thay đổi bên trong tool.
 - [ ] Thay đổi chỉ nằm trong tool không làm tab hiện dấu `*`.
 - [ ] Bộ đếm sản xuất và trạng thái Khóa không lưu qua lần mở app sau.
@@ -125,9 +127,10 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | | Đo thời gian (timer) | App | [x]|
 | | Tập dữ liệu (dataset) | App | [x]|
 | | Lưu văn bản (savetext) | App | [x]|
-| | Vòng lặp (loop) | — | [ ] |
+| | Vòng lặp (loop) | App (engine lặp thân vòng) | [x] |
 | Giao tiếp | Gửi PLC, Lưu ảnh, Gửi máy chủ | App | [x] |
-| | Gửi dữ liệu (send) | App | [x]|
+| | Gửi dữ liệu (send) | App (TCP / thiết bị / hàng đợi / biến) | [x]|
+| | Nhận dữ liệu (recv) | App (hàng đợi / biến / thiết bị) | [x]|
 | | IO camera (camio) | App → MVS line output | [x]|
 | | Phân tích giao thức (parse) | App | [x]|
 | | Đóng gói giao thức (assemble) | App | [x]|

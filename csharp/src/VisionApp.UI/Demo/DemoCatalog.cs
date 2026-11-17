@@ -83,7 +83,7 @@ namespace VisionApp.UI.Demo
                 T("dataset", "Tập dữ liệu", "csv"), T("savetext", "Lưu văn bản", "save"), T("loop", "Vòng lặp", "loop"),
                 T("limit", "Kiểm tra giới hạn", "ruler"), T("result", "Kết quả → PLC", "plc"), T("log", "Ghi nhật ký", "text"), T("toolblock", "Job VisionPro (.vpp)", "code"));
             G("comm", "Giao tiếp", "network", "#9fa8da", "Gửi/nhận dữ liệu với PLC, robot, máy tính; lưu ảnh.",
-                T("send", "Gửi dữ liệu", "send"), T("plc", "Gửi PLC", "plc"), T("camio", "IO camera", "plc"), T("parse", "Phân tích giao thức", "code"),
+                T("send", "Gửi dữ liệu", "send"), T("recv", "Nhận dữ liệu", "recv"), T("plc", "Gửi PLC", "plc"), T("camio", "IO camera", "plc"), T("parse", "Phân tích giao thức", "code"),
                 T("assemble", "Đóng gói giao thức", "code"), T("save", "Lưu ảnh", "save"), T("publish", "Gửi máy chủ (Claude)", "send"));
         }
 
@@ -154,7 +154,9 @@ namespace VisionApp.UI.Demo
             ["qr"] = "Đọc mã 2D (QR, Data Matrix). Trả về nội dung, số mã, chất lượng theo ISO 15415.",
             ["ocr"] = "Nhận dạng ký tự in dựa trên thư viện phông đã huấn luyện; so với chuỗi mong đợi.",
             ["cond"] = "Kiểm tra nhiều điều kiện (kết quả module, biến toàn cục) và ra 1 kết quả tổng OK/NG.",
-            ["send"] = "Gửi dữ liệu ra thiết bị giao tiếp (TCP/UDP/Serial/PLC) hoặc ghi vào biến toàn cục.",
+            ["send"] = "Gửi dữ liệu tới máy khác qua TCP, tới thiết bị giao tiếp, vào hàng đợi dữ liệu hoặc biến toàn cục. Hàng đợi / biến: tên thứ k nhận giá trị cổng thứ k (a, b, c, d).",
+            ["recv"] = "Nhận dữ liệu từ hàng đợi dữ liệu, biến toàn cục hoặc thiết bị giao tiếp, đưa ra cổng a…d. Nhiều hàng đợi: chỉ lấy khi mọi hàng đợi đều có dữ liệu.",
+            ["loop"] = "Chạy lại các module phía sau với chỉ số i từ giá trị đầu tới giá trị cuối theo bước. Kết quả hiển thị là của vòng cuối; gom giá trị các vòng bằng Tập dữ liệu.",
             ["save"] = "Lưu ảnh gốc hoặc ảnh kèm kết quả theo điều kiện (tất cả / chỉ OK / chỉ NG).",
         };
 
@@ -280,7 +282,7 @@ namespace VisionApp.UI.Demo
             ["distort"] = 3.2, ["cammap"] = .1, ["loadcal"] = .3, ["align"] = .05, ["rotc"] = .05, ["coord"] = .05, ["scale"] = .04, ["varcalc"] = .03, ["combine"] = 1.2, ["morph"] = 1.3,
             ["binary"] = .9, ["filter"] = 1.6, ["compute"] = 1.1, ["clarity"] = .9, ["shade"] = 2.2, ["normalize"] = 1.4, ["colorext"] = 2.1, ["colormeas"] = .8, ["colortrans"] = 1.9,
             ["color"] = .8, ["ocv"] = 6.1, ["arcdef"] = 2.4, ["linedef"] = 1.8, ["defcontrast"] = 3.6, ["cond"] = .04, ["branch"] = .03, ["branchstr"] = .03, ["logicop"] = .02,
-            ["format"] = .05, ["script"] = .35, ["group"] = .1, ["timer"] = .01, ["dataset"] = .08, ["savetext"] = .6, ["loop"] = .05, ["send"] = 1.2, ["plc"] = 1.6, ["camio"] = .4,
+            ["format"] = .05, ["script"] = .35, ["group"] = .1, ["timer"] = .01, ["dataset"] = .08, ["savetext"] = .6, ["loop"] = .05, ["send"] = 1.2, ["recv"] = .05, ["plc"] = 1.6, ["camio"] = .4,
             ["parse"] = .1, ["assemble"] = .1, ["save"] = 3.3,
         };
 

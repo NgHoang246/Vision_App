@@ -14,8 +14,11 @@ namespace VisionApp.UI
         public static bool HasVisionPro { get; private set; }
 
         /// <summary>Thư mục dữ liệu của app: VISIONAPP_APPDATA, mặc định %LOCALAPPDATA%\VisionApp (flow, bộ đếm, cấu hình thiết bị, log).</summary>
+        // Chương trình đã xuất (Công cụ › Xuất chương trình): tệp visionapp.portable cạnh exe chỉ thư mục dữ liệu riêng.
         public static string DataDir { get; } = Environment.GetEnvironmentVariable("VISIONAPP_APPDATA") is string d && d.Trim().Length > 0
-            ? d.Trim() : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VisionApp");
+            ? d.Trim()
+            : Flow.Vm.ProgramExport.PortableDataDir(AppDomain.CurrentDomain.BaseDirectory)
+              ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VisionApp");
 
         public static string DataPath(params string[] parts) => Path.Combine(new[] { DataDir }.Concat(parts).ToArray());
         /// <summary>Mở editor VisionPro gốc cho node; trả false nếu node không có editor.</summary>

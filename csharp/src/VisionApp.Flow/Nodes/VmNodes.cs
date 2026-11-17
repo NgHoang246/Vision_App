@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using VisionApp.Flow.Engine;
 using VisionApp.Flow.Model;
+using VisionApp.Flow.Vm;
 
 namespace VisionApp.Flow.Nodes
 {
@@ -777,19 +778,30 @@ namespace VisionApp.Flow.Nodes
     }
 
     /// <summary>
-    /// Gửi dữ liệu: gửi chuỗi theo mẫu tới máy khác qua TCP (vd robot, máy tính dây chuyền). Chỉ gửi khi chạy sản xuất;
-    /// chạy thử trong màn chỉnh chỉ hiện chuỗi sẽ gửi.
+    /// Gửi dữ liệu (VisionMaster: Send Data): gửi tới máy khác qua TCP (chỉ khi chạy sản xuất), tới thiết bị giao tiếp,
+    /// vào hàng đợi dữ liệu hoặc biến toàn cục. Hàng đợi / biến: tên thứ k nhận giá trị cổng thứ k (a, b, c, d);
+    /// không nối cổng nào thì nhận chuỗi theo mẫu. Chạy lại để chỉnh tham số không ghi.
     /// </summary>
     public sealed class SendNode : AppNode
     {
         public SendNode() : base("send", "Giao tiếp", "Gửi dữ liệu", "➤") { }
+        public const string ToTcp = "TCP (IP / cổng)", ToDevice = "Thiết bị giao tiếp", ToQueue = "Hàng đợi dữ liệu", ToGlobal = "Biến toàn cục";
         public override IReadOnlyList<PortSpec> Inputs { get; } = FormatNode.Ports.Select(p => In(p, p, PortType.Value, true)).ToArray();
         public override IReadOnlyList<PortSpec> Outputs { get; } = new[] { Out("text", "Chuỗi đã gửi", PortType.String), Out("sent", "Đã gửi", PortType.Bool) };
         public override IReadOnlyList<ParamSpec> Params { get; } = new[]
         {
+            Pick("dest", "Gửi tới", ToTcp, ToDevice, ToQueue, ToGlobal),
             Txt("fmt", "Dữ liệu gửi", "{a};{b}\\r\\n"), Txt("host", "IP đích", "192.168.1.30"), Num("port", "Cổng", "8000"), Num("timeout", "Timeout", "500", "ms"),
+            Txt("target", "Tên thiết bị / hàng đợi / biến (cách nhau dấu phẩy)", ""),
         };
-        public override string Describe(FlowNode n) => $"TCP {ParamDisplay(n, "host")}:{ParamDisplay(n, "port")}";
+        public override string Describe(FlowNode n)
+        {
+            var dest = ParamDisplay(n, "dest");
+            return dest.Length == 0 || dest == ToTcp ? $"TCP {ParamDisplay(n, "host")}:{ParamDisplay(n, "port")}" : $"{dest}: {ParamDisplay(n, "target")}";
+        }
+
+        /// <summary>Gửi chuỗi tới thiết bị giao tiếp theo tên (app gán khi có Quản lý giao tiếp); trả lỗi hoặc null.</summary>
+        public static Func<string, string, string> SendDevice;
 
         public override NodeResult Execute(NodeContext ctx)
         {
@@ -798,6 +810,8 @@ namespace VisionApp.Flow.Nodes
             var shown = text.Replace("\r", "\\r").Replace("\n", "\\n");
             var res = new NodeResult { Status = NodeStatus.Ok, Ms = 0.1 };
             res.Outputs["text"] = text; res.Outputs["sent"] = false;
+            var dest = ctx.Text("dest");
+            if (dest == ToQueue || dest == ToGlobal || dest == ToDevice) return SendInternal(ctx, dest, text, shown, res);
             if (!PlcHooks.InProduction) { res.Summary = $"\"{shown}\" (chỉ gửi khi chạy sản xuất)"; return res; }
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
@@ -817,6 +831,33 @@ namespace VisionApp.Flow.Nodes
             res.Ms = sw.Elapsed.TotalMilliseconds;
             res.Outputs["sent"] = true;
             res.Summary = $"Đã gửi \"{shown}\"";
+            return res;
+        }
+
+        private static NodeResult SendInternal(NodeContext ctx, string dest, string text, string shown, NodeResult res)
+        {
+            var names = RecvNode.Names(ctx.Text("target"));
+            if (names.Count == 0) return Err("Chưa nhập tên " + (dest == ToQueue ? "hàng đợi" : dest == ToGlobal ? "biến toàn cục" : "thiết bị"));
+            if (ctx.HoldImage) { res.Summary = $"{dest} {string.Join(", ", names)} ← \"{shown}\" (chạy lại để chỉnh: không gửi)"; return res; }
+            if (dest == ToDevice)
+            {
+                if (SendDevice == null) return Err("Chưa có thiết bị giao tiếp (Quản lý giao tiếp)");
+                foreach (var n in names) { var e = SendDevice(n, text); if (e != null) return Err($"{n}: {e}"); }
+                res.Outputs["sent"] = true; res.Summary = $"Đã gửi {string.Join(", ", names)}: \"{shown}\"";
+                return res;
+            }
+            // Tên thứ k ← cổng thứ k; không nối cổng nào → chuỗi theo mẫu cho mọi tên
+            var linked = FormatNode.Ports.Where(p => ctx.In(p) != null).ToList();
+            var parts = new List<string>();
+            for (var k = 0; k < names.Count; k++)
+            {
+                object v = linked.Count == 0 ? text : k < FormatNode.Ports.Length ? ctx.In(FormatNode.Ports[k]) : null;
+                if (v == null) return Err($"Tên \"{names[k]}\" ứng với cổng {(k < FormatNode.Ports.Length ? FormatNode.Ports[k] : "?")} chưa nối");
+                if (dest == ToQueue) { if (!DataQueues.Enqueue(names[k], v, out var e)) return Err(e); }
+                else if (!ctx.SetGlobal(names[k], S(v))) return Err($"Chưa có biến toàn cục \"{names[k]}\"");
+                parts.Add($"{names[k]} ← {S(v)}");
+            }
+            res.Outputs["sent"] = true; res.Summary = string.Join(" · ", parts);
             return res;
         }
     }

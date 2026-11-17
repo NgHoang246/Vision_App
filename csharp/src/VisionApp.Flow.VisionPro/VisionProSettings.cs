@@ -415,6 +415,23 @@ namespace VisionApp.Flow.VisionPro
                 p.Train();
                 return p.Trained ? $"Đã train pattern · {pending.W:0}×{pending.H:0} px" : "Train không thành công";
             }) { Tip = "Train pattern từ ảnh vào hiện tại, gốc tọa độ đặt ở tâm vùng mẫu" });
+            const string vpp = "Mô hình VisionPro (*.vpp)|*.vpp";
+            s.Actions.Add(new ToolAction("load", "Nạp mô hình…", vpp, false, path =>
+            {
+                var o = CogSerializer.LoadObjectFromFile(path);
+                var pat = o as CogPMAlignPattern ?? (o as CogPMAlignTool)?.Pattern;
+                if (pat == null) return "Tệp không chứa mô hình PatMax (CogPMAlignTool / CogPMAlignPattern)";
+                if (!pat.Trained) return "Mô hình trong tệp chưa train";
+                pm.Pattern = pat; p = pat;
+                pending = p.TrainRegion != null ? CogSpace.Read(p.TrainRegion, p.TrainImage) : pending;
+                return "Đã nạp mô hình từ " + System.IO.Path.GetFileName(path);
+            }) { Tip = "Nạp pattern đã train từ tệp .vpp (CogPMAlignTool hoặc CogPMAlignPattern), vd từ máy khác" });
+            s.Actions.Add(new ToolAction("export", "Xuất mô hình…", vpp, true, path =>
+            {
+                if (!p.Trained) return "Pattern chưa train";
+                CogSerializer.SaveObjectToFile(p, path);
+                return "Đã xuất mô hình ra " + System.IO.Path.GetFileName(path);
+            }) { Tip = "Lưu pattern đã train ra tệp .vpp để dùng ở luồng / máy khác" });
             s.Status = () => p.Trained
                 ? $"Pattern đã train" + (p.TrainRegion is CogRectangleAffine tr ? $" · {tr.SideXLength:0}×{tr.SideYLength:0}" : "")
                 : "Pattern chưa train · kéo vùng mẫu rồi bấm Train";

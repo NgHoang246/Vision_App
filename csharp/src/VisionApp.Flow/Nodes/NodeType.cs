@@ -73,6 +73,9 @@ namespace VisionApp.Flow.Nodes
         /// <summary>Giá trị biến toàn cục theo tên (không có tiền tố "Var."); engine gán.</summary>
         public Func<string, string> Global { get; set; } = _ => null;
 
+        /// <summary>Ghi biến toàn cục (false: chưa khai báo biến); engine gán.</summary>
+        public Func<string, string, bool> SetGlobal { get; set; } = (_, __) => false;
+
         /// <summary>Chạy lại trên ảnh hiện tại (nguồn ảnh không sang ảnh kế tiếp); engine gán từ FlowRun.HoldImage.</summary>
         public bool HoldImage { get; set; }
 

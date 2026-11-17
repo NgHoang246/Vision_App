@@ -167,6 +167,28 @@ namespace VisionApp.Flow.VisionPro
             return Enumerable.Range(0, p.NumVertices).Select(i => new PointD(p.GetVertexX(i), p.GetVertexY(i))).ToList();
         }
 
+        /// <summary>
+        /// Vùng loại trừ của node (tham số "mask") → ảnh mặt nạ VisionPro cùng cỡ ảnh vào (0 = không xét, 255 = xét); null nếu không có.
+        /// Kèm viền các vùng loại trừ để vẽ lên ảnh.
+        /// </summary>
+        public static CogImage8Grey Mask(NodeContext ctx, ICogImage img, ICollection<OverlayGraphic> outlines)
+        {
+            var polys = Settings.MaskList.Read(ctx.Node);
+            if (polys.Count == 0 || img == null) return null;
+            int w = img.Width, h = img.Height;
+            var bytes = Settings.MaskList.Rasterize(w, h, polys);
+            var m = new CogImage8Grey(w, h);
+            var mm = m.Get8GreyPixelMemory(CogImageDataModeConstants.Write, 0, 0, w, h);
+            for (var y = 0; y < h; y++) Marshal.Copy(bytes, y * w, mm.Scan0 + y * mm.Stride, w);
+            foreach (var p in polys)
+                outlines?.Add(new OverlayGraphic
+                {
+                    Kind = GraphicKind.Polygon, Color = GraphicColor.Ng, Dashed = true, Pixel = true,
+                    Points = Enumerable.Range(0, p.Length / 2).Select(i => new PointD(p[2 * i], p[2 * i + 1])).ToList(),
+                });
+            return m;
+        }
+
         /// <summary>Nối ngang / dọc hai ảnh xám (sao chép từng hàng điểm ảnh).</summary>
         public static CogImage8Grey Concat(CogImage8Grey a, CogImage8Grey b, bool horizontal)
         {
@@ -206,11 +228,14 @@ namespace VisionApp.Flow.VisionPro
             var tool = Tool(ctx);
             tool.InputImage = img;
             if (ctx.In("roi") is ICogRegion roi) tool.Region = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.InputImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool); if (fail != null) return fail;
             var b = Vp.PickBlob(tool, ctx.Text("pick") != "Lớn nhất", ctx.Number("minArea"));
             var res = new NodeResult { Ms = tool.RunStatus.ProcessingTime };
             AddOutline(res, tool.Region, img);
+            res.Graphics.AddRange(masks);
             var edge = b == null ? null : Vp.Boundary(b);
             res.Outputs["found"] = b != null && edge.Count >= 3;
             if (b == null || edge.Count < 3) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
@@ -238,11 +263,14 @@ namespace VisionApp.Flow.VisionPro
             var tool = Tool(ctx);
             tool.InputImage = img;
             if (ctx.In("roi") is ICogRegion roi) tool.Region = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.InputImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool); if (fail != null) return fail;
             var b = Vp.PickBlob(tool, false, ctx.Number("minArea"));
             var res = new NodeResult { Ms = tool.RunStatus.ProcessingTime };
             AddOutline(res, tool.Region, img);
+            res.Graphics.AddRange(masks);
             res.Outputs["found"] = b != null;
             var edge = b == null ? null : Vp.Boundary(b);
             if (b == null || edge.Count < 4) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
@@ -269,11 +297,14 @@ namespace VisionApp.Flow.VisionPro
             var tool = Tool(ctx);
             tool.InputImage = img;
             if (ctx.In("roi") is ICogRegion roi) tool.Region = roi;
+            var masks = new List<OverlayGraphic>();
+            tool.RunParams.InputImageMask = Vp.Mask(ctx, img, masks);
             tool.Run();
             var fail = CheckRun(tool); if (fail != null) return fail;
             var b = Vp.PickBlob(tool, false, ctx.Number("minArea"));
             var res = new NodeResult { Ms = tool.RunStatus.ProcessingTime };
             AddOutline(res, tool.Region, img);
+            res.Graphics.AddRange(masks);
             var edge = b == null ? new List<PointD>() : Vp.Boundary(b);
             res.Outputs["found"] = edge.Count > 0;
             if (edge.Count == 0) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }

@@ -13,7 +13,9 @@ namespace VisionApp.UI.Demo
         public DRoi(int x, int y, int w, int h, string shape = "rect") { X = x; Y = y; W = w; H = h; Shape = shape; }
         public int X, Y, W, H;
         public string Shape = "rect";
-        public DRoi Clone() => new DRoi(X, Y, W, H, Shape);
+        /// <summary>Góc xoay của chữ nhật quanh tâm (độ, chiều kim đồng hồ trên ảnh).</summary>
+        public double A;
+        public DRoi Clone() => new DRoi(X, Y, W, H, Shape) { A = A };
     }
 
     public sealed class DCheck { public bool On; public double Min, Max; }

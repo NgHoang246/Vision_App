@@ -41,7 +41,7 @@ namespace VisionApp.UI.Demo.Bridge
         private static readonly HashSet<string> SameKey = new HashSet<string>
         {
             "circlefit", "linefit", "geogen", "edgex", "align", "rotc", "coord", "scale", "caln", "loadcal", "cammap",
-            "logicop", "format", "script", "group", "timer", "dataset", "savetext", "parse", "assemble", "send",
+            "logicop", "format", "script", "group", "timer", "dataset", "savetext", "parse", "assemble", "send", "recv", "loop",
             "multi", "light", "camio",
             "rect", "quad", "peak", "multiline", "calboard", "distort",
             "combine", "morph", "binary", "compute", "clarity", "shade", "normalize",

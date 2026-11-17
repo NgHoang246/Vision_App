@@ -48,6 +48,20 @@ namespace VisionApp.Flow.Engine
             return false;
         }
 
+        /// <summary>Mọi node phía sau <paramref name="id"/> (theo dây dữ liệu và dây thứ tự), không gồm chính nó.</summary>
+        public static HashSet<string> Descendants(FlowDocument d, string id)
+        {
+            var seen = new HashSet<string>();
+            var stack = new Stack<string>(new[] { id });
+            while (stack.Count > 0)
+            {
+                var x = stack.Pop();
+                foreach (var e in Deps(d).Where(e => e.From == x))
+                    if (seen.Add(e.To)) stack.Push(e.To);
+            }
+            return seen;
+        }
+
         public static HashSet<string> Ancestors(FlowDocument d, string id)
         {
             var seen = new HashSet<string>();

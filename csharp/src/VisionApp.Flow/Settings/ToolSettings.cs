@@ -109,10 +109,20 @@ namespace VisionApp.Flow.Settings
     public sealed class ToolAction
     {
         public ToolAction(string id, string label, Func<string> run) { Id = id; Label = label; Run = run; }
+        /// <summary>Thao tác cần một tệp (nạp / xuất mô hình): giao diện hỏi đường dẫn theo <paramref name="filter"/> rồi gọi <paramref name="runFile"/>.</summary>
+        public ToolAction(string id, string label, string filter, bool save, Func<string, string> runFile)
+        {
+            Id = id; Label = label; FileFilter = filter; SaveFile = save; RunFile = runFile;
+        }
         public string Id { get; }
         public string Label { get; }
         public string Tip { get; set; }
         public Func<string> Run { get; }
+        /// <summary>Bộ lọc hộp chọn tệp (vd "Mô hình (*.vpp)|*.vpp"); null = thao tác không cần tệp.</summary>
+        public string FileFilter { get; }
+        /// <summary>true: hộp lưu tệp (xuất); false: hộp mở tệp (nạp).</summary>
+        public bool SaveFile { get; }
+        public Func<string, string> RunFile { get; }
     }
 
     public sealed class ToolSettings

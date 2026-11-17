@@ -250,7 +250,7 @@ namespace VisionApp.Flow.Tests
             Assert.Contains("chưa train", s.Status());
             var train = s.Regions.Single(r => r.Id == "train");
             train.Set(RoiGeometry.Rect(140, 110, 100, 80));
-            Assert.Contains("Đã train", s.Actions.Single().Run());
+            Assert.Contains("Đã train", s.Actions.Single(a => a.Id == "train").Run());
 
             var pm = store.Get<CogPMAlignTool>(doc, node);
             Assert.True(pm.Pattern.Trained);
@@ -267,6 +267,22 @@ namespace VisionApp.Flow.Tests
             s.Save();
             var reloaded = (CogPMAlignTool)CogSerializer.LoadObjectFromFile(Directory.GetFiles(store.Folder, "*.vpp").Single());
             Assert.True(reloaded.Pattern.Trained);
+
+            // Xuất mô hình ra tệp rồi nạp vào một node khác (Nạp mô hình từ tệp)
+            var file = Path.Combine(Path.GetTempPath(), "va-model-" + Guid.NewGuid().ToString("N") + ".vpp");
+            try
+            {
+                var export = s.Actions.Single(a => a.Id == "export");
+                Assert.True(export.SaveFile);
+                Assert.Contains("Đã xuất", export.RunFile(file));
+                var node2 = SampleFlows.NewNode(reg, "patmax", "n9", 0, 0); doc.Nodes.Add(node2);
+                var s2 = store.Settings(doc, node2, In(img));
+                Assert.Contains("chưa train", s2.Status());
+                Assert.Contains("Đã nạp", s2.Actions.Single(a => a.Id == "load").RunFile(file));
+                Assert.True(store.Get<CogPMAlignTool>(doc, node2).Pattern.Trained);
+                Assert.DoesNotContain("chưa train", s2.Status());
+            }
+            finally { File.Delete(file); }
         }
 #endif
     }

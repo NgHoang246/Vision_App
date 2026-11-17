@@ -59,6 +59,11 @@ namespace VisionApp.UI.Demo
             Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
             Eng = new Bridge.EngineRun();
             InitProduction();
+            // Module ghi biến toàn cục (Gửi dữ liệu › Biến toàn cục): cập nhật bảng biến của giải pháp
+            W.Vm.FlowEngine.GlobalSet += (name, value) => W.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var g = Sol.Gvars.FirstOrDefault(x => x.Name == name); if (g != null) g.Val = value;
+            }));
             W.Closed += (_, __) => Eng.CloseCameras();
             HookSession();
             var s = DemoSettings.Cur;
@@ -133,6 +138,20 @@ namespace VisionApp.UI.Demo
                 case "cam": CamWin(); break;
                 case "set": SettingsWin(); break;
                 case "light": LightWin(); break;
+                case "queue": QueueWin(); break;
+                case "calguide": CalibGuideWin(); break;
+                case "blobpanel": { var b = Sol.F.Nodes.FirstOrDefault(x => x.K == "blob"); if (b != null) OpenPanel(b); break; }
+                case "mask":
+                {
+                    // Module Blob đầu tiên: thêm một vùng loại trừ và xoay ROI 15° qua đúng đường của khung ảnh
+                    var b = Sol.F.Nodes.FirstOrDefault(x => x.K == "blob"); if (b == null) break;
+                    OpenPanel(b);
+                    if (b.Roi != null) { var r = b.Roi.Clone(); r.A = 15; b.Roi = r; RealRoiDone(new NodeRoi(b)); }
+                    var c = b.Roi == null ? new Point(DemoFrame.W / 2.0, DemoFrame.H / 2.0) : new Point(b.Roi.X + b.Roi.W / 2.0, b.Roi.Y + b.Roi.H / 2.0);
+                    AddMask(new List<Point> { new Point(c.X - 60, c.Y - 40), new Point(c.X + 60, c.Y - 40), new Point(c.X + 20, c.Y + 50), new Point(c.X - 50, c.Y + 30) });
+                    break;
+                }
+                case "export": ExportWin(); break;
                 case "script": ScriptWin(null); break;
                 case "hist": await RunOnceAsync(); await RunOnceAsync(); _resTab = "hist"; BuildResultsZone(); break;
             }
@@ -159,8 +178,17 @@ namespace VisionApp.UI.Demo
             void E(params DNode[][] pairs) { foreach (var p in pairs) DSolution.ConnectIn(fl, p[0], p[1]); }
             DNode[] P(DNode a, DNode b) => new[] { a, b };
             var c = L("camera", 0, 0, "Nguồn ảnh " + cam);
-            if (cam == 2) c.Params["Camera liên kết"] = DemoCatalog.Cams[1];
+            if (cam >= 2 && cam <= DemoCatalog.Cams.Length) c.Params["Camera liên kết"] = DemoCatalog.Cams[cam - 1];
             if (kind == "general") return;
+            // Hướng dẫn hiệu chuẩn (Công cụ): tĩnh = bàn cờ; động = định vị mark + N điểm; ánh xạ = điểm camera A → camera B
+            if (kind == "calstatic") { E(P(c, L("calboard", 0, 1))); return; }
+            if (kind == "caldyn") { var mk = L("fastmatch", 0, 1, "Định vị mark"); E(P(c, mk), P(mk, L("caln", 0, 2))); return; }
+            if (kind == "calmap")
+            {
+                DNode mk = L("fastmatch", 0, 1, "Định vị mark"), a = L("loadcal", -1, 2, "Hiệu chuẩn camera A"), b = L("loadcal", 1, 2, "Hiệu chuẩn camera B"), mp = L("cammap", 0, 3);
+                E(P(c, mk), P(mk, a), P(mk, b), P(a, mp), P(b, mp));
+                return;
+            }
             var m = L("fastmatch", 0, 1); var fx = L("fixture", 0, 2);
             E(P(c, m), P(m, fx));
             if (kind == "demo")
@@ -198,6 +226,7 @@ namespace VisionApp.UI.Demo
             if (kind == "demo") { SeedFlow(Sol.Flows[0], "demo"); var f2 = DSolution.MkFlow("Luồng 2"); Sol.Flows.Add(f2); SeedFlow(f2, "recog", 2); }
             else SeedFlow(Sol.Flows[0], kind);
             for (var i = 0; i < Sol.Flows.Count; i++) Sol.Flows[i].Id = "L" + (i + 1);
+            Flow.Vm.DataQueues.Define(new Flow.Vm.DataQueueDef[0]);
             ApplyGlobalScript();
             ResetSolutionState();
             Log($"Giải pháp mẫu · {Sol.Flows.Count} luồng · bấm Lưu để đặt tên recipe");
@@ -221,6 +250,7 @@ namespace VisionApp.UI.Demo
             var gv = Bridge.LoadGlobals(recipe);
             if (gv != null) Sol.Gvars = gv;
             Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
+            Flow.Vm.DataQueues.Define(Bridge.LoadQueues(recipe));
             Sol.Script = Bridge.LoadScript(recipe);
             ApplyGlobalScript();
             Sol.Nid = Sol.Flows.SelectMany(f => f.Nodes).Select(n => int.TryParse((n.Id ?? "").TrimStart('n'), out var v) ? v : 0).DefaultIfEmpty(0).Max();
@@ -276,6 +306,7 @@ namespace VisionApp.UI.Demo
                 var stuck = Bridge.SaveRecipe(Recipe, Sol.Flows);
                 Bridge.SaveGlobals(Recipe, Sol.Gvars);
                 Bridge.SaveScript(Recipe, Sol.Script);
+                Bridge.SaveQueues(Recipe, Flow.Vm.DataQueues.Defs);
                 Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
                 Sol.Name = Recipe; UpdTitle();
                 DemoSettings.Cur.Recipe = Recipe; DemoSettings.Save();
@@ -550,9 +581,9 @@ namespace VisionApp.UI.Demo
                 new MI { T = "Lịch sử / truy vết", Icon = "history", Fn = () => ShowLegacy("history") },
                 new MI { T = "Thống kê", Icon = "stats", Fn = () => ShowLegacy("stats") }));
             menu.Items.Add(Top("Công cụ",
-                new MI { T = "Hướng dẫn hiệu chuẩn", Icon = "checker", Fn = () => Toast("Hướng dẫn hiệu chuẩn 1 phím (demo)") },
-                new MI { T = "Hàng đợi dữ liệu", Icon = "csv", Fn = () => Toast("Hàng đợi dữ liệu (demo)") },
-                new MI { T = "Xuất chương trình", Icon = "save", Fn = () => Toast("Xuất chương trình (demo)") }, MI.S,
+                new MI { T = "Hướng dẫn hiệu chuẩn", Icon = "checker", Fn = CalibGuideWin },
+                new MI { T = "Hàng đợi dữ liệu", Icon = "csv", Fn = QueueWin },
+                new MI { T = "Xuất chương trình", Icon = "save", Fn = ExportWin }, MI.S,
                 new MI { T = "Biến toàn cục", Icon = "var", Fn = GvarWin },
                 new MI { T = "Trigger toàn cục", Icon = "trigger", Fn = TrigWin },
                 new MI { T = "Script toàn cục", Icon = "code", Fn = () => ScriptWin(null) }));

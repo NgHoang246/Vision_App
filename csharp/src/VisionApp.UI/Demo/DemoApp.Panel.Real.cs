@@ -122,6 +122,7 @@ namespace VisionApp.UI.Demo
                     R.Region = s.Regions.FirstOrDefault(r => !r.FromPort && r.Id != "train") ?? s.Regions.FirstOrDefault();
                     RenderRegions();
                 }
+                if (SupportsMask(fn)) basic.Children.Add(Row("Vùng loại trừ", MaskRow()));
                 basic.Children.Add(new Border { Margin = new Thickness(24, 6, 14, 0), Child = R.Status });
 
                 foreach (var f in s.Fields.Where(f => f.Advanced))
@@ -151,11 +152,20 @@ namespace VisionApp.UI.Demo
                 var b = Btn(a.Label, () =>
                 {
                     string msg;
-                    try { msg = act.Run(); } catch (Exception ex) { msg = act.Label + ": " + ex.Message; }
+                    if (act.FileFilter != null)
+                    {
+                        // Nạp / xuất mô hình: hỏi tệp trước
+                        Microsoft.Win32.FileDialog dlg = act.SaveFile
+                            ? (Microsoft.Win32.FileDialog)new Microsoft.Win32.SaveFileDialog { Filter = act.FileFilter, FileName = R.N.Name + ".vpp" }
+                            : new Microsoft.Win32.OpenFileDialog { Filter = act.FileFilter };
+                        if (dlg.ShowDialog() != true) return;
+                        try { msg = act.RunFile(dlg.FileName); } catch (Exception ex) { msg = act.Label.TrimEnd('…') + ": " + ex.Message; }
+                    }
+                    else try { msg = act.Run(); } catch (Exception ex) { msg = act.Label + ": " + ex.Message; }
                     R.S.Save?.Invoke(); Toast(msg);
                     if (_pnl?.Msg != null) _pnl.Msg.Text = msg;
                     RealRerun(now: true);
-                }, primary: true, icon: "play");
+                }, primary: act.FileFilter == null, icon: act.FileFilter == null ? "play" : act.SaveFile ? "export" : "import");
                 b.ToolTip = a.Tip;
                 model.Children.Add(Row("", b));
             }
@@ -354,7 +364,7 @@ namespace VisionApp.UI.Demo
                     Margin = new Thickness(24, 4, 14, 2), HorizontalAlignment = HorizontalAlignment.Left,
                     Child = Btn("Thêm vùng", () => { var added = R.S.AddRegion(); R.Region = added; SyncRoiFromRegion(); RealChanged(); RenderRegions(); }, small: true, icon: "plus"),
                 });
-            list.Children.Add(new Border { Margin = new Thickness(24, 2, 14, 2), Child = Mut("Chọn vùng rồi kéo / đổi cỡ trên khung ảnh; góc xoay nhập ở ô °", 11, true) });
+            list.Children.Add(new Border { Margin = new Thickness(24, 2, 14, 2), Child = Mut("Chọn vùng rồi kéo / đổi cỡ trên khung ảnh; xoay bằng tay nắm tròn phía trên ROI (Shift: bước 15°) hoặc nhập ở ô °", 11, true) });
             R.RegionBox.Content = list;
             SyncRoiFromRegion();
         }
@@ -369,13 +379,52 @@ namespace VisionApp.UI.Demo
             if (g == null || g.Shape == RoiShape.Whole) { n.Roi = null; n.RoiMode = "draw"; View?.Redraw(); UpdPanelRoi(); return; }
             n.RoiMode = "draw";
             if (g.Shape == RoiShape.Circle) n.Roi = new DRoi((int)Math.Round(g.CX - g.R), (int)Math.Round(g.CY - g.R), (int)Math.Round(2 * g.R), (int)Math.Round(2 * g.R), "circle");
-            else
-            {
-                var k = g.Corners();
-                double x0 = k.Min(p => p.X), y0 = k.Min(p => p.Y), x1 = k.Max(p => p.X), y1 = k.Max(p => p.Y);
-                n.Roi = new DRoi((int)Math.Round(x0), (int)Math.Round(y0), (int)Math.Round(x1 - x0), (int)Math.Round(y1 - y0));
-            }
+            else n.Roi = new DRoi((int)Math.Round(g.CX - g.W / 2), (int)Math.Round(g.CY - g.H / 2), (int)Math.Round(g.W), (int)Math.Round(g.H)) { A = Math.Round(g.Angle * 180 / Math.PI, 2) };
             View?.Redraw(); UpdPanelRoi();
+        }
+
+        // ---------------- vùng loại trừ (đa giác) ----------------
+
+        /// <summary>Tool có mặt nạ ảnh trong VisionPro (khớp mẫu PatMax, Blob và các module dùng Blob, Histogram).</summary>
+        private static bool SupportsMask(FlowNode fn) => fn != null && new[] { "patmax", "blob", "rect", "quad", "peak", "histogram" }.Contains(fn.Type);
+
+        private IEnumerable<IList<Point>> PanelMasks()
+        {
+            var R = _real; if (R == null || !SupportsMask(R.Fn)) return Enumerable.Empty<IList<Point>>();
+            return MaskList.Read(R.Fn).Select(p => (IList<Point>)Enumerable.Range(0, p.Length / 2).Select(i => new Point(p[2 * i], p[2 * i + 1])).ToList());
+        }
+
+        private void AddMask(List<Point> pts)
+        {
+            var R = _real; if (R == null || !SupportsMask(R.Fn)) return;
+            var list = MaskList.Read(R.Fn);
+            list.Add(pts.SelectMany(p => new[] { p.X, p.Y }).ToArray());
+            MaskList.Write(R.Fn, list);
+            RenderMaskRow(); RealRerun(now: true);
+        }
+
+        private ContentControl _maskRow;
+
+        private UIElement MaskRow()
+        {
+            _maskRow = new ContentControl();
+            RenderMaskRow();
+            return _maskRow;
+        }
+
+        private void RenderMaskRow()
+        {
+            var R = _real; if (R == null || _maskRow == null) return;
+            var cnt = MaskList.Read(R.Fn).Count;
+            _maskRow.Content = HStack(
+                IconBtn("blind", "Vẽ vùng loại trừ: bấm các đỉnh trên khung ảnh (tối đa 32), bấm đúp / chuột phải để xong", () =>
+                {
+                    if (!EditAllowed) { Toast(ReadOnlyReason ?? "Chỉ xem"); return; }
+                    View.SetTool("poly"); View.Focus();
+                    if (_pnl?.Msg != null) _pnl.Msg.Text = "Bấm các đỉnh vùng loại trừ trên khung ảnh · bấm đúp / chuột phải để xong · Esc hủy";
+                }),
+                IconBtn("close", "Xóa mọi vùng loại trừ", () => { MaskList.Write(R.Fn, null); RenderMaskRow(); View?.Redraw(); RealRerun(now: true); }),
+                Mut(cnt == 0 ? "  chưa có" : $"  {cnt} vùng (tọa độ ảnh, không bám Hiệu chỉnh vị trí)", 11));
         }
 
         /// <summary>Kéo / vẽ ROI trên khung ảnh xong → ghi vào vùng đang chọn của tool (giữ góc xoay đã có).</summary>
@@ -387,7 +436,7 @@ namespace VisionApp.UI.Demo
             try { old = R.Region.Get(); } catch { }
             var g = d.Shape == "circle" && R.Region.Shapes.Contains(RoiShape.Circle)
                 ? RoiGeometry.Circle(d.X + d.W / 2.0, d.Y + d.H / 2.0, Math.Min(d.W, d.H) / 2.0)
-                : RoiGeometry.Rect(d.X + d.W / 2.0, d.Y + d.H / 2.0, d.W, d.H, old?.Shape == RoiShape.Rectangle ? old.Angle : 0);
+                : RoiGeometry.Rect(d.X + d.W / 2.0, d.Y + d.H / 2.0, d.W, d.H, d.A * Math.PI / 180);
             try { R.Region.Set(g); } catch (Exception ex) { Toast("ROI: " + ex.Message); }
             RealChanged(); RenderRegions();
             return true;

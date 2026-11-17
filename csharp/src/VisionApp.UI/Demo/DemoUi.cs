@@ -140,6 +140,7 @@ namespace VisionApp.UI.Demo
             if (primary) b.Style = St("PrimaryButton");
             if (small) { b.Height = 22; b.Padding = new Thickness(8, 0, 8, 0); }
             b.Content = icon == null ? (object)text : HStack(Icon(icon, 12, iconBrush, icon == "play"), Txt(" " + text));
+            System.Windows.Automation.AutomationProperties.SetName(b, text); // nút có icon: tên cho trình đọc màn hình / UI Automation
             if (click != null) b.Click += (_, __) => click();
             return b;
         }
@@ -147,6 +148,7 @@ namespace VisionApp.UI.Demo
         public static Button IconBtn(string kind, string tip, Action click = null, double w = 24, double h = 22, Brush fg = null)
         {
             var b = new Button { Style = St("IconButton"), Tag = kind, ToolTip = tip, Width = w, Height = h };
+            System.Windows.Automation.AutomationProperties.SetName(b, tip);
             if (fg != null) b.Foreground = fg;
             if (click != null) b.Click += (_, __) => click();
             return b;

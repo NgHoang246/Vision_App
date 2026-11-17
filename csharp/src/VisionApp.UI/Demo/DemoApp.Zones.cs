@@ -97,6 +97,8 @@ namespace VisionApp.UI.Demo
                 OnRoi = UpdPanelRoi,
                 CanEditRoi = () => EditAllowed,
                 OnRoiDone = (n, old) => { if (RealRoiDone(n)) return; var cur = n.Roi; n.Roi = old; PushUndo(); n.Roi = cur; UpdPanelRoi(); },
+                GetMasks = PanelMasks,
+                OnPolyDone = AddMask,
             };
             wrap.Children.Add(View);
             var res = Txt($"{DemoFrame.W} * {DemoFrame.H}", 12, Hex("#DDDDDD")); res.HorizontalAlignment = HorizontalAlignment.Right; res.VerticalAlignment = VerticalAlignment.Top; res.Margin = new Thickness(0, 6, 8, 0); res.IsHitTestVisible = false;
