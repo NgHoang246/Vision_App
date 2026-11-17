@@ -76,6 +76,9 @@ namespace VisionApp.Flow.Nodes
         /// <summary>Chạy lại trên ảnh hiện tại (nguồn ảnh không sang ảnh kế tiếp); engine gán từ FlowRun.HoldImage.</summary>
         public bool HoldImage { get; set; }
 
+        /// <summary>Lần chạy mới nhưng giữ ảnh đang xem ("Chạy 1 lần"); engine gán từ FlowRun.KeepImage.</summary>
+        public bool KeepImage { get; set; }
+
         /// <summary>Tên recipe đang chạy (engine gán).</summary>
         public string Recipe { get; set; } = "";
 

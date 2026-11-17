@@ -123,7 +123,7 @@ namespace VisionApp.UI.Demo
             ImageFileNode.Seek(fl.Id, node.Id, folder, index - 1);
             if (Running) return;
             Running = true; UpdRunUI();
-            try { await RunFlow(fl, true, hold: true); }
+            try { await RunFlow(fl, true, advance: false); }
             finally { Running = false; }
             Log($"So sánh: mở ảnh #{index} {System.IO.Path.GetFileName(files[index - 1])} · {fl.Name}");
             RenderResults(); RenderTree(); View?.Redraw(); Canvas.InvalidateVisual(); UpdRunUI();

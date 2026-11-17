@@ -19,7 +19,8 @@ namespace VisionApp.Flow.Engine
         }
 
         public FlowDocument Document { get; }
-        public FrameInput Frame { get; }
+        /// <summary>Ảnh của lần chạy; node Camera chọn camera (CAM1…) chụp ảnh mới thì các node sau dùng ảnh đó.</summary>
+        public FrameInput Frame { get; internal set; }
         public IReadOnlyList<string> Order { get; }
         public int Index { get; internal set; }
         public Dictionary<string, NodeResult> Results { get; } = new Dictionary<string, NodeResult>();
@@ -33,6 +34,11 @@ namespace VisionApp.Flow.Engine
         /// Dùng cho các lần chạy ngầm trong editor (chỉnh tham số, lấy ảnh vào cho panel), không phải lần chạy người dùng bấm.
         /// </summary>
         public bool HoldImage { get; set; }
+        /// <summary>
+        /// Lần chạy thật (người dùng bấm "Chạy 1 lần") nhưng giữ ảnh đang xem: nguồn ảnh thư mục không sang ảnh kế tiếp.
+        /// Khác HoldImage: các module khác (bộ đếm, ghi file…) vẫn coi đây là một lần chạy mới. "Chạy liên tục" để false.
+        /// </summary>
+        public bool KeepImage { get; set; }
     }
 
     public sealed class FlowEngine
@@ -66,12 +72,13 @@ namespace VisionApp.Flow.Engine
             var node = run.Document.Find(id);
             var sw = Stopwatch.StartNew();
             NodeResult res;
-            try { res = Execute(run.Document, node, run.Results, run.Frame, run.HoldImage); }
+            try { res = Execute(run.Document, node, run.Results, run.Frame, run.HoldImage, run.KeepImage); }
             catch (Exception ex) { res = NodeResult.Of(NodeStatus.Error, "Lỗi: " + ex.Message); }
             ApplyChecks(node, res);
             if (res.Ms <= 0 && res.Status != NodeStatus.Skipped && res.Status != NodeStatus.Disabled)
                 res.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
             run.Results[id] = res;
+            if (node.Type == "camera" && res.Output("img") is FrameInput grabbed) run.Frame = grabbed;
             run.Index++;
             if (run.IsDone) run.Verdict = VerdictOf(run.Document, run.Results);
             return res;
@@ -150,7 +157,7 @@ namespace VisionApp.Flow.Engine
             return err ? FlowVerdict.Error : ng ? FlowVerdict.Ng : ok ? FlowVerdict.Ok : FlowVerdict.None;
         }
 
-        private NodeResult Execute(FlowDocument d, FlowNode n, IDictionary<string, NodeResult> R, FrameInput frame, bool holdImage)
+        private NodeResult Execute(FlowDocument d, FlowNode n, IDictionary<string, NodeResult> R, FrameInput frame, bool holdImage, bool keepImage)
         {
             var type = _registry.Get(n.Type);
             if (n.Disabled) return NodeResult.Of(NodeStatus.Disabled, "Node đang tắt");
@@ -199,6 +206,7 @@ namespace VisionApp.Flow.Engine
                 Global = name => _globals.FirstOrDefault(g => g.Name == name)?.Value,
                 Recipe = Recipe ?? "",
                 HoldImage = holdImage,
+                KeepImage = keepImage,
             };
             return type.Execute(ctx);
         }

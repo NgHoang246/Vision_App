@@ -70,6 +70,9 @@ namespace VisionApp.Flow.VisionPro
             if (blobs == null || blobs.Count == 0) return null;
             var list = Enumerable.Range(0, blobs.Count).Select(i => blobs[i]).Where(b => b.Area >= minArea).ToList();
             if (list.Count == 0) return null;
+            // Blob chạm mép ảnh / mép vùng tìm thường là nền bị cắt, không phải vật: bỏ qua nếu còn blob khác
+            var inner = list.Where(b => !TouchesBorder(b, tool)).ToList();
+            if (inner.Count > 0) list = inner;
             if (!nearCenter) return list.OrderByDescending(b => b.Area).First();
             double cx, cy;
             if (tool.Region is CogRectangleAffine r) { cx = r.CenterX; cy = r.CenterY; }
@@ -77,6 +80,77 @@ namespace VisionApp.Flow.VisionPro
             else if (tool.Region is CogCircle c) { cx = c.CenterX; cy = c.CenterY; }
             else { cx = tool.InputImage.Width / 2.0; cy = tool.InputImage.Height / 2.0; }
             return list.OrderBy(b => (b.CenterOfMassX - cx) * (b.CenterOfMassX - cx) + (b.CenterOfMassY - cy) * (b.CenterOfMassY - cy)).First();
+        }
+
+        private static bool TouchesBorder(CogBlobResult b, CogBlobTool tool)
+        {
+            var img = tool.InputImage;
+            if (img == null) return false;
+            var space = new CogSpace(img);
+            PointD[] box;
+            try { box = Corners(b.GetBoundingBox(CogBlobAxisConstants.PixelAlignedNoExclude)).Select(p => space.ToPixel(p.X, p.Y)).ToArray(); }
+            catch { return false; }
+            double x0 = 0, y0 = 0, x1 = img.Width, y1 = img.Height;
+            var roi = CogSpace.Read(tool.Region, img);
+            if (roi != null && roi.Shape != Settings.RoiShape.Whole)
+            {
+                var k = roi.Corners();
+                x0 = Math.Max(x0, k.Min(p => p.X)); y0 = Math.Max(y0, k.Min(p => p.Y));
+                x1 = Math.Min(x1, k.Max(p => p.X)); y1 = Math.Min(y1, k.Max(p => p.Y));
+            }
+            const double m = 2;
+            return box.Any(p => p.X <= x0 + m || p.Y <= y0 + m || p.X >= x1 - m || p.Y >= y1 - m);
+        }
+
+        /// <summary>
+        /// Chữ nhật diện tích nhỏ nhất bao các điểm (bao lồi + xoay theo từng cạnh bao lồi). Góc theo thứ tự gốc, X, đối diện, Y
+        /// như <see cref="Corners(CogRectangleAffine)"/>. Khác hộp theo trục quán tính: không xoay lệch khi vật không đối xứng.
+        /// </summary>
+        public static (PointD[] Corners, double CX, double CY, double W, double H, double Angle) MinAreaRect(IList<PointD> pts)
+        {
+            var hull = Hull(pts);
+            if (hull.Count < 3)
+            {
+                double minX = pts.Min(p => p.X), maxX = pts.Max(p => p.X), minY = pts.Min(p => p.Y), maxY = pts.Max(p => p.Y);
+                return (new[] { new PointD(minX, minY), new PointD(maxX, minY), new PointD(maxX, maxY), new PointD(minX, maxY) },
+                    (minX + maxX) / 2, (minY + maxY) / 2, maxX - minX, maxY - minY, 0);
+            }
+            double best = double.MaxValue, bAng = 0, bU0 = 0, bU1 = 0, bV0 = 0, bV1 = 0;
+            for (var i = 0; i < hull.Count; i++)
+            {
+                var a = hull[i]; var c = hull[(i + 1) % hull.Count];
+                var ang = Math.Atan2(c.Y - a.Y, c.X - a.X);
+                double cos = Math.Cos(ang), sin = Math.Sin(ang);
+                double u0 = double.MaxValue, u1 = double.MinValue, v0 = double.MaxValue, v1 = double.MinValue;
+                foreach (var p in hull)
+                {
+                    var u = p.X * cos + p.Y * sin; var v = -p.X * sin + p.Y * cos;
+                    u0 = Math.Min(u0, u); u1 = Math.Max(u1, u); v0 = Math.Min(v0, v); v1 = Math.Max(v1, v);
+                }
+                var area = (u1 - u0) * (v1 - v0);
+                if (area < best) { best = area; bAng = ang; bU0 = u0; bU1 = u1; bV0 = v0; bV1 = v1; }
+            }
+            double co = Math.Cos(bAng), si = Math.Sin(bAng);
+            PointD P(double u, double v) => new PointD(u * co - v * si, u * si + v * co);
+            var k = new[] { P(bU0, bV0), P(bU1, bV0), P(bU1, bV1), P(bU0, bV1) };
+            var cen = P((bU0 + bU1) / 2, (bV0 + bV1) / 2);
+            double w = bU1 - bU0, h = bV1 - bV0;
+            // Đưa góc về (-45°; 45°]: cạnh X là cạnh gần nằm ngang. Xoay hệ 90° = đổi W / H và xoay vòng thứ tự góc.
+            while (bAng > Math.PI / 4) { bAng -= Math.PI / 2; k = new[] { k[3], k[0], k[1], k[2] }; var s = w; w = h; h = s; }
+            while (bAng <= -Math.PI / 4) { bAng += Math.PI / 2; k = new[] { k[1], k[2], k[3], k[0] }; var s = w; w = h; h = s; }
+            return (k, cen.X, cen.Y, w, h, bAng);
+        }
+
+        /// <summary>Bao lồi (monotone chain), ngược chiều kim đồng hồ.</summary>
+        private static List<PointD> Hull(IList<PointD> pts)
+        {
+            var p = pts.Distinct().OrderBy(q => q.X).ThenBy(q => q.Y).ToList();
+            if (p.Count < 3) return p;
+            double Cr(PointD o, PointD a, PointD b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+            var h = new PointD[2 * p.Count]; var k = 0;
+            foreach (var q in p) { while (k >= 2 && Cr(h[k - 2], h[k - 1], q) <= 0) k--; h[k++] = q; }
+            for (int i = p.Count - 2, t = k + 1; i >= 0; i--) { while (k >= t && Cr(h[k - 2], h[k - 1], p[i]) <= 0) k--; h[k++] = p[i]; }
+            return h.Take(k - 1).ToList();
         }
 
         public static PointD[] Corners(CogRectangleAffine r) => new[]
@@ -137,17 +211,18 @@ namespace VisionApp.Flow.VisionPro
             var b = Vp.PickBlob(tool, ctx.Text("pick") != "Lớn nhất", ctx.Number("minArea"));
             var res = new NodeResult { Ms = tool.RunStatus.ProcessingTime };
             AddOutline(res, tool.Region, img);
-            res.Outputs["found"] = b != null;
-            if (b == null) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
-            var box = b.GetBoundingBox(CogBlobAxisConstants.Principal);
-            var ang = Vp.Deg(box.Rotation);
+            var edge = b == null ? null : Vp.Boundary(b);
+            res.Outputs["found"] = b != null && edge.Count >= 3;
+            if (b == null || edge.Count < 3) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
+            var box = Vp.MinAreaRect(edge);
+            var ang = Vp.Deg(box.Angle);
             res.Status = NodeStatus.Ok;
-            res.Summary = $"Tâm ({box.CenterX:0.0}; {box.CenterY:0.0}) · {box.SideXLength:0.0} × {box.SideYLength:0.0} · {ang:0.00}°";
-            res.Outputs["rect"] = new RectG(box.CenterX, box.CenterY, box.SideXLength, box.SideYLength, box.Rotation);
-            res.Outputs["center"] = new PointG(box.CenterX, box.CenterY);
-            res.Outputs["w"] = box.SideXLength; res.Outputs["h"] = box.SideYLength; res.Outputs["ang"] = ang;
-            res.Graphics.Add(Poly(GraphicColor.Ok, Vp.Corners(box)));
-            res.Graphics.Add(Cross(box.CenterX, box.CenterY, GraphicColor.Ok));
+            res.Summary = $"Tâm ({box.CX:0.0}; {box.CY:0.0}) · {box.W:0.0} × {box.H:0.0} · {ang:0.00}°";
+            res.Outputs["rect"] = new RectG(box.CX, box.CY, box.W, box.H, box.Angle);
+            res.Outputs["center"] = new PointG(box.CX, box.CY);
+            res.Outputs["w"] = box.W; res.Outputs["h"] = box.H; res.Outputs["ang"] = ang;
+            res.Graphics.Add(Poly(GraphicColor.Ok, box.Corners));
+            res.Graphics.Add(Cross(box.CX, box.CY, GraphicColor.Ok));
             return res;
         }
     }
@@ -171,7 +246,7 @@ namespace VisionApp.Flow.VisionPro
             res.Outputs["found"] = b != null;
             var edge = b == null ? null : Vp.Boundary(b);
             if (b == null || edge.Count < 4) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
-            var box = Vp.Corners(b.GetBoundingBox(CogBlobAxisConstants.Principal));
+            var box = Vp.MinAreaRect(edge).Corners;
             var corners = box.Select(c => edge.OrderBy(p => (p.X - c.X) * (p.X - c.X) + (p.Y - c.Y) * (p.Y - c.Y)).First()).ToArray();
             for (var i = 0; i < 4; i++) res.Outputs["p" + (i + 1)] = new PointG(corners[i].X, corners[i].Y);
             res.Outputs["area"] = b.Area;

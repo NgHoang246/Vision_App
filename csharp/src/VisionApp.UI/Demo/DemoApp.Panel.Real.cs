@@ -200,11 +200,11 @@ namespace VisionApp.UI.Demo
         {
             var path = (fn.Params.TryGetValue("path", out var p) ? p : "").Trim().Trim('"');
             var folder = fn.Params.TryGetValue("src", out var s) && s == ImageFileNode.SrcFolder;
-            if (path.Length == 0) return folder ? "Bấm nút mở để chọn thư mục ảnh — mỗi lần chạy lấy ảnh kế tiếp" : "Bấm nút mở để chọn file ảnh";
+            if (path.Length == 0) return "Chọn một ảnh (nút ảnh) hoặc một thư mục ảnh (nút thư mục)";
             try
             {
                 if (folder)
-                    return System.IO.Directory.Exists(path) ? $"{ImageFileNode.ListImages(path).Count} ảnh (.bmp .png .jpg .tif .idb .cdb) · mỗi lần chạy lấy ảnh kế tiếp" : "Không có thư mục này";
+                    return System.IO.Directory.Exists(path) ? $"{ImageFileNode.ListImages(path).Count} ảnh (.bmp .png .jpg .tif .idb .cdb) · Chạy 1 lần giữ ảnh đang xem, Chạy liên tục sang ảnh kế tiếp" : "Không có thư mục này";
                 return System.IO.File.Exists(path) ? "" : "Không có file này";
             }
             catch (Exception ex) { return ex.Message; }
@@ -222,6 +222,26 @@ namespace VisionApp.UI.Demo
             if (p.Kind == ParamKind.Choice) return Combo(p.Options, cur, Set);
             var box = Input(cur, Set);
             if (string.IsNullOrEmpty(p.Browse)) return box;
+            if (p.Browse == "image" && R.Fn.Type == "imagefile")
+            {
+                // Ảnh cục bộ: chọn một ảnh hoặc cả thư mục — chọn kiểu nào thì đổi Kiểu theo đó
+                var imgFilter = "Ảnh (*.bmp;*.png;*.jpg;*.tif;*.idb;*.cdb)|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.idb;*.cdb|Tất cả|*.*";
+                var one = IconBtn("image", "Chọn một ảnh", () =>
+                {
+                    var f = new Microsoft.Win32.OpenFileDialog { Filter = imgFilter, Title = "Chọn ảnh" };
+                    if (f.ShowDialog(W) != true) return;
+                    R.Fn.Params["src"] = ImageFileNode.SrcFile; R.Fn.Params[p.Id] = f.FileName; RealRerun(); Reopen(R);
+                });
+                var dir = IconBtn("open", "Chọn thư mục ảnh (mỗi lần chạy liên tục lấy ảnh kế tiếp)", () =>
+                {
+                    using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Thư mục ảnh", SelectedPath = box.Text ?? "" })
+                    {
+                        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                        R.Fn.Params["src"] = ImageFileNode.SrcFolder; R.Fn.Params[p.Id] = dlg.SelectedPath; RealRerun(); Reopen(R);
+                    }
+                });
+                return Fill(HStack(one, dir), box);
+            }
             var b = IconBtn("open", "Chọn…", () =>
             {
                 var folder = p.Browse == "folder" || (p.Browse == "image" && R.Fn.Params.TryGetValue("src", out var src) && src == ImageFileNode.SrcFolder);

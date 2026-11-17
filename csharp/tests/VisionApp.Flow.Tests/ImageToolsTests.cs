@@ -175,6 +175,39 @@ namespace VisionApp.Flow.Tests
         }
 
         [Fact]
+        public void Rect_MinAreaBox_IgnoresBorderBlob()
+        {
+            // Chữ nhật 300×100 (170..470; 190..290) có tai 40×40 phía trên góc phải → hộp bao nhỏ nhất 300×140, góc 0°
+            // (hộp theo trục quán tính bị xoay lệch). Dải sáng lớn chạm mép trái ảnh là nền, phải bỏ qua.
+            CogImage8Grey img;
+            using (var bmp = new Bitmap(640, 480))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(30, 30, 30));
+                using (var b = new SolidBrush(Color.FromArgb(220, 220, 220)))
+                {
+                    g.FillRectangle(b, 170, 190, 300, 100);
+                    g.FillRectangle(b, 430, 150, 40, 40);
+                    g.FillRectangle(b, 0, 0, 90, 480);
+                }
+                img = new CogImage8Grey(bmp);
+            }
+            var (reg, store, doc) = Setup();
+            Run(reg, doc, "rect", new Dictionary<string, object> { ["img"] = img }, id: "r"); LightBlobs(store, doc, "r");
+            var r = Run(reg, doc, "rect", new Dictionary<string, object> { ["img"] = img }, new Dictionary<string, string> { ["pick"] = "Lớn nhất" }, "r");
+            Assert.Equal(NodeStatus.Ok, r.Status);
+            Assert.InRange(((PointG)r.Output("center")).X, 318, 322);
+            Assert.InRange(((PointG)r.Output("center")).Y, 218, 222);
+            Assert.InRange((double)r.Output("w"), 297, 303);
+            Assert.InRange((double)r.Output("h"), 137, 143);
+            Assert.InRange((double)r.Output("ang"), -1, 1);
+            // Đồ họa khung = 4 góc thật của vật (sai số biên blob ±2 px)
+            var poly = r.Graphics.Last(x => x.Kind == GraphicKind.Polygon && x.Color == GraphicColor.Ok).Points;
+            foreach (var t in new[] { new PointD(170, 150), new PointD(470, 150), new PointD(470, 290), new PointD(170, 290) })
+                Assert.True(poly.Min(p => Math.Abs(p.X - t.X) + Math.Abs(p.Y - t.Y)) < 4, $"thiếu góc ({t.X}; {t.Y})");
+        }
+
+        [Fact]
         public void Morph_Binary_Compute_Combine_Normalize_Shade()
         {
             var (reg, store, doc) = Setup();

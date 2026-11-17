@@ -80,6 +80,35 @@ namespace VisionApp.Flow.Tests
         }
 
         [Fact]
+        public void ImageFile_FolderMode_RunOnceKeepsImage_LoopAdvances()
+        {
+            var dir = TempDir("a.bmp", "b.png", "c.jpg");
+            var old = FrameImaging.LoadFile;
+            FrameImaging.LoadFile = p => new FrameInput(0, "IMG:" + Path.GetFileName(p), 640, 480);
+            try
+            {
+                var b = new SampleFlows.Builder(_reg, "CAM1", "f2");
+                var src = N(b, "imagefile", "Ảnh mẫu");
+                src.Params["src"] = ImageFileNode.SrcFolder; src.Params["path"] = dir;
+                var engine = Engine();
+                string Run(bool keep)
+                {
+                    var run = engine.Start(b.Doc, SimulatedImages.Frame(1));
+                    run.KeepImage = keep;
+                    while (!run.IsDone) engine.Step(run);
+                    return (string)run.Results[src.Id].Output("name");
+                }
+                Assert.Equal("a.bmp", Run(true));  // Chạy 1 lần đầu tiên: ảnh đầu
+                Assert.Equal("a.bmp", Run(true));  // Chạy 1 lần nữa: vẫn ảnh đó
+                Assert.Equal("b.png", Run(false)); // Chạy liên tục: ảnh kế tiếp mỗi vòng
+                Assert.Equal("c.jpg", Run(false));
+                Assert.Equal("c.jpg", Run(true));  // dừng rồi Chạy 1 lần: ảnh đang xem
+                Assert.Equal("a.bmp", Run(false)); // hết thư mục quay lại đầu
+            }
+            finally { FrameImaging.LoadFile = old; Directory.Delete(dir, true); }
+        }
+
+        [Fact]
         public void ImageFile_ReportsMissingPathAndFile()
         {
             var old = FrameImaging.LoadFile;

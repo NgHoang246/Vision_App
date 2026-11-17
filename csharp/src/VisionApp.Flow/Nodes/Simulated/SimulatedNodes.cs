@@ -12,7 +12,12 @@ namespace VisionApp.Flow.Nodes.Simulated
     internal static class Sim
     {
         public static double Ms(Random r, double baseMs) => Math.Round(baseMs * (0.85 + r.NextDouble() * 0.3), 1);
-        public static SimulatedPart Part(NodeContext ctx) => ctx.Frame.Image as SimulatedPart;
+        /// <summary>
+        /// Chi tiết giả lập mà node đo: ảnh ở cổng vào (ảnh camera đã chụp, đúng ảnh đang hiển thị), không có thì ảnh của lần chạy.
+        /// Đo trên ảnh thử khi camera đã chụp ảnh khác → đồ họa lệch khỏi chi tiết trên khung ảnh.
+        /// </summary>
+        public static SimulatedPart Part(NodeContext ctx) =>
+            (ctx.In("img") as FrameInput)?.Image as SimulatedPart ?? ctx.Frame.Image as SimulatedPart;
     }
 
     public sealed class SimCameraNode : NodeType
@@ -50,8 +55,17 @@ namespace VisionApp.Flow.Nodes.Simulated
         {
             var cam = CameraOf(ctx.Node);
             if (cam == null || FrameImaging.Grab == null) return ctx.Frame;
-            return FrameImaging.Grab(cam) ?? throw new InvalidOperationException($"{cam}: không chụp được ảnh");
+            // Chạy lại ngầm khi chỉnh tham số (HoldImage): dùng lại ảnh vừa chụp, không chụp ảnh mới — nếu không, khung ảnh
+            // đổi sang ảnh mới trong khi kết quả các module khác vẫn của ảnh cũ (đồ họa lệch).
+            var key = $"{ctx.Document.CameraId}|{ctx.Node.Id}|{cam}";
+            if (ctx.HoldImage && LastGrab.TryGetValue(key, out var held)) return held;
+            var f = FrameImaging.Grab(cam) ?? throw new InvalidOperationException($"{cam}: không chụp được ảnh");
+            LastGrab[key] = f;
+            return f;
         }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FrameInput> LastGrab =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, FrameInput>();
 
         public override NodeResult Execute(NodeContext ctx)
         {

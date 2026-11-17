@@ -127,6 +127,39 @@ namespace VisionApp.Flow.Tests
         }
 
         [Fact]
+        public void CameraGrab_ToolsMeasureTheGrabbedImage()
+        {
+            // Camera chọn CAM2 chụp ảnh #7 (ảnh hiển thị); ảnh thử của lần chạy là #1 (chi tiết ở chỗ khác).
+            // Định vị / đo phải tính trên ảnh #7, nếu không đồ họa lệch khỏi chi tiết trên khung ảnh.
+            var old = FrameImaging.Grab;
+            FrameImaging.Grab = _ => SimulatedImages.Frame(7);
+            try
+            {
+                var d = new FlowDocument { CameraId = "L1" };
+                var cam = Add(d, "camera", "n1", 0, 0); cam.Params["cam"] = "CAM2";
+                Add(d, "patmax", "n2", 0, 100);
+                FlowGraph.Connect(d, "n1", "img", "n2", "img", "l1");
+                d.Sequence.Add(new FlowEdge { From = "n1", To = "n2" });
+                var run = Engine().RunToEnd(d, SimulatedImages.Frame(1));
+                var part = SimulatedImages.Part(7);
+                Assert.True(part.Found);
+                var pose = (Pose)run.Results["n2"].Output("pose");
+                Assert.Equal(part.CenterX, pose.X, 6);
+                Assert.Equal(part.CenterY, pose.Y, 6);
+                Assert.Equal(7, run.Frame.Index); // các node sau (không có cổng ảnh) cũng dùng ảnh đã chụp
+
+                // Chạy lại ngầm khi chỉnh tham số: không chụp ảnh mới (ảnh hiển thị và kết quả các module khác giữ khớp nhau)
+                FrameImaging.Grab = _ => SimulatedImages.Frame(9);
+                var hold = Engine().Start(d, SimulatedImages.Frame(1), "n1"); hold.HoldImage = true;
+                while (!hold.IsDone) Engine().Step(hold);
+                Assert.Equal(7, ((FrameInput)hold.Results["n1"].Output("img")).Index);
+                // Lần chạy thật (Chạy 1 lần / liên tục): camera chụp ảnh mới
+                Assert.Equal(9, ((FrameInput)Engine().RunToEnd(d, SimulatedImages.Frame(1)).Results["n1"].Output("img")).Index);
+            }
+            finally { FrameImaging.Grab = old; }
+        }
+
+        [Fact]
         public void Serializer_RoundTripsSequenceAndChecks()
         {
             var (d, _, ex) = CamExpr();

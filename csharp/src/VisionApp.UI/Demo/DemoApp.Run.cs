@@ -50,7 +50,7 @@ namespace VisionApp.UI.Demo
         private System.Windows.Controls.TextBlock _imgSizeText;
         private int _shownW, _shownH;
 
-        private async Task<bool> RunFlow(DFlow fl, bool anim, bool hold = false)
+        private async Task<bool> RunFlow(DFlow fl, bool anim, bool advance)
         {
             var reg = W.Vm.Registry; var engine = W.Vm.FlowEngine;
             foreach (var n in fl.Nodes) { n.St = DStatus.Idle; n.Res = null; }
@@ -59,7 +59,7 @@ namespace VisionApp.UI.Demo
             try { doc = Bridge.ToDocument(fl); Bridge.Docs[fl.Id] = doc; }
             catch (Exception ex) { Log($"{fl.Name}: không dựng được luồng · {ex.Message}", false); return false; }
             var run = engine.Start(doc, Eng.NextTestFrame(false));
-            run.HoldImage = hold;
+            run.KeepImage = !advance; // Chạy 1 lần: chạy lại ảnh đang xem; Chạy liên tục: sang ảnh kế tiếp
             var sw = System.Diagnostics.Stopwatch.StartNew(); double tool = 0; var delay = Cont ? 0 : 30;
             while (!run.IsDone)
             {
@@ -100,7 +100,8 @@ namespace VisionApp.UI.Demo
 
         public async void RunOnce(List<DFlow> list = null) => await RunOnceAsync(list);
 
-        public async Task RunOnceAsync(List<DFlow> list = null)
+        /// <param name="advance">true (chạy liên tục): nguồn ảnh sang ảnh kế tiếp; false (chạy 1 lần): giữ ảnh đang xem.</param>
+        public async Task RunOnceAsync(List<DFlow> list = null, bool advance = false)
         {
             if (Running) return;
             if (Auto) { Toast("Đang chạy sản xuất – dừng ở Giao diện vận hành trước khi chạy thử"); return; }
@@ -109,9 +110,9 @@ namespace VisionApp.UI.Demo
             if (!list.Any(f => f.Nodes.Count > 0)) { Toast("Chưa có module nào trong luồng"); return; }
             Running = true; HistIdx = null; UpdHistBadge(); UpdRunUI();
             Frame = DemoFrame.NewFrame(true);
-            Eng.NextTestFrame(true); // ảnh thử kế tiếp (luồng không tự chụp từ camera)
+            Eng.NextTestFrame(advance); // ảnh thử (luồng không tự chụp từ camera): kế tiếp khi chạy liên tục
             var all = true; double ms = 0;
-            foreach (var fl in list) { var ok = await RunFlow(fl, fl == Sol.F); all = all && ok; ms += fl.LastMs ?? 0; }
+            foreach (var fl in list) { var ok = await RunFlow(fl, fl == Sol.F, advance); all = all && ok; ms += fl.LastMs ?? 0; }
             Cycle++; if (all) OkCount++; else NgCount++;
             void Sv(string n, int v) { var g = Sol.Gvars.FirstOrDefault(x => x.Name == n); if (g != null) g.Val = v.ToString(); }
             Sv("SoLuongOK", OkCount); Sv("SoLuongNG", NgCount);
@@ -136,7 +137,7 @@ namespace VisionApp.UI.Demo
             Cont = true; Log("Bắt đầu chạy liên tục"); UpdRunUI();
             while (Cont)
             {
-                await RunOnceAsync(list);
+                await RunOnceAsync(list, advance: true);
                 await Task.Delay((list != null && list.Count > 0 ? list[0] : Sol.F).Interval);
             }
             Log("Dừng chạy liên tục"); UpdRunUI();
@@ -161,9 +162,23 @@ namespace VisionApp.UI.Demo
                 m.Res = VisionApp.UI.Demo.Bridge.ResultAdapter.From(r, doc.Find(id), reg, DemoFrame.W);
                 m.St = m.Res.Ok ? DStatus.Ok : DStatus.Ng; ApplyBindings(m);
             }
+            // Ảnh nguồn đổi (đổi nguồn / file, sang ảnh kế): kết quả của các module không chạy lại thuộc ảnh cũ → xóa,
+            // nếu không đồ họa của chúng vẽ lệch trên ảnh mới
+            Eng.Last.TryGetValue(fl.Id, out var prev);
+            if (!ReferenceEquals(SourceImage(prev), SourceImage(run)))
+                foreach (var m in fl.Nodes.Where(x => !run.Order.Contains(x.Id))) { m.Res = null; m.St = DStatus.Idle; }
             Eng.Last[fl.Id] = run;
             UpdImage(); Canvas.InvalidateVisual(); RefreshSel();
             return n.Res;
+        }
+
+        /// <summary>Ảnh của module nguồn đầu tiên trong lần chạy (đối tượng ảnh, để so cùng ảnh hay không).</summary>
+        private static object SourceImage(Flow.Engine.FlowRun run)
+        {
+            if (run == null) return null;
+            foreach (var id in run.Order)
+                if (run.Results.TryGetValue(id, out var r) && r.Output("img") is object o) return (o as Flow.Engine.FrameInput)?.Image ?? o;
+            return null;
         }
 
         public static IEnumerable<DShape> NodeOv(DNode n) => n.Res == null ? Enumerable.Empty<DShape>() : n.Res.Ov.Where(o => n.DispOn(o.Cat));

@@ -20,8 +20,8 @@ namespace VisionApp.Flow.Nodes
 
         // Vị trí ảnh hiện tại của mỗi node chế độ thư mục (theo camera + node + thư mục)
         private static readonly ConcurrentDictionary<string, int> Cursor = new ConcurrentDictionary<string, int>();
-        // Ảnh đã đọc của chế độ một file (đọc lại khi file đổi)
-        private static readonly ConcurrentDictionary<string, (DateTime Stamp, FrameInput Frame)> Cache = new ConcurrentDictionary<string, (DateTime, FrameInput)>();
+        // Ảnh đã đọc (đọc lại khi file đổi): theo file ở chế độ một file, theo node ở chế độ thư mục
+        private static readonly ConcurrentDictionary<string, (string File, DateTime Stamp, FrameInput Frame)> Cache = new ConcurrentDictionary<string, (string, DateTime, FrameInput)>();
 
         public override string Key => "imagefile";
         public override string Category => "Nguồn ảnh";
@@ -82,7 +82,7 @@ namespace VisionApp.Flow.Nodes
             var path = (ctx.Text("path") ?? "").Trim().Trim('"');
             var folderMode = ctx.Text("src") == SrcFolder;
             if (path.Length == 0)
-                return NodeResult.Of(NodeStatus.Error, folderMode ? "Chưa chọn thư mục ảnh (nút … ở Tham số)" : "Chưa chọn file ảnh (nút … ở Tham số)");
+                return NodeResult.Of(NodeStatus.Error, folderMode ? "Chưa chọn thư mục ảnh (nút thư mục ở Tham số)" : "Chưa chọn ảnh (nút ảnh ở Tham số)");
 
             if (FrameImaging.LoadFile == null)
             {
@@ -100,8 +100,8 @@ namespace VisionApp.Flow.Nodes
                 var files = ListImages(path);
                 if (files.Count == 0) return NodeResult.Of(NodeStatus.Error, "Thư mục không có ảnh (.bmp .png .jpg .tif .idb .cdb)");
                 var key = $"{ctx.Document.CameraId}|{ctx.Node.Id}|{path.ToLowerInvariant()}";
-                // Lần chạy thường: sang ảnh kế tiếp. Chạy lại ngầm (chỉnh tham số trong panel): giữ ảnh đang xem.
-                var i = (ctx.HoldImage ? Cursor.GetOrAdd(key, 0) : Cursor.AddOrUpdate(key, 0, (_, v) => (v + 1) % files.Count)) % files.Count;
+                // Chạy liên tục: sang ảnh kế tiếp. Chạy 1 lần / chạy lại ngầm (chỉnh tham số trong panel): giữ ảnh đang xem.
+                var i = (ctx.HoldImage || ctx.KeepImage ?Cursor.GetOrAdd(key, 0) : Cursor.AddOrUpdate(key, 0, (_, v) => (v + 1) % files.Count)) % files.Count;
                 file = files[i];
                 pos = $" · {i + 1}/{files.Count}";
             }
@@ -115,11 +115,13 @@ namespace VisionApp.Flow.Nodes
             try
             {
                 var stamp = File.GetLastWriteTimeUtc(file);
-                if (!folderMode && Cache.TryGetValue(file, out var c) && c.Stamp == stamp) frame = c.Frame;
+                // Một file: nhớ theo file. Thư mục: chỉ nhớ ảnh đang xem của node (chạy lại giữ ảnh → cùng đối tượng ảnh)
+                var cacheKey = folderMode ? $"{ctx.Document.CameraId}|{ctx.Node.Id}|dir" : file;
+                if (Cache.TryGetValue(cacheKey, out var c) && c.Stamp == stamp && c.File == file) frame = c.Frame;
                 else
                 {
                     frame = FrameImaging.LoadFile(file);
-                    if (!folderMode) Cache[file] = (stamp, frame);
+                    Cache[cacheKey] = (file, stamp, frame);
                 }
             }
             catch (Exception ex) { return NodeResult.Of(NodeStatus.Error, $"Không đọc được {Path.GetFileName(file)}: {ex.Message}"); }
