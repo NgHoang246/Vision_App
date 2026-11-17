@@ -264,6 +264,26 @@ namespace VisionApp.UI.Demo.Bridge
             System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(vars, Formatting.Indented, Js));
         }
 
+        // ---------------- script toàn cục (theo recipe) ----------------
+
+        public string ScriptPath(string recipe) => System.IO.Path.Combine(Store.Root, recipe, "global_script.cs");
+
+        /// <summary>Script toàn cục đã lưu của recipe (null: chưa có).</summary>
+        public string LoadScript(string recipe)
+        {
+            var p = ScriptPath(recipe);
+            return System.IO.File.Exists(p) ? System.IO.File.ReadAllText(p) : null;
+        }
+
+        /// <summary>Lưu script; null / trống thì xóa tệp (giải pháp không dùng script).</summary>
+        public void SaveScript(string recipe, string source)
+        {
+            var p = ScriptPath(recipe);
+            if (string.IsNullOrWhiteSpace(source)) { if (System.IO.File.Exists(p)) System.IO.File.Delete(p); return; }
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+            System.IO.File.WriteAllText(p, source);
+        }
+
         /// <summary>Đưa biến toàn cục của giải pháp vào engine (node Đọc biến, liên kết 🔗, biểu thức dùng "Var.Ten").</summary>
         public static void SyncEngine(IEnumerable<DGvar> vars, IList<GlobalVariable> engine)
         {

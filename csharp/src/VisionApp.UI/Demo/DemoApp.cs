@@ -61,10 +61,56 @@ namespace VisionApp.UI.Demo
             InitProduction();
             W.Closed += (_, __) => Eng.CloseCameras();
             HookSession();
-            LoadRecipe(string.IsNullOrWhiteSpace(DemoSettings.Cur.Recipe) ? "ABC-01" : DemoSettings.Cur.Recipe);
+            var s = DemoSettings.Cur;
+            var start = !string.IsNullOrWhiteSpace(s.FixedRecipe) ? s.FixedRecipe : !string.IsNullOrWhiteSpace(s.Recipe) ? s.Recipe : "ABC-01";
+            LoadRecipe(start);
+            InitAutoSave();
+            W.Closing += OnClosing;
             var test = Environment.GetEnvironmentVariable("VISIONAPP_UI_TEST");
-            if (string.IsNullOrEmpty(test)) { if (!DemoSettings.Cur.NoWelcome) WelcomeWin(); }
-            else W.Dispatcher.BeginInvoke(new Action(() => UiTest(test)), DispatcherPriority.ApplicationIdle);
+            if (!string.IsNullOrEmpty(test)) W.Dispatcher.BeginInvoke(new Action(() => UiTest(test)), DispatcherPriority.ApplicationIdle);
+            else if (s.StartOp || s.StartRun) W.Dispatcher.BeginInvoke(new Action(StartupActions), DispatcherPriority.ApplicationIdle);
+            else if (!s.NoWelcome) WelcomeWin();
+        }
+
+        /// <summary>Cài đặt › Phần mềm: mở Giao diện vận hành / bắt đầu chạy sản xuất sau khi khởi động (trễ nếu khởi động cùng Windows).</summary>
+        private async void StartupActions()
+        {
+            var s = DemoSettings.Cur;
+            if (s.StartDelay > 0 && Environment.GetCommandLineArgs().Contains("--autostart"))
+            {
+                Log($"Khởi động cùng Windows · chờ {s.StartDelay} s");
+                await System.Threading.Tasks.Task.Delay(s.StartDelay * 1000);
+            }
+            if (s.StartOp) OpWin();
+            if (s.StartRun && !Auto) ToggleAuto();
+        }
+
+        /// <summary>Cài đặt › Giải pháp: tự lưu bản nháp khi có thay đổi, mỗi N phút.</summary>
+        private void InitAutoSave()
+        {
+            var last = DateTime.Now;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            t.Tick += (_, __) =>
+            {
+                var s = DemoSettings.Cur;
+                if (!s.AutoSave || DateTime.Now - last < TimeSpan.FromMinutes(Math.Max(1, s.AutoSaveMin))) return;
+                last = DateTime.Now;
+                if (Recipe == null || Running || Sol.Locked || !Sol.Flows.Any(Bridge.IsDirty)) return;
+                Log("Tự động lưu giải pháp " + Recipe);
+                SaveRecipe();
+            };
+            t.Start();
+        }
+
+        /// <summary>Cài đặt › Phần mềm: hỏi lưu khi thoát nếu còn thay đổi chưa lưu.</summary>
+        private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (!DemoSettings.Cur.AskSaveOnExit || Sol == null || !Sol.Flows.Any(Bridge.IsDirty)) return;
+            var r = MessageBox.Show(W, $"Giải pháp {Recipe ?? Sol.Name} có thay đổi chưa lưu. Lưu trước khi thoát?", "Thoát", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Cancel) { e.Cancel = true; return; }
+            if (r != MessageBoxResult.Yes) return;
+            if (Recipe != null) SaveRecipe();
+            else { e.Cancel = true; SaveFile(true); }
         }
 
         /// <summary>Mở sẵn một trạng thái để chụp màn hình khi thử giao diện (biến môi trường VISIONAPP_UI_TEST, giống #hash trong demo).</summary>
@@ -86,6 +132,8 @@ namespace VisionApp.UI.Demo
                 case "comm": CommWin(); break;
                 case "cam": CamWin(); break;
                 case "set": SettingsWin(); break;
+                case "light": LightWin(); break;
+                case "script": ScriptWin(null); break;
                 case "hist": await RunOnceAsync(); await RunOnceAsync(); _resTab = "hist"; BuildResultsZone(); break;
             }
         }
@@ -150,6 +198,7 @@ namespace VisionApp.UI.Demo
             if (kind == "demo") { SeedFlow(Sol.Flows[0], "demo"); var f2 = DSolution.MkFlow("Luồng 2"); Sol.Flows.Add(f2); SeedFlow(f2, "recog", 2); }
             else SeedFlow(Sol.Flows[0], kind);
             for (var i = 0; i < Sol.Flows.Count; i++) Sol.Flows[i].Id = "L" + (i + 1);
+            ApplyGlobalScript();
             ResetSolutionState();
             Log($"Giải pháp mẫu · {Sol.Flows.Count} luồng · bấm Lưu để đặt tên recipe");
         }
@@ -172,6 +221,8 @@ namespace VisionApp.UI.Demo
             var gv = Bridge.LoadGlobals(recipe);
             if (gv != null) Sol.Gvars = gv;
             Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
+            Sol.Script = Bridge.LoadScript(recipe);
+            ApplyGlobalScript();
             Sol.Nid = Sol.Flows.SelectMany(f => f.Nodes).Select(n => int.TryParse((n.Id ?? "").TrimStart('n'), out var v) ? v : 0).DefaultIfEmpty(0).Max();
             ResetSolutionState();
             DemoSettings.Cur.Recipe = recipe; DemoSettings.Save();
@@ -224,6 +275,7 @@ namespace VisionApp.UI.Demo
             {
                 var stuck = Bridge.SaveRecipe(Recipe, Sol.Flows);
                 Bridge.SaveGlobals(Recipe, Sol.Gvars);
+                Bridge.SaveScript(Recipe, Sol.Script);
                 Demo.Bridge.VmBridge.SyncEngine(Sol.Gvars, W.Vm.Globals);
                 Sol.Name = Recipe; UpdTitle();
                 DemoSettings.Cur.Recipe = Recipe; DemoSettings.Save();
@@ -507,7 +559,7 @@ namespace VisionApp.UI.Demo
             menu.Items.Add(Top("Trợ giúp",
                 new MI { T = "Phím tắt", Fn = KeysWin },
                 new MI { T = "Trang chào", Fn = WelcomeWin },
-                new MI { T = "Phiên bản", Fn = () => Toast("VisionApp 0.3 · giao diện kiểu VisionMaster · tool giả lập") }));
+                new MI { T = "Phiên bản", Fn = () => Toast($"VisionApp {typeof(DemoApp).Assembly.GetName().Version.ToString(3)} · giao diện kiểu VisionMaster · engine VisionPro 9.0 + OpenCV") }));
             mb.Children.Add(menu);
         }
 

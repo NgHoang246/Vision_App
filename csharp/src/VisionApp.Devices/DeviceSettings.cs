@@ -11,6 +11,8 @@ namespace VisionApp.Devices
     {
         public List<CameraSettings> Cameras { get; set; } = new List<CameraSettings>();
         public PlcSettings Plc { get; set; } = new PlcSettings();
+        /// <summary>Bộ điều khiển đèn qua cổng COM (Quản lý bộ điều khiển).</summary>
+        public List<LightSettings> Lights { get; set; } = new List<LightSettings>();
 
         public CameraSettings Camera(string cameraId)
         {
@@ -152,6 +154,38 @@ namespace VisionApp.Devices
             if (Channels.Any(c => c.TriggerCode == RunAllCode)) errs.Add($"Mã trigger trùng mã chạy tất cả ({RunAllCode})");
             return errs.FirstOrDefault(e => e != null);
         }
+    }
+
+    /// <summary>Bộ điều khiển đèn (VisionMaster: Controller Management) — tham số cổng COM và độ sáng từng kênh.</summary>
+    public sealed class LightSettings
+    {
+        public string Name { get; set; } = "Đèn 1";
+        public bool Enabled { get; set; } = true;
+        public string Port { get; set; } = "COM5";
+        public int Baud { get; set; } = 9600;
+        public int DataBits { get; set; } = 8;
+        /// <summary>None / Odd / Even.</summary>
+        public string Parity { get; set; } = "None";
+        /// <summary>One / Two.</summary>
+        public string StopBits { get; set; } = "One";
+        /// <summary>Mẫu lệnh một kênh: {ch} số kênh, {ch:A} kênh dạng chữ, {v:0000} độ sáng (như module Nguồn sáng).</summary>
+        public string Command { get; set; } = "S{ch:A}{v:0000}#";
+        // Không khởi tạo sẵn kênh ở đây: Json.NET đọc vào danh sách có sẵn sẽ cộng dồn kênh mỗi lần mở
+        public List<LightChannel> Channels { get; set; } = new List<LightChannel>();
+
+        public static LightSettings New(string name) =>
+            new LightSettings { Name = name, Channels = Enumerable.Range(0, 4).Select(_ => new LightChannel()).ToList() };
+
+        /// <summary>Lệnh gửi cho các kênh đang bật (kênh tắt gửi độ sáng 0).</summary>
+        public IEnumerable<(int Channel, int Value)> Levels() =>
+            Channels.Select((c, i) => (i + 1, c.On ? Math.Max(0, Math.Min(255, c.Value)) : 0));
+    }
+
+    public sealed class LightChannel
+    {
+        public bool On { get; set; } = true;
+        /// <summary>Độ sáng 0–255 (0 = tắt).</summary>
+        public int Value { get; set; } = 128;
     }
 
     public sealed class PlcChannelSettings

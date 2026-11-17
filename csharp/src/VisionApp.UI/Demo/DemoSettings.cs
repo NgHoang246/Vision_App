@@ -14,6 +14,23 @@ namespace VisionApp.UI.Demo
         /// <summary>Giải pháp (recipe) mở lần trước.</summary>
         public string Recipe = "ABC-01";
 
+        // Cài đặt hệ thống › Phần mềm (VisionMaster: Start-up / Exit settings)
+        /// <summary>Tự khởi động cùng Windows (khóa Run của người dùng, tham số --autostart).</summary>
+        public bool AutoStart;
+        /// <summary>Trễ (giây) trước khi mở Vận hành / chạy khi khởi động cùng Windows.</summary>
+        public int StartDelay;
+        /// <summary>Mở thẳng Giao diện vận hành khi khởi động.</summary>
+        public bool StartOp;
+        /// <summary>Giải pháp nạp khi khởi động; null = giải pháp mở lần trước.</summary>
+        public string FixedRecipe;
+        /// <summary>Bắt đầu chạy sản xuất ngay sau khi nạp giải pháp.</summary>
+        public bool StartRun;
+        public bool AskSaveOnExit = true;
+
+        // Cài đặt hệ thống › Giải pháp (VisionMaster: Auto Save Set)
+        public bool AutoSave;
+        public int AutoSaveMin = 5;
+
         private static string FilePath => AppServices.DataPath("ui-settings.json");
         private static DemoSettings _cur;
         public static DemoSettings Cur => _cur ?? (_cur = Load());

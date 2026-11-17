@@ -139,6 +139,7 @@ namespace VisionApp.UI.Demo
                 RenderResults(); RenderTree(); View?.Redraw();
             }
             Publish(r);
+            RunGlobalScript();
             Canvas.InvalidateVisual(); RenderFov(); UpdStatus();
             foreach (var hk in _hooks.ToList()) hk();
         }

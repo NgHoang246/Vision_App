@@ -99,6 +99,8 @@
     <Geometry x:Key="Ic.link">M10,14 a4,4 0 0 0 5.7,0 l3,-3 a4,4 0 0 0 -5.7,-5.7 l-1,1 M14,10 a4,4 0 0 0 -5.7,0 l-3,3 a4,4 0 0 0 5.7,5.7 l1,-1</Geometry>
     <Geometry x:Key="Ic.chevL">M15,5 l-7,7 7,7</Geometry>
     <Geometry x:Key="Ic.chevR">M9,5 l7,7 -7,7</Geometry>
+    <Geometry x:Key="Ic.chevU">M5,15 l7,-7 7,7</Geometry>
+    <Geometry x:Key="Ic.chevD">M5,9 l7,7 7,-7</Geometry>
     <Geometry x:Key="Ic.check">M5,12 l5,5 9,-10</Geometry>
     <Geometry x:Key="Ic.heart">M3,12 h4 l2,-4 3,8 2,-4 h7</Geometry>
     <Geometry x:Key="Ic.recv">M4,4 h16 v16 H4 z M8,12 h8 M12,8 l-4,4 4,4</Geometry>

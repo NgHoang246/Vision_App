@@ -116,6 +116,7 @@ namespace VisionApp.UI.Demo
             Cycle++; if (all) OkCount++; else NgCount++;
             void Sv(string n, int v) { var g = Sol.Gvars.FirstOrDefault(x => x.Name == n); if (g != null) g.Val = v.ToString(); }
             Sv("SoLuongOK", OkCount); Sv("SoLuongNG", NgCount);
+            RunGlobalScript();
             var cur = Sol.F;
             if (list.Contains(cur))
             {

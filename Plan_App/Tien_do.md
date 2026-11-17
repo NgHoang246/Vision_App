@@ -22,10 +22,12 @@ Bảng chi tiết từng tool ở mục "Tool" cuối file.
 
 ## 3. Cửa sổ còn là bản demo
 
-- [ ] Cài đặt hệ thống: mật khẩu phân quyền, tự khởi động cùng Windows, tự nạp giải pháp, tự động lưu, chiến lược chạy (hiện chỉ màu giao diện là thật).
-- [ ] Đèn (bộ điều khiển): tĩnh.
-- [ ] Script toàn cục: chỉ là ô soạn thảo.
-- [ ] Biến toàn cục: nhập / xuất CSV.
+So với hướng dẫn DobotVisionStudio V4.1.2 (cùng gốc VisionMaster 4.1, `E:\ProjectVision\Soft\DobotVisionStudio_User_Guide_en_V4.1.2_220608.pdf`) — 2026-11-17 người dùng chọn làm cả 4 nhóm: A cửa sổ còn giả, B chức năng thiếu, C giao tiếp đầy đủ, D tool thiếu.
+
+- [x] Cài đặt hệ thống (A): chạy cùng Windows (khóa Run, `--autostart`, trễ khởi động), mở thẳng Vận hành, giải pháp nạp khi mở, chạy sản xuất sau khởi động, hỏi lưu khi thoát, tự lưu N phút. Phân quyền = vai trò tài khoản máy chủ (không có mật khẩu riêng trong app). Chiến lược chạy: tuần tự (VisionPro).
+- [x] Đèn (bộ điều khiển) (A): thêm / đổi tên / xóa, COM (baud, bit dữ liệu, chẵn lẻ, bit dừng), mẫu lệnh, bật + độ sáng từng kênh, nút Gửi; lưu trong devices.json.
+- [x] Script toàn cục (A): biên dịch C# 5 thật, Init() một lần, Process() sau mỗi lần chạy / trigger sản xuất; Get/Set biến toàn cục (cả tên hàm SDK VisionMaster), Log; lưu `global_script.cs` theo recipe.
+- [x] Biến toàn cục (A): nhập / xuất CSV, đổi thứ tự.
 - [ ] Vận hành: "Chỉnh sửa bố cục", "Xuất chương trình".
 - [ ] Hộp tham số: "Vẽ vùng loại trừ", "Nạp mô hình từ tệp".
 - [ ] Menu Công cụ: Hướng dẫn hiệu chuẩn, Hàng đợi dữ liệu.

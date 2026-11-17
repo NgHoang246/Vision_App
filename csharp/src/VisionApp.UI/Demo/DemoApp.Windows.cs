@@ -127,7 +127,7 @@ namespace VisionApp.UI.Demo
             var q = Input("", null, 200); q.Margin = new Thickness(10, 0, 0, 0); q.ToolTip = "Tìm tên biến…";
             void Render()
             {
-                var t = new Table(new[] { "STT", "Tên", "Ghi chú", "Kiểu", "Giá trị hiện tại", "Nguồn vào", "Xóa" }, new[] { "50", "*", "*", "90", "*", "*", "84" }, new[] { false, false, false, false, false, false, true });
+                var t = new Table(new[] { "STT", "Tên", "Ghi chú", "Kiểu", "Giá trị hiện tại", "Nguồn vào", "Thao tác" }, new[] { "50", "*", "*", "90", "*", "*", "110" }, new[] { false, false, false, false, false, false, true });
                 for (var i = 0; i < Sol.Gvars.Count; i++)
                 {
                     var g = Sol.Gvars[i];
@@ -137,14 +137,44 @@ namespace VisionApp.UI.Demo
                     {
                         (i + 1).ToString(), Input(g.Name, v => g.Name = v), Input(g.Remark, v => g.Remark = v), Combo(new[] { "int", "float", "string" }, g.Type, v => g.Type = v),
                         Input(g.Val, v => g.Val = v), Txt(src.Count > 0 ? string.Join(", ", src) : g.Remark == "Hệ thống tự đếm" ? "Hệ thống" : "------", 12, Muted),
-                        IconBtn("close", "Xóa", () => { Sol.Gvars.Remove(g); Render(); }),
+                        HStack(IconBtn("chevU", "Lên", () => Move(g, -1)), IconBtn("chevD", "Xuống", () => Move(g, 1)), IconBtn("close", "Xóa", () => { Sol.Gvars.Remove(g); Render(); })),
                     }, center: new[] { false, false, false, false, false, false, true });
                 }
                 holder.Content = Scroll(t.Grid);
             }
+            void Move(DGvar g, int d)
+            {
+                var i = Sol.Gvars.IndexOf(g); var j = i + d;
+                if (j < 0 || j >= Sol.Gvars.Count) return;
+                Sol.Gvars[i] = Sol.Gvars[j]; Sol.Gvars[j] = g; Render();
+            }
+            void Import()
+            {
+                var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Biến toàn cục (*.csv)|*.csv|Tất cả|*.*" };
+                if (dlg.ShowDialog() != true) return;
+                try
+                {
+                    var list = Flow.Vm.GlobalCsv.Read(System.IO.File.ReadAllText(dlg.FileName));
+                    foreach (var g in list)
+                    {
+                        var old = Sol.Gvars.FirstOrDefault(x => x.Name == g.Name);
+                        if (old != null) { old.Type = g.Type; old.Val = g.Value; old.Remark = g.Remark; }
+                        else Sol.Gvars.Add(new DGvar { Name = g.Name, Type = g.Type, Val = g.Value, Remark = g.Remark });
+                    }
+                    Render(); Toast($"Đã nhập {list.Count} biến · bấm Lưu để giữ lại");
+                }
+                catch (Exception ex) { Toast("Không nhập được: " + ex.Message); }
+            }
+            void Export()
+            {
+                var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Biến toàn cục (*.csv)|*.csv", FileName = "BienToanCuc.csv" };
+                if (dlg.ShowDialog() != true) return;
+                try { System.IO.File.WriteAllText(dlg.FileName, Flow.Vm.GlobalCsv.Write(Sol.Gvars.Select(g => new Flow.Vm.GlobalVarRow { Name = g.Name, Type = g.Type, Value = g.Val, Remark = g.Remark })), new System.Text.UTF8Encoding(true)); Toast("Đã xuất " + Sol.Gvars.Count + " biến"); }
+                catch (Exception ex) { Toast("Không xuất được: " + ex.Message); }
+            }
             q.TextChanged += (_, __) => Render();
             var top = HStack(Btn("Thêm", () => { Sol.Gvars.Add(new DGvar { Name = "var" + Sol.Gvars.Count, Type = "int", Val = "0", Remark = "" }); Render(); }, icon: "plus"), new Border { Width = 8 },
-                Btn("Nhập", () => Toast("Demo: nhập/xuất CSV")), new Border { Width = 8 }, Btn("Xuất", () => Toast("Demo: nhập/xuất CSV")), q);
+                Btn("Nhập", Import, icon: "import"), new Border { Width = 8 }, Btn("Xuất", Export, icon: "export"), q);
             var topB = new Border { Padding = new Thickness(12, 10, 12, 10), BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = top };
             DockPanel.SetDock(topB, Dock.Top); body.Children.Add(topB); body.Children.Add(holder);
             Render();
@@ -188,29 +218,126 @@ namespace VisionApp.UI.Demo
 
         private void LightWin()
         {
-            var lights = new[] { (N: "Light-0", Port: "COM5", On: true, Ch: new[] { 128.0, 96, 0, 0 }), (N: "Light-1", Port: "COM6", On: false, Ch: new[] { 200.0, 0, 0, 0 }) };
+            var d = EditCopy();
             var sel = 0; var side = new StackPanel(); var main = new ContentControl();
+            var msg = Txt("", 12, Muted);
             void Render()
             {
                 side.Children.Clear();
-                for (var i = 0; i < lights.Length; i++)
+                var lights = d.Lights;
+                var add = IconBtn("plus", "Thêm bộ điều khiển", () => { lights.Add(VisionApp.Devices.LightSettings.New("Đèn " + (lights.Count + 1))); sel = lights.Count - 1; Render(); });
+                var hd = new DockPanel { Margin = new Thickness(14, 4, 8, 6) }; DockPanel.SetDock(add, Dock.Right); hd.Children.Add(add); hd.Children.Add(Txt("Bộ điều khiển", 12, Muted));
+                side.Children.Add(hd);
+                for (var i = 0; i < lights.Count; i++)
                 {
-                    var ii = i; var d = new DockPanel(); var s = Switch(lights[i].On); DockPanel.SetDock(s, Dock.Right); d.Children.Add(s); d.Children.Add(Txt(lights[i].N, 12, i == sel ? Brushes.White : Hex("#BBBBBB")));
-                    side.Children.Add(VTab(d, i == sel, () => { sel = ii; Render(); }));
+                    var ii = i; var l0 = lights[i]; var row = new DockPanel();
+                    var s = Switch(l0.Enabled, v => l0.Enabled = v); DockPanel.SetDock(s, Dock.Right); row.Children.Add(s);
+                    row.Children.Add(Txt(l0.Name, 12, i == sel ? Brushes.White : Hex("#BBBBBB")));
+                    var tab = VTab(row, i == sel, () => { sel = ii; Render(); });
+                    tab.MouseRightButtonUp += (_, e) =>
+                    {
+                        e.Handled = true;
+                        ShowMenu(new[]
+                        {
+                            new MI { T = "Đổi tên", Icon = "edit", Fn = () => Prompt("Đổi tên bộ điều khiển", "Tên", l0.Name, v => { l0.Name = v; Render(); }) },
+                            new MI { T = "Xóa", Icon = "trash", Fn = () => { lights.Remove(l0); sel = Math.Max(0, Math.Min(sel, lights.Count - 1)); Render(); } },
+                        });
+                    };
+                    side.Children.Add(tab);
                 }
-                var l = lights[sel]; var n = new DNode();
-                var p = VStack(Section("Tham số cơ bản"), Field(new DField("Cổng COM", "sel", l.Port, new[] { "COM5", "COM6", "COM7" }), n),
-                    Field(new DField("Kiểu bộ điều khiển", "sel", "4 kênh PWM", new[] { "4 kênh PWM", "8 kênh PWM" }), n), Section("Độ sáng kênh"));
-                for (var i = 0; i < l.Ch.Length; i++) p.Children.Add(Field(new DField($"Kênh {i + 1}", "range", l.Ch[i], new[] { 0.0, 255, 1 }), n));
+                if (lights.Count == 0) { main.Content = Empty("Chưa có bộ điều khiển đèn – bấm + để thêm. Chuột phải để đổi tên / xóa."); return; }
+                sel = Math.Min(sel, lights.Count - 1);
+                var l = lights[sel];
+                var ports = System.IO.Ports.SerialPort.GetPortNames().Union(new[] { l.Port }).Where(x => !string.IsNullOrEmpty(x)).OrderBy(x => x).ToList();
+                var p = VStack(Section("Tham số giao tiếp"),
+                    Row("Cổng COM", Combo(ports, l.Port, v => l.Port = v, 140)),
+                    Row("Tốc độ baud", Combo(new[] { "4800", "9600", "19200", "38400", "57600", "115200" }, l.Baud.ToString(), v => l.Baud = int.Parse(v), 140)),
+                    Row("Bit dữ liệu", Combo(new[] { "6", "7", "8" }, l.DataBits.ToString(), v => l.DataBits = int.Parse(v), 140)),
+                    Row("Bit chẵn lẻ", Combo(new[] { "None", "Odd", "Even" }, l.Parity, v => l.Parity = v, 140)),
+                    Row("Bit dừng", Combo(new[] { "One", "Two" }, l.StopBits, v => l.StopBits = v, 140)),
+                    Row("Mẫu lệnh", Input(l.Command, v => l.Command = v, 200, mono: true)),
+                    new TextBlock { Text = "{ch} số kênh · {ch:A} kênh dạng chữ (1 → A) · {v:0000} độ sáng. Vd OPT: S{ch:A}{v:0000}#", Foreground = Muted, Margin = new Thickness(24, 2, 14, 4), TextWrapping = TextWrapping.Wrap },
+                    Section("Tham số đèn"));
+                for (var i = 0; i < l.Channels.Count; i++)
+                {
+                    var c = l.Channels[i];
+                    var val = new Slider { Minimum = 0, Maximum = 255, Value = c.Value, Width = 220, IsSnapToTickEnabled = true, TickFrequency = 1, VerticalAlignment = VerticalAlignment.Center };
+                    var num = Txt(c.Value.ToString(), 12); num.Width = 36; num.Margin = new Thickness(8, 0, 0, 0);
+                    val.ValueChanged += (_, __) => { c.Value = (int)val.Value; num.Text = c.Value.ToString(); };
+                    p.Children.Add(Row($"Kênh {i + 1}", HStack(Switch(c.On, v => c.On = v), new Border { Width = 10 }, val, num)));
+                }
+                var send = Btn("Gửi độ sáng", () => SendLight(l, msg), small: true, icon: "send");
+                send.HorizontalAlignment = HorizontalAlignment.Left;
+                p.Children.Add(Row("", send));
                 main.Content = Scroll(p);
             }
             Render();
-            OpenWin(new WinOpts { Id = "light", Title = "Quản lý bộ điều khiển", Icon = "bulb", W = 760, H = 460, Body = VTabs(side, main) });
+            Win w = null;
+            w = OpenWin(new WinOpts
+            {
+                Id = "light", Title = "Quản lý bộ điều khiển", Icon = "bulb", W = 820, H = 560, Body = VTabs(side, main), FootLeft = msg,
+                Foot = new UIElement[] { Btn("Lưu", () => { if (SaveDevices(d)) { d = EditCopy(); Render(); } }, primary: true), Btn("Đóng", () => w.Close()) },
+            });
+        }
+
+        /// <summary>Gửi độ sáng mọi kênh của một bộ điều khiển qua cổng COM (kênh tắt = 0).</summary>
+        private async void SendLight(VisionApp.Devices.LightSettings l, TextBlock msg)
+        {
+            msg.Text = $"Đang gửi tới {l.Port}…"; msg.Foreground = Muted;
+            var cmds = l.Levels().Select(x => Flow.Nodes.LightNode.Command(l.Command, x.Channel, x.Value)).ToList();
+            string err = null;
+            await System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    using (var port = new System.IO.Ports.SerialPort(l.Port, l.Baud,
+                               (System.IO.Ports.Parity)Enum.Parse(typeof(System.IO.Ports.Parity), l.Parity), l.DataBits,
+                               (System.IO.Ports.StopBits)Enum.Parse(typeof(System.IO.Ports.StopBits), l.StopBits)) { WriteTimeout = 500 })
+                    {
+                        port.Open();
+                        foreach (var c in cmds) port.Write(c);
+                    }
+                }
+                catch (Exception ex) { err = ex.Message; }
+            });
+            var shown = string.Join(" ", cmds).Replace("\r", "\\r").Replace("\n", "\\n");
+            msg.Text = err == null ? $"✔ Đã gửi {l.Port}: {shown}" : $"✘ {l.Port}: {err}";
+            msg.Foreground = err == null ? Ok : Ng;
+            CommLog(err == null ? "TX" : "ERR", l.Port, err ?? shown);
         }
 
         // ---------------- Script ----------------
 
-        private const string ScriptDef = "using System;\nusing VisionApp.Script;\n\npublic class UserScript : ScriptBase\n{\n    // Gọi sau mỗi lần chạy luồng\n    public override bool Process()\n    {\n        double d = GetFloat(\"KhoangCach\");\n        string qr = GetString(\"MaQR\");\n\n        // Quy tắc tùy biến: sai lệch > 0.15 mm thì cảnh báo\n        if (Math.Abs(d - 15.0) > 0.15)\n            SetInt(\"CanhBao\", 1);\n\n        SetString(\"ChuoiGui\", $\"{qr};{d:F3}\");\n        return true;\n    }\n}";
+        private const string ScriptDef = "using System;\nusing VisionApp.Script;\n\n// C# 5 (.NET Framework). Biến toàn cục: GetInt / GetFloat / GetString, SetInt / SetFloat / SetString; Log(\"…\") ghi Nhật ký.\npublic class UserScript : ScriptBase\n{\n    // Chạy một lần sau khi biên dịch / mở giải pháp\n    public override void Init()\n    {\n    }\n\n    // Chạy sau mỗi lần chạy giải pháp (Chạy 1 lần, Chạy liên tục, trigger sản xuất)\n    public override bool Process()\n    {\n        double d = GetFloat(\"KhoangCach\");\n        string qr = GetString(\"MaQR\");\n\n        // Quy tắc tùy biến: sai lệch > 0.15 mm thì ghi nhật ký\n        if (Math.Abs(d - 15.0) > 0.15)\n            Log(string.Format(\"Sai lệch khoảng cách: {0:F3} mm\", d));\n\n        return true;\n    }\n}";
+
+        private readonly Flow.Vm.GlobalScript _gscript = new Flow.Vm.GlobalScript();
+
+        private string GvGet(string name) => Sol.Gvars.FirstOrDefault(g => g.Name == name)?.Val;
+
+        private void GvSet(string name, string value)
+        {
+            var g = Sol.Gvars.FirstOrDefault(x => x.Name == name);
+            if (g == null) { Log($"Script: chưa có biến toàn cục \"{name}\"", false); return; }
+            g.Val = value;
+            var e = W.Vm.Globals.FirstOrDefault(x => x.Name == name); if (e != null) e.Value = value;
+        }
+
+        /// <summary>Biên dịch script của giải pháp và gọi Init(); không có script thì gỡ script cũ.</summary>
+        private List<string> ApplyGlobalScript(string source = null)
+        {
+            source = source ?? Sol.Script;
+            if (string.IsNullOrWhiteSpace(source)) { _gscript.Unload(); return new List<string>(); }
+            var errs = _gscript.Load(source, GvGet, GvSet, t => Log("Script: " + t));
+            if (errs.Count > 0) Log("Script toàn cục chưa chạy được · " + errs[0], false);
+            return errs;
+        }
+
+        /// <summary>Process() của script toàn cục sau mỗi lần chạy giải pháp.</summary>
+        private void RunGlobalScript()
+        {
+            if (_gscript.Process(out var err) == null) return;
+            if (err != null) Log("Script toàn cục lỗi: " + err, false);
+        }
 
         private void ScriptWin(DNode n)
         {
@@ -236,9 +363,31 @@ namespace VisionApp.UI.Demo
                 Id = "scr", Title = n != null ? "Script · " + n.Name : "Script toàn cục", Icon = "code", W = 860, H = 600, Body = body, FootLeft = msg,
                 Foot = new UIElement[]
                 {
-                    Btn("Biên dịch", () => { msg.Text = "Biên dịch thành công · 0 lỗi, 0 cảnh báo (demo)"; msg.Foreground = Ok; }),
-                    Btn("Thực thi", () => { msg.Text = $"Thực thi: ChuoiGui = \"{(DemoSim.Gv(Sol, "MaQR") is string q && q.Length > 0 ? q : "-")};{DemoSim.Gv(Sol, "KhoangCach")}\" (demo)"; msg.Foreground = Muted; }),
-                    Btn("Xác nhận", () => { Sol.Script = ta.Text; w.Close(); Toast("Đã lưu script"); }, primary: true),
+                    Btn("Biên dịch", () =>
+                    {
+                        var errs = Flow.Vm.GlobalScript.Compile(ta.Text, out _);
+                        msg.Text = errs.Count == 0 ? "Biên dịch thành công · 0 lỗi" : $"{errs.Count} lỗi · " + string.Join(" · ", errs.Take(3));
+                        msg.Foreground = errs.Count == 0 ? Ok : Ng;
+                    }),
+                    Btn("Thực thi", () =>
+                    {
+                        if (ta.Text != _gscript.Source)
+                        {
+                            var errs = ApplyGlobalScript(ta.Text);
+                            if (errs.Count > 0) { msg.Text = string.Join(" · ", errs.Take(3)); msg.Foreground = Ng; return; }
+                        }
+                        var r = _gscript.Process(out var err);
+                        msg.Text = err != null ? "Lỗi khi chạy: " + err : $"Process() trả {(r == true ? "true" : "false")} · xem biến toàn cục / Nhật ký";
+                        msg.Foreground = err != null ? Ng : r == true ? Ok : Muted;
+                    }),
+                    Btn("Xác nhận", () =>
+                    {
+                        var errs = ApplyGlobalScript(ta.Text);
+                        if (errs.Count > 0) { msg.Text = string.Join(" · ", errs.Take(3)); msg.Foreground = Ng; return; }
+                        Sol.Script = ta.Text; w.Close();
+                        if (Recipe != null) { try { this.Bridge.SaveScript(Recipe, Sol.Script); Toast("Đã lưu script toàn cục của " + Recipe); } catch (Exception ex) { Toast("Không lưu được: " + ex.Message); } }
+                        else Toast("Đã áp dụng script · lưu giải pháp để giữ lại");
+                    }, primary: true),
                 },
             });
         }
@@ -247,35 +396,52 @@ namespace VisionApp.UI.Demo
 
         private void SettingsWin()
         {
-            var n = new DNode(); var cur = "auth"; var side = new StackPanel(); var main = new ContentControl();
-            UIElement F(string l, string t, object d, object o = null) => Field(new DField(l, t, d, o), n);
+            var cur = "auth"; var side = new StackPanel(); var main = new ContentControl();
+            var st = DemoSettings.Cur;
+            void Sv() => DemoSettings.Save();
+            UIElement Note(string text) => new TextBlock { Text = text, Foreground = Muted, Margin = new Thickness(24, 6, 14, 4), TextWrapping = TextWrapping.Wrap };
             UIElement Page(string k)
             {
                 switch (k)
                 {
                     case "auth":
                     {
-                        var p = VStack(Section("Phân quyền"), Row("Bật mã hóa giải pháp", Switch(true)), F("Mật khẩu quản trị", "txt", "••••••"), F("Mật khẩu kỹ thuật", "txt", "••••••"), F("Mật khẩu vận hành", "txt", ""), Section("Quyền của tài khoản kỹ thuật"));
-                        foreach (var f in Sol.Flows) p.Children.Add(Row(f.Name, HStack(new CheckBox { Content = "Sửa tham số", IsChecked = true, Margin = new Thickness(0, 0, 14, 0) }, new CheckBox { Content = "Thêm/xóa module" })));
-                        return p;
+                        // Tài khoản và mật khẩu do máy chủ quản lý (đăng nhập ở góc phải thanh công cụ)
+                        var t = new Table(new[] { "Vai trò", "Được phép" }, new[] { "150", "*" });
+                        t.AddRow(new object[] { "Chưa đăng nhập", "Xem luồng, kết quả, ảnh" });
+                        t.AddRow(new object[] { "Vận hành", "Chạy / dừng sản xuất ở Giao diện vận hành" });
+                        t.AddRow(new object[] { "Kỹ sư, Quản trị", "Sửa luồng, tham số tool, lưu giải pháp, kích hoạt phiên bản, khóa / mở khóa, cấu hình camera / giao tiếp" });
+                        return VStack(Section("Phân quyền"), Row("Người dùng hiện tại", Txt(W.Vm.UserText)), t.Grid,
+                            Note("Tài khoản, mật khẩu và vai trò quản lý trên máy chủ Vision App. Khóa giải pháp (nút Khóa) chặn mọi thay đổi luồng kể cả với Kỹ sư."));
                     }
                     case "soft":
-                        return VStack(Section("Khởi động"), F("Tự khởi động cùng Windows", "chk", true), F("Giao diện khi khởi động", "sel", "Giao diện vận hành", new[] { "Giao diện chính", "Giao diện vận hành" }),
-                            F("Tự nạp giải pháp", "chk", true), F("Đường dẫn giải pháp", "txt", "D:\\Solutions\\Tram_01.vsol"), F("Trạng thái sau khởi động", "sel", "Chạy liên tục", new[] { "Dừng", "Chạy liên tục" }),
-                            Section("Thoát"), F("Hỏi lưu khi thoát", "chk", true));
+                    {
+                        var recipes = Flow.Vm.RecipeStore.Recipes(Bridge.Store.Root).ToList();
+                        const string last = "(giải pháp mở lần trước)";
+                        var auto = Switch(st.AutoStart, v =>
+                        {
+                            try { SetWindowsAutoStart(v); st.AutoStart = v; Sv(); }
+                            catch (Exception ex) { Toast("Không đặt được tự khởi động: " + ex.Message); }
+                        });
+                        return VStack(Section("Khởi động"),
+                            Row("Chạy cùng Windows", auto),
+                            Row("Trễ khi khởi động (s)", IntBox(st.StartDelay, v => { st.StartDelay = Math.Max(0, v); Sv(); })),
+                            Row("Giao diện khi khởi động", Combo(new[] { "Giao diện chính", "Giao diện vận hành" }, st.StartOp ? "Giao diện vận hành" : "Giao diện chính", v => { st.StartOp = v == "Giao diện vận hành"; Sv(); }, 220)),
+                            Row("Giải pháp nạp khi mở", Combo(new[] { last }.Concat(recipes), string.IsNullOrEmpty(st.FixedRecipe) ? last : st.FixedRecipe, v => { st.FixedRecipe = v == last ? null : v; Sv(); }, 220)),
+                            Row("Trạng thái sau khởi động", Combo(new[] { "Dừng", "Chạy sản xuất" }, st.StartRun ? "Chạy sản xuất" : "Dừng", v => { st.StartRun = v == "Chạy sản xuất"; Sv(); }, 220)),
+                            Note("Chạy sản xuất khi khởi động vẫn cần đăng nhập vai trò Vận hành và PLC đã bật ở Giao tiếp."),
+                            Section("Thoát"),
+                            Row("Hỏi lưu khi thoát", Switch(st.AskSaveOnExit, v => { st.AskSaveOnExit = v; Sv(); })));
+                    }
                     case "sol":
-                    {
-                        var t = new Table(new[] { "STT", "Đường dẫn", "Chuỗi chuyển", "Bật" }, new[] { "50", "*", "110", "84" }, new[] { false, false, false, true });
-                        t.AddRow(new object[] { "1", "D:\\Solutions\\Tram_01.vsol", "SOL1", Switch(true) }, center: new[] { false, false, false, true });
-                        t.AddRow(new object[] { "2", "D:\\Solutions\\Tram_02.vsol", "SOL2", Switch(false) }, center: new[] { false, false, false, true });
-                        return VStack(Section("Quản lý giải pháp"), t.Grid, Section("Tự động lưu"), F("Tự động lưu", "chk", true), F("Chu kỳ (phút)", "num", 10));
-                    }
+                        return VStack(Section("Tự động lưu"),
+                            Row("Tự động lưu", Switch(st.AutoSave, v => { st.AutoSave = v; Sv(); })),
+                            Row("Chu kỳ (phút)", IntBox(st.AutoSaveMin, v => { st.AutoSaveMin = Math.Max(1, v); Sv(); })),
+                            Note("Mỗi chu kỳ, nếu giải pháp đã có tên và có luồng thay đổi thì lưu bản nháp (không kích hoạt phiên bản). Chuyển giải pháp bằng chuỗi giao tiếp đặt ở Trigger toàn cục › Trigger chuỗi."));
                     case "run":
-                    {
-                        var p = VStack(Section("Chiến lược chạy"), F("Chế độ chạy", "sel", "Bình thường", new[] { "Bình thường", "Song song các luồng", "Ưu tiên tốc độ" }), F("Số luồng xử lý", "num", 4), Section("Gán CPU"));
-                        for (var i = 0; i < Sol.Flows.Count; i++) p.Children.Add(F(Sol.Flows[i].Name, "sel", "CPU" + i, new[] { "Tự động", "CPU0", "CPU1", "CPU2", "CPU3" }));
-                        return p;
-                    }
+                        return VStack(Section("Chiến lược chạy"),
+                            Row("Chế độ", Txt("Tuần tự: các luồng của một trigger chạy lần lượt trên một luồng xử lý")),
+                            Note("Tool VisionPro không an toàn khi chạy song song trên cùng một bộ cấu hình, nên app chạy tuần tự để kết quả ổn định. Thời gian từng module xem ở tab Kết quả và thanh trạng thái."));
                     default:
                     {
                         var accents = HStack();
@@ -285,7 +451,7 @@ namespace VisionApp.UI.Demo
                             var cc = c; rb.Checked += (_, __) => SetAccent(cc);
                             accents.Children.Add(rb);
                         }
-                        return VStack(Section("Giao diện"), Row("Màu nhấn", accents), F("Ngôn ngữ", "sel", "Tiếng Việt", new[] { "Tiếng Việt", "English" }),
+                        return VStack(Section("Giao diện"), Row("Màu nhấn", accents), Row("Ngôn ngữ", Txt("Tiếng Việt")),
                             Row("Trang chào khi mở", Switch(!DemoSettings.Cur.NoWelcome, v => { DemoSettings.Cur.NoWelcome = !v; DemoSettings.Save(); })),
                             new TextBlock { Text = "Màu nhấn áp dụng cho toàn bộ giao diện sau khi khởi động lại app.", Foreground = Muted, Margin = new Thickness(24, 8, 14, 0), TextWrapping = TextWrapping.Wrap });
                     }
@@ -303,6 +469,17 @@ namespace VisionApp.UI.Demo
             Render();
             Win w = null;
             w = OpenWin(new WinOpts { Id = "set", Title = "Cài đặt hệ thống", Icon = "gear", W = 820, H = 540, Body = VTabs(side, main), Foot = new UIElement[] { Btn("Đóng", () => w.Close(), primary: true) } });
+        }
+
+        /// <summary>Tự khởi động cùng Windows: khóa Run của người dùng hiện tại, chạy kèm --autostart.</summary>
+        private static void SetWindowsAutoStart(bool on)
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+            {
+                if (k == null) throw new InvalidOperationException("Không mở được khóa Run");
+                if (on) k.SetValue("VisionApp", $"\"{System.Reflection.Assembly.GetEntryAssembly().Location}\" --autostart");
+                else if (k.GetValue("VisionApp") != null) k.DeleteValue("VisionApp");
+            }
         }
 
         // ---------------- Nhật ký / Phím tắt ----------------
