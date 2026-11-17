@@ -135,7 +135,7 @@ namespace VisionApp.UI.Demo
                 var cur = Sol.F;
                 var h = new DHist { No = Cycle, Time = DateTime.Now.ToString("yyyy-MM-dd ") + Ts(), Pose = Frame, Img = DemoFrame.Real, Ok = r.Verdict == FlowVerdict.Ok, Ms = r.TotalMs, Flow = cur.Id };
                 foreach (var n in cur.Nodes.Where(n => n.Res != null)) h.Res[n.Id] = (n.Res.Ok, n.Res.Rows, NodeOv(n).ToList());
-                Hist.Insert(0, h); if (Hist.Count > 50) Hist.RemoveAt(Hist.Count - 1);
+                Hist.Insert(0, h); TrimHist();
                 RenderResults(); RenderTree(); View?.Redraw();
             }
             Publish(r);

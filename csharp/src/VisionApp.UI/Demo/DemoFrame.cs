@@ -35,24 +35,14 @@ namespace VisionApp.UI.Demo
         public static int H => Real?.PixelHeight ?? SimH;
 
         private static BitmapSource _real;
-        private static byte[] _realPx;
-        private static int _realStride;
         /// <summary>Ảnh thật từ engine (ảnh ra / ảnh vào của module); null = hiện ảnh giả lập.</summary>
         public static BitmapSource Real
         {
             get => _real;
             set
             {
-                _real = value; _realPx = null;
-                if (value == null) return;
-                try
-                {
-                    var c = new FormatConvertedBitmap(value, PixelFormats.Bgra32, null, 0);
-                    _realStride = c.PixelWidth * 4;
-                    _realPx = new byte[_realStride * c.PixelHeight];
-                    c.CopyPixels(_realPx, _realStride, 0);
-                }
-                catch { _realPx = null; }
+                // Không chép cả ảnh ra mảng 32 bit (ảnh 3840² = 59 MB mỗi lần đổi ảnh); giá trị pixel đọc từng điểm khi cần
+                _real = value;
             }
         }
         public const double MmPx = 0.05;
@@ -60,7 +50,12 @@ namespace VisionApp.UI.Demo
         private static int _frameNo;
 
         private static BitmapSource _sim;
-        public static BitmapSource Image { get => _real ?? _sim; private set => _sim = value; }
+        /// <summary>Ảnh đang hiện: ảnh thật, không có thì ảnh giả lập (chỉ vẽ khi cần — mỗi tấm 1280×960×4 byte).</summary>
+        public static BitmapSource Image { get { if (_real == null) EnsureSim(); return _real ?? _sim; } private set => _sim = value; }
+        private static DFramePose _pending;
+        /// <summary>Đặt tư thế ảnh giả lập; chỉ vẽ khi khung ảnh cần.</summary>
+        public static void SetPose(DFramePose f) => _pending = f;
+        private static void EnsureSim() { var p = _pending; if (p != null) { _pending = null; Draw(p); } }
         private static byte[] _px;
 
         public static double R(double a, double b) => a + Rnd.NextDouble() * (b - a);
@@ -103,7 +98,7 @@ namespace VisionApp.UI.Demo
         {
             var f = new DFramePose { No = ++_frameNo, Dx = random ? R(-14, 14) : 0, Dy = random ? R(-10, 10) : 0, Ang = random ? R(-1.2, 1.2) : 0 };
             if (random && Rnd.NextDouble() < .2) f.Defect = new[] { "hole", "qr", "text" }[Rnd.Next(3)];
-            Draw(f);
+            _pending = f; // vẽ khi khung ảnh cần ảnh giả lập (luồng dùng ảnh thật thì không vẽ)
             return f;
         }
 
@@ -198,10 +193,15 @@ namespace VisionApp.UI.Demo
             if (x < 0 || y < 0 || x >= W || y >= H) return (0, 0, 0);
             if (_real != null)
             {
-                if (_realPx == null) return (0, 0, 0);
-                var j = y * _realStride + x * 4;
-                return (_realPx[j + 2], _realPx[j + 1], _realPx[j]);
+                try
+                {
+                    var c = new FormatConvertedBitmap(new CroppedBitmap(_real, new System.Windows.Int32Rect(x, y, 1, 1)), PixelFormats.Bgra32, null, 0);
+                    var px = new byte[4]; c.CopyPixels(px, 4, 0);
+                    return (px[2], px[1], px[0]);
+                }
+                catch { return (0, 0, 0); }
             }
+            EnsureSim();
             if (_px == null) return (0, 0, 0);
             var i = (y * SimW + x) * 4;
             return (_px[i + 2], _px[i + 1], _px[i]);

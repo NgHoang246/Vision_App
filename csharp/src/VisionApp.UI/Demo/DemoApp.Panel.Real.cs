@@ -149,9 +149,10 @@ namespace VisionApp.UI.Demo
             foreach (var a in s.Actions)
             {
                 var act = a;
-                var b = Btn(a.Label, () =>
+                Button b = null;
+                b = Btn(a.Label, async () =>
                 {
-                    string msg;
+                    string file = null;
                     if (act.FileFilter != null)
                     {
                         // Nạp / xuất mô hình: hỏi tệp trước
@@ -159,10 +160,25 @@ namespace VisionApp.UI.Demo
                             ? (Microsoft.Win32.FileDialog)new Microsoft.Win32.SaveFileDialog { Filter = act.FileFilter, FileName = R.N.Name + ".vpp" }
                             : new Microsoft.Win32.OpenFileDialog { Filter = act.FileFilter };
                         if (dlg.ShowDialog() != true) return;
-                        try { msg = act.RunFile(dlg.FileName); } catch (Exception ex) { msg = act.Label.TrimEnd('…') + ": " + ex.Message; }
+                        file = dlg.FileName;
                     }
-                    else try { msg = act.Run(); } catch (Exception ex) { msg = act.Label + ": " + ex.Message; }
-                    R.S.Save?.Invoke(); Toast(msg);
+                    // Train / hiệu chuẩn trên ảnh lớn mất vài giây: chạy ở luồng nền, giao diện vẫn dùng được, nút khóa tới khi xong
+                    b.IsEnabled = false;
+                    if (_pnl?.Msg != null) _pnl.Msg.Text = act.Label.TrimEnd('…') + "…";
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var msg = await System.Threading.Tasks.Task.Run(() =>
+                    {
+                        lock (EngineLock)
+                        {
+                            try { return file != null ? act.RunFile(file) : act.Run(); }
+                            catch (Exception ex) { return act.Label.TrimEnd('…') + ": " + ex.Message; }
+                        }
+                    });
+                    b.IsEnabled = true;
+                    if (_real != R) return;
+                    R.S.Save?.Invoke();
+                    msg += $" · {sw.Elapsed.TotalSeconds:0.0} s";
+                    Toast(msg);
                     if (_pnl?.Msg != null) _pnl.Msg.Text = msg;
                     RealRerun(now: true);
                 }, primary: act.FileFilter == null, icon: act.FileFilter == null ? "play" : act.SaveFile ? "export" : "import");
@@ -459,11 +475,14 @@ namespace VisionApp.UI.Demo
             if (R.Rerun == null)
             {
                 R.Rerun = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-                R.Rerun.Tick += (_, __) =>
+                R.Rerun.Tick += async (_, __) =>
                 {
                     R.Rerun.Stop();
                     if (_real != R || Running) return;
-                    var r = RunModule(R.N); RenderPanelRes();
+                    if (_pnl?.Msg != null) _pnl.Msg.Text = "Đang chạy…";
+                    var r = await RunModuleAsync(R.N); // tool chạy ở luồng nền: kéo ROI / chỉnh tham số không làm đứng giao diện
+                    if (_real != R || r == null) return;
+                    RenderPanelRes();
                     if (R.Status != null) R.Status.Text = R.S?.Status?.Invoke() ?? "";
                     if (_pnl?.Msg != null) { _pnl.Msg.Inlines.Clear(); _pnl.Msg.Inlines.Add("Thực thi: "); _pnl.Msg.Inlines.Add(new System.Windows.Documents.Run(r.Ok ? "OK" : "NG") { Foreground = r.Ok ? Ok : Ng }); _pnl.Msg.Inlines.Add($" · {r.Ms:0.00} ms"); }
                 };

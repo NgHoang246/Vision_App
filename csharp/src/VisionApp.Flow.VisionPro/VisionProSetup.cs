@@ -43,6 +43,7 @@ namespace VisionApp.Flow.VisionPro
                 return (img as ICogImage)?.ToBitmap();
             };
             FrameImaging.LoadFile = FolderFrameSource.LoadFile;
+            FrameImaging.ToGray8 = o => ((o as FrameInput)?.Image ?? o) is CogImage8Grey g ? Tuple.Create(g.Width, g.Height, Px.Read(g)) : null;
             return store;
         }
     }

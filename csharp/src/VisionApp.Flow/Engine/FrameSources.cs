@@ -25,6 +25,11 @@ namespace VisionApp.Flow.Engine
     public static class FrameImaging
     {
         public static Func<object, System.Drawing.Bitmap> ToBitmap { get; set; }
+        /// <summary>
+        /// Ảnh xám 8 bit → (rộng, cao, điểm ảnh theo hàng) không qua Bitmap (ToBitmap của VisionPro trả ảnh 24 bit, gấp 3 bộ nhớ);
+        /// null nếu không phải ảnh xám 8 bit.
+        /// </summary>
+        public static Func<object, Tuple<int, int, byte[]>> ToGray8 { get; set; }
         /// <summary>Đọc 1 file ảnh thành FrameInput (null nếu bản build không có VisionPro) — dùng cho node "Ảnh từ file".</summary>
         public static Func<string, FrameInput> LoadFile { get; set; }
         /// <summary>

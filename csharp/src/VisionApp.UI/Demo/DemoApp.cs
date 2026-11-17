@@ -819,7 +819,7 @@ namespace VisionApp.UI.Demo
 
         public void SwitchFlow(int i)
         {
-            ClosePanel(null); Sel = null; SelEdge = null; Sol.Cur = i; HistIdx = null; UpdHistBadge(); DemoFrame.Draw(Frame);
+            ClosePanel(null); Sel = null; SelEdge = null; Sol.Cur = i; HistIdx = null; UpdHistBadge(); DemoFrame.SetPose(Frame);
             W.Fov.Visibility = Visibility.Collapsed; if (_fovBtn != null) _fovBtn.IsChecked = false;
             RenderFlow(); RefreshSel();
         }

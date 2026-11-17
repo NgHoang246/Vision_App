@@ -165,8 +165,8 @@ namespace VisionApp.UI.Demo
         private void ShowHist(int i)
         {
             if (Hist.Count == 0) { Toast("Chưa có lịch sử chạy"); return; }
-            if (i < 0 || i >= Hist.Count) { HistIdx = null; DemoFrame.Draw(Frame); UpdImage(); }
-            else { HistIdx = i; DemoFrame.Draw(Hist[i].Pose); DemoFrame.Real = Hist[i].Img; FitIfResized(); }
+            if (i < 0 || i >= Hist.Count) { HistIdx = null; DemoFrame.SetPose(Frame); UpdImage(); }
+            else { HistIdx = i; DemoFrame.SetPose(Hist[i].Pose); DemoFrame.Real = Hist[i].Img; FitIfResized(); }
             UpdHistBadge(); View.Redraw();
             if (_resTab == "hist") RenderResults();
         }

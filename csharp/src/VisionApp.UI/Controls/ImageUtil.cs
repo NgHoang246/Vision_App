@@ -13,22 +13,76 @@ namespace VisionApp.UI.Controls
     public static class ImageUtil
     {
         /// <summary>Ảnh của FrameInput (ICogImage…) → BitmapSource để hiển thị; null với ảnh giả lập.</summary>
-        public static BitmapSource ToBitmapSource(FrameInput frame)
+        // Ảnh engine (ICogImage, Bitmap…) không đổi sau khi tạo → nhớ ảnh hiển thị theo đối tượng ảnh: chọn lại module / vẽ lại
+        // không đổi ảnh lần nữa. Bảng yếu: ảnh engine bị thu hồi thì ảnh hiển thị cũng được thu hồi.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, BitmapSource> Cache =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<object, BitmapSource>();
+
+        /// <param name="cache">Chỉ ảnh nguồn (camera / tệp — đối tượng mới mỗi lần chụp); ảnh ra của tool có thể bị ghi đè lần chạy sau.</param>
+        public static BitmapSource ToBitmapSource(FrameInput frame, bool cache = false)
         {
             if (frame?.Image is SimulatedPart part) return RenderPart(part);
-            var bmp = frame?.Image is System.Drawing.Bitmap own ? (System.Drawing.Bitmap)own.Clone() : FrameImaging.ToBitmap?.Invoke(frame?.Image);
+            var key = frame?.Image;
+            if (key == null) return null;
+            if (cache && Cache.TryGetValue(key, out var hit)) return hit;
+            BitmapSource src;
+            var g8 = FrameImaging.ToGray8?.Invoke(key);
+            if (g8 != null)
+            {
+                // Ảnh xám VisionPro: chép thẳng điểm ảnh sang Gray8 (3840² = 15 MB), không qua Bitmap 24 bit
+                src = BitmapSource.Create(g8.Item1, g8.Item2, 96, 96, PixelFormats.Gray8, null, g8.Item3, g8.Item1);
+                src.Freeze();
+                if (cache) try { Cache.Add(key, src); } catch (ArgumentException) { }
+                return src;
+            }
+            var bmp = key is System.Drawing.Bitmap own ? (System.Drawing.Bitmap)own.Clone() : FrameImaging.ToBitmap?.Invoke(key);
             if (bmp == null) return null;
-            using (bmp)
+            using (bmp) src = FromBitmap(bmp);
+            if (cache) try { Cache.Add(key, src); } catch (ArgumentException) { /* luồng khác vừa thêm */ }
+            return src;
+        }
+
+        /// <summary>
+        /// Bitmap → BitmapSource giữ nguyên số bit: ảnh xám 8 bit vẫn là Gray8 (ảnh 3840² = 15 MB thay vì 59 MB khi đi qua HBITMAP 32 bit).
+        /// </summary>
+        public static BitmapSource FromBitmap(System.Drawing.Bitmap bmp)
+        {
+            PixelFormat fmt;
+            switch (bmp.PixelFormat)
+            {
+                case System.Drawing.Imaging.PixelFormat.Format8bppIndexed: fmt = IsGreyPalette(bmp) ? PixelFormats.Gray8 : default(PixelFormat); break;
+                case System.Drawing.Imaging.PixelFormat.Format24bppRgb: fmt = PixelFormats.Bgr24; break;
+                case System.Drawing.Imaging.PixelFormat.Format32bppRgb: fmt = PixelFormats.Bgr32; break;
+                case System.Drawing.Imaging.PixelFormat.Format32bppArgb: fmt = PixelFormats.Bgra32; break;
+                default: fmt = default(PixelFormat); break;
+            }
+            if (fmt == default(PixelFormat))
             {
                 var h = bmp.GetHbitmap();
                 try
                 {
-                    var src = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(h, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                    src.Freeze();
-                    return src;
+                    var s = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(h, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                    s.Freeze(); return s;
                 }
                 finally { DeleteObject(h); }
             }
+            var rect = new System.Drawing.Rectangle(0, 0, bmp.Width, bmp.Height);
+            var data = bmp.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, bmp.PixelFormat);
+            try
+            {
+                var src = BitmapSource.Create(bmp.Width, bmp.Height, 96, 96, fmt, null, data.Scan0, Math.Abs(data.Stride) * bmp.Height, Math.Abs(data.Stride));
+                src.Freeze();
+                return src;
+            }
+            finally { bmp.UnlockBits(data); }
+        }
+
+        private static bool IsGreyPalette(System.Drawing.Bitmap b)
+        {
+            var e = b.Palette.Entries;
+            if (e.Length < 256) return false;
+            for (var i = 0; i < 256; i += 15) if (e[i].R != i || e[i].G != i || e[i].B != i) return false;
+            return true;
         }
 
         /// <summary>
