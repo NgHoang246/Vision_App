@@ -142,6 +142,14 @@ namespace VisionApp.UI.Demo
                 case "light": LightWin(); break;
                 case "queue": QueueWin(); break;
                 case "calguide": CalibGuideWin(); break;
+                case "stress":
+                {
+                    // Như người dùng: chạy liên tục (sang ảnh kế) nhiều lần, rồi bấm qua lại các module
+                    for (var i = 0; i < 25; i++) await RunOnceAsync(null, advance: true);
+                    for (var k = 0; k < 6; k++) foreach (var x in Sol.F.Nodes.ToList()) { Select(x); await System.Threading.Tasks.Task.Delay(50); }
+                    Log("STRESS XONG", true);
+                    break;
+                }
                 case "blobpanel": { var b = Sol.F.Nodes.FirstOrDefault(x => x.K == "blob"); if (b != null) OpenPanel(b); break; }
                 case "mask":
                 {
