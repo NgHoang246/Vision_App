@@ -36,6 +36,8 @@ So với hướng dẫn DobotVisionStudio V4.1.2 (cùng gốc VisionMaster 4.1, 
 - [x] Giao tiếp (C): thiết bị TCP Client / TCP Server / UDP / Serial (tự kết nối lại, ký tự kết thúc, tải dữ liệu lên, gửi thử), sự kiện nhận (tách theo dấu phân cách, so độ dài, trường → biến toàn cục), sự kiện gửi (ghép biến / hằng), heartbeat chuỗi (một / hai giá trị luân phiên), phản hồi (nạp giải pháp, luồng bận / rảnh, camera có / mất), "SetGlobalValue: a=1; b=2".
 - [x] Trigger toàn cục (C): trigger sự kiện và trigger chuỗi (khớp hoàn toàn / một phần / bất kỳ) → chạy luồng, chạy tất cả, chạy module, chuyển giải pháp, gửi sự kiện. Đã thử đầu-cuối bằng client TCP.
 - [ ] Giao tiếp chưa làm: PLC hãng khác (Mitsubishi MC, Keyence, Omron, Panasonic, Inovance, EtherNet/IP), sự kiện nhận dạng byte / script, trigger "thực hiện hành động module".
+- [x] Tool theo sách (D, 16 module): Bộ đệm ảnh; Tìm phân giác, Tìm đường giữa, Tính đường song song, Tìm đường vuông góc; Đo điểm–tròn, Đếm pixel; Căn chỉnh tập điểm, Căn chỉnh đường thẳng; Tăng cường ảnh, Biến đổi hình học, Sao chép và tô, Trung bình khung, Giãn vòng; So sánh chuỗi, Tập điểm.
+- [ ] Tool theo sách chưa làm: Khớp ảnh xám, Tìm cặp đường song song, Tìm nhóm đường, Phân tích nhãn Blob, Trích đường đi; Hiệu chuẩn N ảnh / ánh xạ nhiều camera; Hiệu chỉnh méo ảnh, Hiệu chỉnh ảnh, Ghép nối ảnh, Hợp nhất nhiều ảnh, Biến đổi affine; Định vị / nhận dạng ký tự học sâu, Truy xuất ảnh, Phân vùng đối tượng học sâu; lỗi cung / đường cặp, nhóm cạnh, mô hình cạnh; tool robot Dobot (không áp dụng).
 
 ## 4. Hạn chế trong phần đã làm
 

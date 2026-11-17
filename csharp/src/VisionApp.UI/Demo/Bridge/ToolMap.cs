@@ -42,6 +42,8 @@ namespace VisionApp.UI.Demo.Bridge
         {
             "circlefit", "linefit", "geogen", "edgex", "align", "rotc", "coord", "scale", "caln", "loadcal", "cammap",
             "logicop", "format", "script", "group", "timer", "dataset", "savetext", "parse", "assemble", "send", "recv", "loop",
+            "anglebis", "medianline", "parline", "perpline", "p2c", "ptset", "ptalign", "linealign", "strcmp", "imgbuffer",
+            "pixelcount", "enhance", "geotrans", "copyfill", "framemean", "ringexp",
             "multi", "light", "camio",
             "rect", "quad", "peak", "multiline", "calboard", "distort",
             "combine", "morph", "binary", "compute", "clarity", "shade", "normalize",

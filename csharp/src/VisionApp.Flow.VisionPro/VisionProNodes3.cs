@@ -797,6 +797,8 @@ namespace VisionApp.Flow.VisionPro
                 new VpClarityNode(s, Spec("clarity")), new VpShadeNode(s, Spec("shade")), new VpNormalizeNode(s, Spec("normalize")),
                 new VpColorExtractNode(s, Spec("colorext")), new VpColorMeasureNode(s, Spec("colormeas")), new VpColorMatchNode(s, Spec("color")),
                 new VpOcvNode(s, Spec("ocv")), new VpArcDefectNode(s, Spec("arcdef")), new VpLineDefectNode(s, Spec("linedef")), new VpContrastDefectNode(s, Spec("defcontrast")),
+                new VpPixelCountNode(s, Spec("pixelcount")), new VpEnhanceNode(s, Spec("enhance")), new VpGeoTransformNode(s, Spec("geotrans")),
+                new VpCopyFillNode(s, Spec("copyfill")), new VpFrameMeanNode(s, Spec("framemean")), new VpRingExpandNode(s, Spec("ringexp")),
             }) r.Register(n);
         }
     }

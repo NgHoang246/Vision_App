@@ -50,15 +50,17 @@ namespace VisionApp.UI.Demo
         static DemoCatalog()
         {
             G("src", "Thu nhận ảnh", "camera", "#4fc3f7", "Lấy ảnh từ camera, thư mục hoặc nhiều nguồn; điều khiển nguồn sáng.",
-                T("camera", "Nguồn ảnh", "camera"), T("multi", "Thu nhiều ảnh", "layers"), T("imgout", "Xuất ảnh", "imgout"), T("light", "Nguồn sáng", "bulb"));
+                T("camera", "Nguồn ảnh", "camera"), T("multi", "Thu nhiều ảnh", "layers"), T("imgout", "Xuất ảnh", "imgout"), T("light", "Nguồn sáng", "bulb"), T("imgbuffer", "Bộ đệm ảnh", "layers"));
             G("loc", "Định vị", "locate", "#ffb74d", "Tìm vị trí, góc của đối tượng; tạo hệ tọa độ để các công cụ sau bám theo.",
                 T("fastmatch", "Khớp nhanh", "target"), T("pattern", "Khớp chính xác cao", "target2"), T("mark", "Định vị Mark", "mark"), T("circle", "Tìm vòng tròn", "circle"),
                 T("line", "Tìm đường thẳng", "line"), T("blob", "Phân tích Blob", "blob"), T("caliper", "Caliper", "caliper"), T("edge", "Tìm cạnh", "edge"),
                 T("fixture", "Hiệu chỉnh vị trí", "axes"), T("rect", "Tìm hình chữ nhật", "rectq"), T("peak", "Tìm đỉnh", "peak"), T("edgex", "Giao điểm cạnh", "cross2"),
-                T("quad", "Tìm tứ giác", "quad"), T("multiline", "Tìm nhiều đường", "lines"));
+                T("quad", "Tìm tứ giác", "quad"), T("multiline", "Tìm nhiều đường", "lines"),
+                T("anglebis", "Tìm phân giác", "angle"), T("medianline", "Tìm đường giữa", "lines"), T("parline", "Tính đường song song", "lines"), T("perpline", "Tìm đường vuông góc", "cross2"));
             G("mea", "Đo lường", "ruler", "#81c784", "Đo khoảng cách, góc, đường kính, cường độ sáng và so với dung sai.",
                 T("distance", "Đo tâm–tâm (C2C)", "ruler"), T("l2c", "Đo đường–tròn", "l2c"), T("angle", "Đo đường–đường", "angle"), T("diameter", "Đo đường kính", "diameter"),
-                T("edgedist", "Khoảng cách cạnh", "caliper"), T("intensity", "Đo cường độ", "contrast"), T("histogram", "Histogram", "histo"));
+                T("edgedist", "Khoảng cách cạnh", "caliper"), T("intensity", "Đo cường độ", "contrast"), T("histogram", "Histogram", "histo"),
+                T("p2c", "Đo điểm–tròn", "l2c"), T("pixelcount", "Đếm pixel", "histo"));
             G("geo", "Tạo hình học", "shapes", "#bcaaa4", "Tạo điểm, đường, đường tròn từ kết quả của công cụ khác.",
                 T("circlefit", "Khớp đường tròn", "circle"), T("linefit", "Khớp đường thẳng", "line"), T("geogen", "Tạo hình học", "shapes"));
             G("rec", "Nhận dạng", "eye", "#ce93d8", "Đọc mã vạch, mã 2D và ký tự (OCR).",
@@ -69,10 +71,12 @@ namespace VisionApp.UI.Demo
                 T("calboard", "Hiệu chuẩn bàn cờ", "checker"), T("caln", "Hiệu chuẩn N điểm", "points"), T("distort", "Hiệu chuẩn méo", "grid"), T("cammap", "Ánh xạ camera", "transform"), T("loadcal", "Nạp hiệu chuẩn", "open"));
             G("calc", "Tính toán", "sigma", "#e6d36a", "Căn chỉnh, tính tâm xoay, chuyển đổi tọa độ, tính toán biến.",
                 T("align", "Căn chỉnh 1 điểm", "points"), T("rotc", "Tính tâm xoay", "loop"), T("coord", "Chuyển đổi hiệu chuẩn", "transform"), T("scale", "Chuyển đổi tỷ lệ", "ruler"), T("varcalc", "Tính toán biến", "sigma"),
-                T("var", "Đọc biến toàn cục", "sigma"));
+                T("var", "Đọc biến toàn cục", "sigma"), T("ptalign", "Căn chỉnh tập điểm", "points"), T("linealign", "Căn chỉnh đường thẳng", "line"));
             G("proc", "Xử lý ảnh", "image", "#90a4ae", "Tiền xử lý ảnh trước khi đưa vào công cụ phân tích.",
                 T("combine", "Ghép ảnh", "layers"), T("morph", "Hình thái học", "morph"), T("binary", "Nhị phân hóa", "binary"), T("filter", "Lọc ảnh", "filter"),
-                T("compute", "Phép toán ảnh", "sigma"), T("clarity", "Đánh giá độ nét", "eye"), T("shade", "Hiệu chỉnh bóng", "contrast"), T("normalize", "Chuẩn hóa ảnh", "histo"));
+                T("compute", "Phép toán ảnh", "sigma"), T("clarity", "Đánh giá độ nét", "eye"), T("shade", "Hiệu chỉnh bóng", "contrast"), T("normalize", "Chuẩn hóa ảnh", "histo"),
+                T("enhance", "Tăng cường ảnh", "contrast"), T("geotrans", "Biến đổi hình học", "transform"), T("copyfill", "Sao chép và tô", "rectq"), T("framemean", "Trung bình khung", "layers"),
+                T("ringexp", "Giãn vòng", "circle"));
             G("color", "Xử lý màu", "palette", "#f06292", "Trích xuất, đo và nhận dạng màu.",
                 T("colorext", "Trích xuất màu", "drop"), T("colormeas", "Đo màu", "palette"), T("colortrans", "Chuyển đổi màu", "transform"), T("color", "Nhận dạng màu", "palette"));
             G("def", "Phát hiện lỗi", "warn", "#ef5350", "Kiểm tra lỗi ký tự in, lỗi cạnh, vết bẩn, tương phản lỗi.",
@@ -80,7 +84,7 @@ namespace VisionApp.UI.Demo
             G("logic", "Logic", "logic", "#f48fb1", "Điều kiện, rẽ nhánh, định dạng chuỗi, script, vòng lặp.",
                 T("cond", "Kiểm tra điều kiện", "logic"), T("branch", "Rẽ nhánh", "branch"), T("branchstr", "Rẽ nhánh chuỗi", "branch"), T("logicop", "Logic", "logic"),
                 T("format", "Định dạng chuỗi", "text"), T("script", "Script", "code"), T("group", "Nhóm", "group"), T("timer", "Đo thời gian", "clock"),
-                T("dataset", "Tập dữ liệu", "csv"), T("savetext", "Lưu văn bản", "save"), T("loop", "Vòng lặp", "loop"),
+                T("dataset", "Tập dữ liệu", "csv"), T("savetext", "Lưu văn bản", "save"), T("loop", "Vòng lặp", "loop"), T("strcmp", "So sánh chuỗi", "text"), T("ptset", "Tập điểm", "points"),
                 T("limit", "Kiểm tra giới hạn", "ruler"), T("result", "Kết quả → PLC", "plc"), T("log", "Ghi nhật ký", "text"), T("toolblock", "Job VisionPro (.vpp)", "code"));
             G("comm", "Giao tiếp", "network", "#9fa8da", "Gửi/nhận dữ liệu với PLC, robot, máy tính; lưu ảnh.",
                 T("send", "Gửi dữ liệu", "send"), T("recv", "Nhận dữ liệu", "recv"), T("plc", "Gửi PLC", "plc"), T("camio", "IO camera", "plc"), T("parse", "Phân tích giao thức", "code"),
@@ -157,6 +161,22 @@ namespace VisionApp.UI.Demo
             ["send"] = "Gửi dữ liệu tới máy khác qua TCP, tới thiết bị giao tiếp, vào hàng đợi dữ liệu hoặc biến toàn cục. Hàng đợi / biến: tên thứ k nhận giá trị cổng thứ k (a, b, c, d).",
             ["recv"] = "Nhận dữ liệu từ hàng đợi dữ liệu, biến toàn cục hoặc thiết bị giao tiếp, đưa ra cổng a…d. Nhiều hàng đợi: chỉ lấy khi mọi hàng đợi đều có dữ liệu.",
             ["loop"] = "Chạy lại các module phía sau với chỉ số i từ giá trị đầu tới giá trị cuối theo bước. Kết quả hiển thị là của vòng cuối; gom giá trị các vòng bằng Tập dữ liệu.",
+            ["anglebis"] = "Hai đường thẳng → giao điểm và đường phân giác của góc nhọn giữa chúng.",
+            ["medianline"] = "Hai đường gần song song → đường ở giữa, khoảng cách và góc lệch giữa hai đường.",
+            ["parline"] = "Đường song song với đường gốc: qua một điểm (nếu nối) hoặc cách đường gốc một khoảng.",
+            ["perpline"] = "Đường vuông góc với đường gốc qua một điểm; trả chân đường vuông góc và khoảng cách.",
+            ["p2c"] = "Khoảng cách từ điểm tới đường tròn và tới tâm; điểm nằm trong hay ngoài.",
+            ["pixelcount"] = "Đếm số pixel có mức xám trong khoảng [dưới; trên] trong ROI (trừ vùng loại trừ) và tỉ lệ phần trăm.",
+            ["ptset"] = "Gom tối đa 8 điểm thành một tập điểm (cho Căn chỉnh tập điểm), kèm trọng tâm.",
+            ["ptalign"] = "So tập điểm hiện tại với tập điểm chuẩn → lệch X, Y, góc và sai số (phép dời hình bình phương tối thiểu).",
+            ["linealign"] = "So đường hiện tại với đường chuẩn (điểm + góc) → lệch góc và khoảng cách.",
+            ["strcmp"] = "So chuỗi vào với danh sách chuỗi chuẩn (khớp hoàn toàn / chứa / bắt đầu bằng) → khớp chuẩn thứ mấy.",
+            ["imgbuffer"] = "Giữ N ảnh gần nhất, xuất ảnh hiện tại và ảnh lần trước (so sánh hai lần chụp, Phép toán ảnh).",
+            ["enhance"] = "Tăng tương phản / độ sáng / gamma bằng bảng tra mức xám.",
+            ["geotrans"] = "Xoay ảnh 90 / 180 / 270° hoặc lật trên – dưới, trái – phải.",
+            ["copyfill"] = "Tô một vùng chữ nhật bằng mức xám (che vùng không xét) hoặc cắt vùng đó thành ảnh mới.",
+            ["framemean"] = "Trung bình N ảnh gần nhất để giảm nhiễu (ảnh xám cùng cỡ).",
+            ["ringexp"] = "Trải vành khuyên quanh tâm thành ảnh chữ nhật (kiểm tra mép tròn, chữ in vòng).",
             ["save"] = "Lưu ảnh gốc hoặc ảnh kèm kết quả theo điều kiện (tất cả / chỉ OK / chỉ NG).",
         };
 

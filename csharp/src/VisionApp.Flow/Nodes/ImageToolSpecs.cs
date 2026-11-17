@@ -58,6 +58,8 @@ namespace VisionApp.Flow.Nodes
             MorphGrad = "Gradient (giãn − co)", MorphTopWhite = "Top-hat sáng (gốc − mở)", MorphTopBlack = "Top-hat tối (đóng − gốc)";
         public const string CmpAdd = "A + B", CmpSub = "A − B", CmpAbs = "|A − B|", CmpMin = "min(A, B)", CmpMax = "max(A, B)", CmpAddK = "A + hằng số", CmpMulK = "A × hằng số";
         public const string DirUp = "Lên trên", DirDown = "Xuống dưới", DirLeft = "Sang trái", DirRight = "Sang phải";
+        public const string GeoRot90 = "Xoay 90°", GeoRot180 = "Xoay 180°", GeoRot270 = "Xoay 270°", GeoFlipV = "Lật trên – dưới", GeoFlipH = "Lật trái – phải";
+        public const string FillRect = "Tô vùng chữ nhật", CropRect = "Cắt vùng chữ nhật";
 
         /// <summary>Tất cả module (đăng ký trong NodeRegistry.CreateSimulated).</summary>
         public static IEnumerable<NodeType> All()
@@ -102,6 +104,22 @@ namespace VisionApp.Flow.Nodes
             yield return V("shade", "Xử lý ảnh", "Hiệu chỉnh bóng", "◒", "VisionPro · lọc thông cao", new[] { Img, Roi }, new[] { OutImg },
                 N("k", "Kích thước nhân lọc nền", "31", "px"));
             yield return V("normalize", "Xử lý ảnh", "Chuẩn hóa ảnh", "▥", "VisionPro · cân bằng histogram", new[] { Img, Roi }, new[] { OutImg });
+
+            // ---- Theo hướng dẫn VisionMaster (nhóm D) ----
+            yield return V("pixelcount", "Đo lường", "Đếm pixel", "▦", "CogHistogramTool", new[] { Img, Roi },
+                new[] { I("count", "Số pixel trong ngưỡng", PortType.Number), I("ratio", "Tỉ lệ (%)", PortType.Number) },
+                N("lo", "Mức xám dưới", "200"), N("hi", "Mức xám trên", "255"));
+            yield return V("enhance", "Xử lý ảnh", "Tăng cường ảnh", "◐", "VisionPro · bảng tra mức xám", new[] { Img, Roi }, new[] { OutImg },
+                N("gain", "Tương phản", "1.5", "×"), N("offset", "Độ sáng", "0"), N("gamma", "Gamma", "1"));
+            yield return V("geotrans", "Xử lý ảnh", "Biến đổi hình học", "⟲", "CogIPOneImageFlipRotate", new[] { Img }, new[] { OutImg },
+                C("op", "Phép biến đổi", GeoRot90, GeoRot180, GeoRot270, GeoFlipV, GeoFlipH));
+            yield return V("copyfill", "Xử lý ảnh", "Sao chép và tô", "▣", "VisionPro · điểm ảnh", new[] { Img }, new[] { OutImg },
+                C("mode", "Kiểu", FillRect, CropRect), N("x", "X", "0", "px"), N("y", "Y", "0", "px"), N("w", "Rộng", "100", "px"), N("h", "Cao", "100", "px"), N("value", "Mức xám tô", "0"));
+            yield return V("framemean", "Xử lý ảnh", "Trung bình khung", "≋", "VisionPro · điểm ảnh", new[] { Img }, new[] { OutImg, I("n", "Số khung đã gộp", PortType.Number) },
+                N("n", "Số khung lấy trung bình", "4"));
+            yield return V("ringexp", "Xử lý ảnh", "Giãn vòng", "◌", "CogPolarUnwrapTool", new[] { Img, I("c", "Tâm (đường tròn / điểm)", PortType.Geometry, true) }, new[] { OutImg },
+                N("cx", "Tâm X (khi không nối)", "320", "px"), N("cy", "Tâm Y (khi không nối)", "240", "px"), N("r1", "Bán kính trong", "50", "px"), N("r2", "Bán kính ngoài", "100", "px"),
+                N("start", "Góc bắt đầu", "0", "°"), N("span", "Góc quét", "360", "°"));
 
             // ---- Xử lý màu (VisionPro Color) ----
             yield return V("colorext", "Xử lý màu", "Trích xuất màu", "◍", "CogColorExtractorTool", new[] { I("img", "Ảnh màu", PortType.Image), Roi },
