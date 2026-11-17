@@ -97,8 +97,19 @@ namespace VisionApp.Flow.VisionPro
         {
             var st = tool.RunStatus;
             if (st != null && st.Result == CogToolResultConstants.Error)
-                return NodeResult.Of(NodeStatus.Error, "VisionPro: " + st.Message, st.ProcessingTime);
+                return NodeResult.Of(NodeStatus.Error, Friendly(st.Message), st.ProcessingTime);
             return null;
+        }
+
+        /// <summary>Lỗi "chưa có mẫu" của VisionPro (tiếng Anh) → hướng dẫn tiếng Việt; lỗi khác giữ nguyên.</summary>
+        public static string Friendly(string m)
+        {
+            m = m ?? "";
+            if (m.IndexOf("reference color", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("active color", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Chưa có màu mẫu — thêm màu mẫu (tên + vùng màu) bằng \"Nâng cao…\" trong hộp tham số";
+            if (m.Trim().TrimEnd('.').Equals("Not Trained", StringComparison.OrdinalIgnoreCase))
+                return "Chưa train — nhập mẫu và train bằng \"Nâng cao…\" trong hộp tham số";
+            return "VisionPro: " + m;
         }
 
         protected static OverlayGraphic Cross(double x, double y, GraphicColor c) =>
