@@ -43,6 +43,15 @@ namespace VisionApp.Flow.Nodes
             r.Register(new SaveImageNode());
             r.Register(new LogNode());
             r.Register(new PlcWriteNode());
+            // Module của giao diện kiểu VisionMaster chạy trong app (VmNodes.cs)
+            foreach (var n in new NodeType[]
+            {
+                new CircleFitNode(), new LineFitNode(), new GeoGenNode(), new LineIntersectNode(),
+                new AlignNode(), new RotCenterNode(), new CoordConvertNode(), new ScaleConvertNode(),
+                new CalibNPointNode(), new LoadCalibNode(), new CameraMapNode(),
+                new LogicOpNode(), new FormatNode(), new ScriptNode(), new GroupNode(), new TimerNode(), new DataSetNode(), new SaveTextNode(),
+                new ParseNode(), new AssembleNode(), new SendNode(),
+            }) r.Register(n);
             return r;
         }
 

@@ -31,6 +31,12 @@ namespace VisionApp.Flow.Nodes
 
         public abstract NodeResult Execute(NodeContext ctx);
 
+        /// <summary>
+        /// Cài đặt riêng của module cho hộp tham số (vùng ROI trên ảnh, thao tác một lần như "Lấy mẫu", "Hiệu chuẩn").
+        /// null: module chỉ có tham số thường (ParamSpec). Tool VisionPro cấp cài đặt qua VisionProToolStore, không qua đây.
+        /// </summary>
+        public virtual Settings.ToolSettings CreateSettings(FlowDocument doc, FlowNode node, IDictionary<string, object> inputs) => null;
+
         /// <summary>Một dòng tóm tắt tham số khi node chưa chạy.</summary>
         public virtual string Describe(FlowNode node) =>
             Params.Count == 0 ? ToolName : $"{Params[0].Label}: {ParamDisplay(node, Params[0].Id)}";

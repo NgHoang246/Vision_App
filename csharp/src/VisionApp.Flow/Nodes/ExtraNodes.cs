@@ -359,6 +359,9 @@ namespace VisionApp.Flow.Nodes
     {
         /// <summary>Ghi một thanh ghi giữ (địa chỉ, giá trị 0..65535). null: không ở chế độ sản xuất.</summary>
         public static System.Action<int, int> Write { get; set; }
+
+        /// <summary>Đang chạy sản xuất (module gửi / ghi file chỉ tác động ra ngoài khi cờ này bật).</summary>
+        public static bool InProduction => Write != null;
     }
 
     /// <summary>Ghi một giá trị (giá trị đo, số đếm…) vào thanh ghi PLC khi chạy sản xuất.</summary>

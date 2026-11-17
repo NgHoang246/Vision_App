@@ -32,6 +32,16 @@ namespace VisionApp.UI.Demo.Bridge
             ["save"] = "saveimg", ["imgout"] = "saveimg",
             ["limit"] = "limit", ["result"] = "result", ["log"] = "log", ["toolblock"] = "toolblock", ["publish"] = "publish",
             ["plc"] = "plcwrite",
+            // Cùng engine với module gần nghĩa (VisionPro): Định vị Mark = khớp mẫu, Khoảng cách cạnh = Caliper (cặp cạnh),
+            // OCR / đọc mã "học sâu" = OCRMax / CogID của VisionPro
+            ["mark"] = "patmax", ["edgedist"] = "caliper", ["dlocr"] = "ocr", ["dlcode"] = "idtool",
+        };
+
+        /// <summary>Module có node engine cùng khóa (VmNodes.cs trong VisionApp.Flow, node OpenCV).</summary>
+        private static readonly HashSet<string> SameKey = new HashSet<string>
+        {
+            "circlefit", "linefit", "geogen", "edgex", "align", "rotc", "coord", "scale", "caln", "loadcal", "cammap",
+            "logicop", "format", "script", "group", "timer", "dataset", "savetext", "parse", "assemble", "send",
         };
 
         /// <summary>Engine → module mặc định khi mở flow cũ (node chưa có thông tin giao diện).</summary>
@@ -49,13 +59,14 @@ namespace VisionApp.UI.Demo.Bridge
         public const string SrcParam = "Nguồn ảnh", CamParam = "Camera liên kết", SrcLocal = "Ảnh cục bộ", SrcCamera = "Camera";
 
         /// <summary>Module này có engine thật (không phải giả lập).</summary>
-        public static bool IsReal(string demoKey) => demoKey == "camera" || ToEngineMap.ContainsKey(demoKey);
+        public static bool IsReal(string demoKey) => demoKey == "camera" || ToEngineMap.ContainsKey(demoKey) || SameKey.Contains(demoKey);
 
         /// <summary>Loại node engine của module.</summary>
         public static string EngineType(DNode n)
         {
             if (n.K == "camera")
                 return n.Params.TryGetValue(SrcParam, out var src) && src == SrcLocal ? "imagefile" : "camera";
+            if (SameKey.Contains(n.K)) return n.K;
             return ToEngineMap.TryGetValue(n.K, out var t) ? t : PlaceholderNode.Prefix + n.K;
         }
 
@@ -63,6 +74,7 @@ namespace VisionApp.UI.Demo.Bridge
         public static string DemoKey(FlowNode fn)
         {
             if (fn.Type != null && fn.Type.StartsWith(PlaceholderNode.Prefix, StringComparison.Ordinal)) return fn.Type.Substring(PlaceholderNode.Prefix.Length);
+            if (fn.Type != null && SameKey.Contains(fn.Type)) return fn.Type;
             return fn.Type != null && ToDemoMap.TryGetValue(fn.Type, out var k) && DemoCatalog.Tool.ContainsKey(k) ? k : "script";
         }
 

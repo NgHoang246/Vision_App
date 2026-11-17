@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace VisionApp.Flow.Model
 {
     /// <summary>Kiểu dữ liệu của cổng. Chỉ nối được cổng cùng kiểu (Value nhận Number/Bool/String).</summary>
-    public enum PortType { Image, Pose, Region, Number, Bool, String, List, Geometry, Flow, Value }
+    public enum PortType { Image, Pose, Region, Number, Bool, String, List, Geometry, Flow, Value, Calib }
 
     public static class PortTypes
     {
@@ -26,6 +26,7 @@ namespace VisionApp.Flow.Model
                 case PortType.List: return "Danh sách";
                 case PortType.Geometry: return "Hình học";
                 case PortType.Flow: return "Luồng";
+                case PortType.Calib: return "Hiệu chuẩn";
                 default: return "Số / Bool / Chuỗi";
             }
         }

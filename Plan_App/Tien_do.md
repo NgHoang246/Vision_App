@@ -46,8 +46,8 @@ Bảng chi tiết từng tool ở mục "Tool" cuối file.
 
 ## 6. Quản lý mã nguồn
 
-- [ ] Gộp nhánh `vm-engine` về `main`.
-- [ ] Tạo remote để sao lưu ngoài máy này.
+- [x] Gộp nhánh `vm-engine` về `main` (2026-11-15, fast-forward; làm tiếp trên nhánh `tool-that`).
+- [ ] Tạo remote để sao lưu ngoài máy này — **cần người dùng**: chưa có tài khoản / URL remote (máy không có `gh`, không có khóa SSH).
 - [ ] Thư mục `.CLAUDE` người dùng chuyển ra gốc: chưa commit (thay đổi của người dùng).
 
 ## Thứ tự đề xuất
@@ -69,34 +69,34 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | | Thu nhiều ảnh (multi) | — | [ ] cần điều khiển phơi sáng / đèn theo lần chụp |
 | | Nguồn sáng (light) | — | [ ] trạm không có bộ điều khiển đèn |
 | Định vị | Khớp nhanh, Khớp chính xác cao, Tìm vòng tròn, Tìm đường thẳng, Blob, Caliper, Tìm cạnh, Hiệu chỉnh vị trí | VP | [x] |
-| | Định vị Mark (mark) | — | [ ] |
+| | Định vị Mark (mark) | VP (khớp mẫu) | [x]|
 | | Tìm hình chữ nhật (rect) | — | [ ] |
 | | Tìm đỉnh (peak) | — | [ ] |
-| | Giao điểm cạnh (edgex) | — | [ ] |
+| | Giao điểm cạnh (edgex) | App | [x]|
 | | Tìm tứ giác (quad) | — | [ ] |
 | | Tìm nhiều đường (multiline) | — | [ ] |
 | Đo lường | C2C, đường–tròn, đường–đường, đường kính, cường độ, histogram | VP / App | [x] |
-| | Khoảng cách cạnh (edgedist) | — | [ ] |
-| Tạo hình học | Khớp đường tròn (circlefit) | — | [ ] |
-| | Khớp đường thẳng (linefit) | — | [ ] |
-| | Tạo hình học (geogen) | — | [ ] |
+| | Khoảng cách cạnh (edgedist) | VP (Caliper cặp cạnh) | [x]|
+| Tạo hình học | Khớp đường tròn (circlefit) | App | [x]|
+| | Khớp đường thẳng (linefit) | App | [x]|
+| | Tạo hình học (geogen) | App | [x]|
 | Nhận dạng | Mã vạch, mã 2D, OCR | VP | [x] |
-| | OCR học sâu (dlocr) | — | [ ] |
-| | Đọc mã học sâu (dlcode) | — | [ ] |
+| | OCR học sâu (dlocr) | VP (OCRMax) | [x]|
+| | Đọc mã học sâu (dlcode) | VP (CogID) | [x]|
 | Học sâu | Phân vùng ảnh (dlseg) | — | [ ] |
 | | Phát hiện đối tượng (dldet) | — | [ ] |
 | | Phân loại ảnh (dlcls) | — | [ ] |
 | | Phát hiện bất thường (dlanom) | — | [ ] |
 | Hiệu chuẩn | Bàn cờ (calboard) | — | [ ] |
-| | N điểm (caln) | — | [ ] |
+| | N điểm (caln) | App | [x]|
 | | Méo (distort) | — | [ ] |
-| | Ánh xạ camera (cammap) | — | [ ] |
-| | Nạp hiệu chuẩn (loadcal) | — | [ ] |
+| | Ánh xạ camera (cammap) | App | [x]|
+| | Nạp hiệu chuẩn (loadcal) | App | [x]|
 | Tính toán | Tính toán biến, Đọc biến toàn cục | App | [x] |
-| | Căn chỉnh 1 điểm (align) | — | [ ] |
-| | Tính tâm xoay (rotc) | — | [ ] |
-| | Chuyển đổi hiệu chuẩn (coord) | — | [ ] |
-| | Chuyển đổi tỷ lệ (scale) | — | [ ] |
+| | Căn chỉnh 1 điểm (align) | App | [x]|
+| | Tính tâm xoay (rotc) | App | [x]|
+| | Chuyển đổi hiệu chuẩn (coord) | App | [x]|
+| | Chuyển đổi tỷ lệ (scale) | App | [x]|
 | Xử lý ảnh | Lọc ảnh | VP | [x] |
 | | Ghép ảnh (combine) | — | [ ] |
 | | Hình thái học (morph) | — | [ ] |
@@ -114,16 +114,16 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | | Lỗi cạnh thẳng (linedef) | — | [ ] |
 | | Tương phản lỗi (defcontrast) | — | [ ] |
 | Logic | Điều kiện, Rẽ nhánh, Rẽ nhánh chuỗi, Giới hạn, Kết quả, Nhật ký, Job VisionPro | App / VP | [x] |
-| | Logic (logicop) | — | [ ] |
-| | Định dạng chuỗi (format) | — | [ ] |
-| | Script (script) | — | [ ] |
-| | Nhóm (group) | — | [ ] |
-| | Đo thời gian (timer) | — | [ ] |
-| | Tập dữ liệu (dataset) | — | [ ] |
-| | Lưu văn bản (savetext) | — | [ ] |
+| | Logic (logicop) | App | [x]|
+| | Định dạng chuỗi (format) | App | [x]|
+| | Script (script) | App | [x]|
+| | Nhóm (group) | App | [x]|
+| | Đo thời gian (timer) | App | [x]|
+| | Tập dữ liệu (dataset) | App | [x]|
+| | Lưu văn bản (savetext) | App | [x]|
 | | Vòng lặp (loop) | — | [ ] |
 | Giao tiếp | Gửi PLC, Lưu ảnh, Gửi máy chủ | App | [x] |
-| | Gửi dữ liệu (send) | — | [ ] |
+| | Gửi dữ liệu (send) | App | [x]|
 | | IO camera (camio) | — | [ ] |
-| | Phân tích giao thức (parse) | — | [ ] |
-| | Đóng gói giao thức (assemble) | — | [ ] |
+| | Phân tích giao thức (parse) | App | [x]|
+| | Đóng gói giao thức (assemble) | App | [x]|
