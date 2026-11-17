@@ -33,6 +33,9 @@ So với hướng dẫn DobotVisionStudio V4.1.2 (cùng gốc VisionMaster 4.1, 
 - [x] Menu Công cụ (B): Hướng dẫn hiệu chuẩn (tĩnh / động / ánh xạ → tạo luồng dựng sẵn), Hàng đợi dữ liệu (tên, kiểu, số dòng; Gửi dữ liệu đưa vào, module mới Nhận dữ liệu lấy ra).
 - [x] Module Vòng lặp (B): engine chạy lại các module phía sau với i = đầu…cuối theo bước, "Dừng khi NG"; chưa hỗ trợ vòng lặp lồng nhau.
 - [x] Gửi dữ liệu (B): đích TCP / thiết bị giao tiếp / hàng đợi / biến toàn cục.
+- [x] Giao tiếp (C): thiết bị TCP Client / TCP Server / UDP / Serial (tự kết nối lại, ký tự kết thúc, tải dữ liệu lên, gửi thử), sự kiện nhận (tách theo dấu phân cách, so độ dài, trường → biến toàn cục), sự kiện gửi (ghép biến / hằng), heartbeat chuỗi (một / hai giá trị luân phiên), phản hồi (nạp giải pháp, luồng bận / rảnh, camera có / mất), "SetGlobalValue: a=1; b=2".
+- [x] Trigger toàn cục (C): trigger sự kiện và trigger chuỗi (khớp hoàn toàn / một phần / bất kỳ) → chạy luồng, chạy tất cả, chạy module, chuyển giải pháp, gửi sự kiện. Đã thử đầu-cuối bằng client TCP.
+- [ ] Giao tiếp chưa làm: PLC hãng khác (Mitsubishi MC, Keyence, Omron, Panasonic, Inovance, EtherNet/IP), sự kiện nhận dạng byte / script, trigger "thực hiện hành động module".
 
 ## 4. Hạn chế trong phần đã làm
 

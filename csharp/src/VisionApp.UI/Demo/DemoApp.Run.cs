@@ -60,6 +60,7 @@ namespace VisionApp.UI.Demo
             catch (Exception ex) { Log($"{fl.Name}: không dựng được luồng · {ex.Message}", false); return false; }
             var run = engine.Start(doc, Eng.NextTestFrame(false));
             run.KeepImage = !advance; // Chạy 1 lần: chạy lại ảnh đang xem; Chạy liên tục: sang ảnh kế tiếp
+            CommFlowState(fl, true);
             var sw = System.Diagnostics.Stopwatch.StartNew(); double tool = 0; var delay = Cont ? 0 : 30;
             while (!run.IsDone)
             {
@@ -75,6 +76,7 @@ namespace VisionApp.UI.Demo
                 if (!n.Res.Ok && fl.StopOnNG) break;
             }
             Eng.Last[fl.Id] = run;
+            CommFlowState(fl, false);
             fl.Runs++; fl.ToolMs = tool; fl.AlgMs = tool; fl.LastMs = sw.Elapsed.TotalMilliseconds;
             if (fl == Sol.F) UpdImage();
             return run.IsDone && (run.Verdict == Flow.Engine.FlowVerdict.Ok || run.Verdict == Flow.Engine.FlowVerdict.None);

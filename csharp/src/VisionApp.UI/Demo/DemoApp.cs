@@ -59,6 +59,7 @@ namespace VisionApp.UI.Demo
             Bridge = new Bridge.VmBridge(W.Vm.Registry, W.Vm.Versions);
             Eng = new Bridge.EngineRun();
             InitProduction();
+            InitComm();
             // Module ghi biến toàn cục (Gửi dữ liệu › Biến toàn cục): cập nhật bảng biến của giải pháp
             W.Vm.FlowEngine.GlobalSet += (name, value) => W.Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -135,6 +136,7 @@ namespace VisionApp.UI.Demo
                 case "op": OpWin(); break;
                 case "gv": GvarWin(); break;
                 case "comm": CommWin(); break;
+                case "trig": TrigWin(); break;
                 case "cam": CamWin(); break;
                 case "set": SettingsWin(); break;
                 case "light": LightWin(); break;
@@ -257,6 +259,7 @@ namespace VisionApp.UI.Demo
             ResetSolutionState();
             DemoSettings.Cur.Recipe = recipe; DemoSettings.Save();
             Log($"Đã mở giải pháp {recipe} · {Sol.Flows.Count} luồng");
+            CommOnLoaded();
         }
 
         private void ResetSolutionState()

@@ -13,6 +13,8 @@ namespace VisionApp.Devices
         public PlcSettings Plc { get; set; } = new PlcSettings();
         /// <summary>Bộ điều khiển đèn qua cổng COM (Quản lý bộ điều khiển).</summary>
         public List<LightSettings> Lights { get; set; } = new List<LightSettings>();
+        /// <summary>Thiết bị chuỗi (TCP / UDP / Serial), sự kiện, heartbeat, phản hồi, trigger (Quản lý giao tiếp, Trigger toàn cục).</summary>
+        public CommSettings Comm { get; set; } = new CommSettings();
 
         public CameraSettings Camera(string cameraId)
         {
