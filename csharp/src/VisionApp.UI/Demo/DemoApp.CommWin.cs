@@ -178,6 +178,7 @@ namespace VisionApp.UI.Demo
                         send.Margin = new Thickness(6, 0, 6, 0);
                         var sendRow = HStack(box, send); DockPanel.SetDock(sendRow, Dock.Left); df.Children.Add(sendRow);
                     }
+                    (testText.Parent as Panel)?.Children.Remove(testText); // dòng trạng thái dùng chung: gỡ khỏi bảng cũ trước khi gắn vào bảng mới
                     df.Children.Add(testText);
                     var data = new DockPanel { Margin = new Thickness(14, 12, 14, 12) };
                     DockPanel.SetDock(dh, Dock.Top); data.Children.Add(dh);
