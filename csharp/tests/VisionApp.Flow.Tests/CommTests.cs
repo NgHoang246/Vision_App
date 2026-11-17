@@ -131,6 +131,29 @@ namespace VisionApp.Flow.Tests
         }
 
         [Fact]
+        public void PlcTest_AgainstPlainTcpTool_ExplainsItIsNotModbus()
+        {
+            // Giống Hercules ở chế độ TCP Server: nhận kết nối, không trả lời Modbus
+            var l = new TcpListener(IPAddress.Loopback, 0); l.Start();
+            var port = ((IPEndPoint)l.LocalEndpoint).Port;
+            var held = new List<TcpClient>();
+            l.BeginAcceptTcpClient(ar => { try { held.Add(l.EndAcceptTcpClient(ar)); } catch { } }, null);
+            try
+            {
+                var ok = PlcService.Test(new PlcSettings { Ip = "127.0.0.1", Port = port, TimeoutMs = 400 }, out var msg);
+                Assert.False(ok);
+                Assert.Contains("không trả lời Modbus TCP", msg);
+                Assert.Contains("plc_sim.py", msg);
+
+                // Không có gì nghe ở cổng → lỗi kết nối, không kèm gợi ý Hercules
+                l.Stop();
+                Assert.False(PlcService.Test(new PlcSettings { Ip = "127.0.0.1", Port = port, TimeoutMs = 400 }, out var msg2));
+                Assert.DoesNotContain("Hercules", msg2);
+            }
+            finally { l.Stop(); foreach (var c in held) c.Close(); }
+        }
+
+        [Fact]
         public void Validate_CatchesDuplicateNamesAndPorts()
         {
             var s = new CommSettings();

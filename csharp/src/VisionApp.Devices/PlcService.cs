@@ -122,17 +122,27 @@ namespace VisionApp.Devices
         /// <summary>Thử kết nối và đọc thanh ghi Trigger (Cài đặt › PLC › Kiểm tra kết nối).</summary>
         public static bool Test(PlcSettings cfg, out string message, Func<PlcSettings, IRegisterIo> ioFactory = null)
         {
+            var opened = false;
             try
             {
                 using (var io = (ioFactory ?? (c => new ModbusTcpIo(c)))(cfg))
                 {
                     io.Open();
+                    opened = true;
                     var reg = cfg.TriggerRegister >= 0 ? cfg.TriggerRegister : cfg.Channels.Select(c => c.TriggerRegister).FirstOrDefault(r => r >= 0);
                     message = reg >= 0 ? $"Kết nối {cfg.Ip}:{cfg.Port} thành công · D{reg} = {io.Read(reg)}" : $"Kết nối {cfg.Ip}:{cfg.Port} thành công";
                     return true;
                 }
             }
-            catch (Exception ex) { message = Friendly(ex, cfg); return false; }
+            catch (Exception ex)
+            {
+                message = Friendly(ex, cfg);
+                // Kết nối TCP được nhưng không có trả lời Modbus: thường là trỏ nhầm sang công cụ chuỗi (Hercules, Packet Sender…)
+                if (opened && ex.GetType().Name != "SlaveException")
+                    message += " · Cổng này nhận kết nối TCP nhưng không trả lời Modbus TCP. Hercules / Packet Sender không giả lập được PLC Modbus: " +
+                               "dùng tools\\plc_sim.py (hoặc Modbus Slave), hoặc thêm thiết bị TCP ở danh sách thiết bị để trigger bằng chuỗi.";
+                return false;
+            }
         }
 
         /// <summary>Lỗi mạng / Modbus → câu tiếng Việt dễ hiểu (thông báo gốc của Windows thường là tiếng Anh, khó hiểu).</summary>
