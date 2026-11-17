@@ -9,7 +9,10 @@ namespace VisionApp.Flow.Nodes
     public sealed class NodeRegistry
     {
         public static readonly string[] CategoryOrder =
-            { "Nguồn ảnh", "Xử lý ảnh", "Định vị", "Đo lường", "Phát hiện", "Nhận dạng", "Logic", "Kết quả & I/O", "Tương thích" };
+            {
+                "Nguồn ảnh", "Thu nhận ảnh", "Xử lý ảnh", "Xử lý màu", "Định vị", "Đo lường", "Tạo hình học", "Hiệu chuẩn", "Tính toán",
+                "Phát hiện", "Phát hiện lỗi", "Nhận dạng", "Học sâu", "Logic", "Kết quả & I/O", "Giao tiếp", "Tương thích",
+            };
 
         private readonly Dictionary<string, NodeType> _types = new Dictionary<string, NodeType>(StringComparer.Ordinal);
 
@@ -51,7 +54,10 @@ namespace VisionApp.Flow.Nodes
                 new CalibNPointNode(), new LoadCalibNode(), new CameraMapNode(),
                 new LogicOpNode(), new FormatNode(), new ScriptNode(), new GroupNode(), new TimerNode(), new DataSetNode(), new SaveTextNode(),
                 new ParseNode(), new AssembleNode(), new SendNode(),
+                new MultiGrabNode(), new LightNode(), new CameraIoNode(),
             }) r.Register(n);
+            // Module xử lý ảnh: khai báo sẵn, bản VisionPro / OpenCV thay thế cùng khóa khi có thư viện
+            foreach (var n in ImageTools.All()) r.Register(n);
             return r;
         }
 

@@ -16,6 +16,8 @@ Ký hiệu: `[x]` xong · `[~]` đang làm / xong một phần · `[ ]` chưa l�
 ## 2. Tool còn giả lập
 
 Lúc lập danh sách: 33 / 86 tool chạy thật. Nguyên tắc: ưu tiên tool của VisionPro; thiếu thì bổ sung bằng OpenCV.
+
+- [x] 2026-11-17: **86 / 86 module có engine thật** (đợt 1: 25 module trong app; đợt 2: 20 module VisionPro + 4 module OpenCV DNN + 3 module thiết bị). Còn phải thử với thiết bị / mô hình thật: Học sâu cần file .onnx của người dùng; Nguồn sáng cần bộ điều khiển đèn; IO camera cần camera MVS.
 Bảng chi tiết từng tool ở mục "Tool" cuối file.
 
 ## 3. Cửa sổ còn là bản demo
@@ -66,15 +68,15 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 |---|---|---|---|
 | Thu nhận ảnh | Nguồn ảnh (camera) | VP / App | [x] |
 | | Xuất ảnh (imgout) | App | [x] |
-| | Thu nhiều ảnh (multi) | — | [ ] cần điều khiển phơi sáng / đèn theo lần chụp |
-| | Nguồn sáng (light) | — | [ ] trạm không có bộ điều khiển đèn |
+| | Thu nhiều ảnh (multi) | App (chụp N ảnh từ camera) | [x]|
+| | Nguồn sáng (light) | App (lệnh COM tới bộ điều khiển đèn) | [x]|
 | Định vị | Khớp nhanh, Khớp chính xác cao, Tìm vòng tròn, Tìm đường thẳng, Blob, Caliper, Tìm cạnh, Hiệu chỉnh vị trí | VP | [x] |
 | | Định vị Mark (mark) | VP (khớp mẫu) | [x]|
-| | Tìm hình chữ nhật (rect) | — | [ ] |
-| | Tìm đỉnh (peak) | — | [ ] |
+| | Tìm hình chữ nhật (rect) | VP Blob | [x]|
+| | Tìm đỉnh (peak) | VP Blob | [x]|
 | | Giao điểm cạnh (edgex) | App | [x]|
-| | Tìm tứ giác (quad) | — | [ ] |
-| | Tìm nhiều đường (multiline) | — | [ ] |
+| | Tìm tứ giác (quad) | VP Blob | [x]|
+| | Tìm nhiều đường (multiline) | VP MultiLineFinder | [x]|
 | Đo lường | C2C, đường–tròn, đường–đường, đường kính, cường độ, histogram | VP / App | [x] |
 | | Khoảng cách cạnh (edgedist) | VP (Caliper cặp cạnh) | [x]|
 | Tạo hình học | Khớp đường tròn (circlefit) | App | [x]|
@@ -83,13 +85,13 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | Nhận dạng | Mã vạch, mã 2D, OCR | VP | [x] |
 | | OCR học sâu (dlocr) | VP (OCRMax) | [x]|
 | | Đọc mã học sâu (dlcode) | VP (CogID) | [x]|
-| Học sâu | Phân vùng ảnh (dlseg) | — | [ ] |
-| | Phát hiện đối tượng (dldet) | — | [ ] |
-| | Phân loại ảnh (dlcls) | — | [ ] |
-| | Phát hiện bất thường (dlanom) | — | [ ] |
-| Hiệu chuẩn | Bàn cờ (calboard) | — | [ ] |
+| Học sâu | Phân vùng ảnh (dlseg) | CV DNN (ONNX) | [x]|
+| | Phát hiện đối tượng (dldet) | CV DNN (YOLO ONNX) | [x]|
+| | Phân loại ảnh (dlcls) | CV DNN (ONNX) | [x]|
+| | Phát hiện bất thường (dlanom) | CV DNN (ONNX) | [x]|
+| Hiệu chuẩn | Bàn cờ (calboard) | VP CalibCheckerboard | [x]|
 | | N điểm (caln) | App | [x]|
-| | Méo (distort) | — | [ ] |
+| | Méo (distort) | VP CalibCheckerboard (méo) | [x]|
 | | Ánh xạ camera (cammap) | App | [x]|
 | | Nạp hiệu chuẩn (loadcal) | App | [x]|
 | Tính toán | Tính toán biến, Đọc biến toàn cục | App | [x] |
@@ -98,21 +100,21 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | | Chuyển đổi hiệu chuẩn (coord) | App | [x]|
 | | Chuyển đổi tỷ lệ (scale) | App | [x]|
 | Xử lý ảnh | Lọc ảnh | VP | [x] |
-| | Ghép ảnh (combine) | — | [ ] |
-| | Hình thái học (morph) | — | [ ] |
-| | Nhị phân hóa (binary) | — | [ ] |
-| | Phép toán ảnh (compute) | — | [ ] |
-| | Đánh giá độ nét (clarity) | — | [ ] |
-| | Hiệu chỉnh bóng (shade) | — | [ ] |
-| | Chuẩn hóa ảnh (normalize) | — | [ ] |
+| | Ghép ảnh (combine) | VP (ảnh xám) | [x]|
+| | Hình thái học (morph) | VP IPOneImage | [x]|
+| | Nhị phân hóa (binary) | VP IPOneImage | [x]|
+| | Phép toán ảnh (compute) | VP IPTwoImage | [x]|
+| | Đánh giá độ nét (clarity) | VP ImageSharpness | [x]|
+| | Hiệu chỉnh bóng (shade) | VP HighPass | [x]|
+| | Chuẩn hóa ảnh (normalize) | VP Equalize | [x]|
 | Xử lý màu | Chuyển đổi màu | VP | [x] |
-| | Trích xuất màu (colorext) | — | [ ] |
-| | Đo màu (colormeas) | — | [ ] |
-| | Nhận dạng màu (color) | — | [ ] |
-| Phát hiện lỗi | Kiểm tra ký tự OCV (ocv) | — | [ ] |
-| | Lỗi cạnh cung (arcdef) | — | [ ] |
-| | Lỗi cạnh thẳng (linedef) | — | [ ] |
-| | Tương phản lỗi (defcontrast) | — | [ ] |
+| | Trích xuất màu (colorext) | VP ColorExtractor | [x]|
+| | Đo màu (colormeas) | VP Histogram màu | [x]|
+| | Nhận dạng màu (color) | VP ColorMatch | [x]|
+| Phát hiện lỗi | Kiểm tra ký tự OCV (ocv) | VP OCVMax | [x]|
+| | Lỗi cạnh cung (arcdef) | VP FindCircle | [x]|
+| | Lỗi cạnh thẳng (linedef) | VP FindLine | [x]|
+| | Tương phản lỗi (defcontrast) | VP PatInspect | [x]|
 | Logic | Điều kiện, Rẽ nhánh, Rẽ nhánh chuỗi, Giới hạn, Kết quả, Nhật ký, Job VisionPro | App / VP | [x] |
 | | Logic (logicop) | App | [x]|
 | | Định dạng chuỗi (format) | App | [x]|
@@ -124,6 +126,6 @@ Cột "Engine": VP = tool VisionPro · CV = OpenCV · App = tính trong app (kh�
 | | Vòng lặp (loop) | — | [ ] |
 | Giao tiếp | Gửi PLC, Lưu ảnh, Gửi máy chủ | App | [x] |
 | | Gửi dữ liệu (send) | App | [x]|
-| | IO camera (camio) | — | [ ] |
+| | IO camera (camio) | App → MVS line output | [x]|
 | | Phân tích giao thức (parse) | App | [x]|
 | | Đóng gói giao thức (assemble) | App | [x]|

@@ -27,6 +27,17 @@ File này tóm tắt trạng thái dự án để bắt đầu session mới. Đ
   - `csharp/global.json` ghim SDK 8.0.428 (máy có SDK 9.0.321 cài thiếu, làm lỗi build) — giữ file này.
   - Người dùng vừa chuyển `Vision_App/.CLAUDE` ra gốc `.CLAUDE` (thay đổi của người dùng, chưa commit).
 
+## 0b. Tool của giao diện VisionMaster (2026-11-17, nhánh `tool-that`)
+
+- Danh sách phần còn thiếu của app và trạng thái từng tool: [Tien_do.md](Tien_do.md).
+- **86 / 86 module có engine thật**:
+  - Trong app (`VisionApp.Flow/Nodes/VmNodes.cs`, `Calib.cs`): tạo hình học, căn chỉnh / tâm xoay / đổi tọa độ / tỷ lệ, hiệu chuẩn N điểm, nạp hiệu chuẩn (.calib), ánh xạ camera, logic, định dạng chuỗi, script biểu thức, nhóm, đo thời gian, tập dữ liệu, lưu văn bản, phân tích / đóng gói giao thức, gửi TCP, thu nhiều ảnh, nguồn sáng (COM), IO camera (MVS line output). Gửi / ghi file chỉ khi chạy sản xuất (`PlcHooks.InProduction`).
+  - VisionPro (`VisionApp.Flow.VisionPro/VisionProNodes3.cs`): hình chữ nhật / tứ giác / đỉnh (Blob), nhiều đường (MultiLineFinder), bàn cờ + méo (CalibCheckerboard), ghép ảnh, hình thái học, nhị phân, phép toán ảnh (IPTwoImage), độ nét (ImageSharpness), hiệu chỉnh bóng, chuẩn hóa, trích / đo / nhận dạng màu (ColorExtractor / ColorMatch), OCV (OCVMax), lỗi cạnh cung / thẳng (FindCircle / FindLine), tương phản lỗi (PatInspect). Định vị Mark, khoảng cách cạnh, OCR / mã "học sâu" dùng PatMax / Caliper / OCRMax / CogID.
+  - OpenCV (`VisionApp.Flow.OpenCv`, OpenCvSharp4 4.13, mô hình ONNX): phân loại, phát hiện (YOLO v5 / v8), phân vùng, bất thường.
+  - Khai báo cổng / tham số chung ở `VisionApp.Flow/Nodes/ImageToolSpecs.cs` (máy không có thư viện vẫn mở / lưu flow được, chạy thì báo rõ thiếu gì). Kiểu cổng mới: `Calib` (CalibG px → mm), hình học `RectG`.
+- Chưa thử với thiết bị / dữ liệu thật: mô hình .onnx của người dùng, bộ điều khiển đèn, IO camera MVS, OCV / ColorMatch / ColorExtractor (cần train trong editor VisionPro qua "Nâng cao…").
+- Test: 124 đạt (có test VisionPro thật trên ảnh tổng hợp: chữ nhật xoay, tứ giác, đỉnh, nhị phân, hình thái, phép toán, ghép, tương phản lỗi).
+
 ## 1. Dự án là gì
 
 - **App desktop kiểm tra ngoại quan công nghiệp:** tối đa 4 camera mỗi trạm, mỗi camera có trigger riêng và trả OK/NG riêng về PLC.

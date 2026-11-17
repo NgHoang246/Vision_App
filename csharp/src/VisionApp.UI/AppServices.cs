@@ -167,6 +167,9 @@ namespace VisionApp.UI
                 registry = NodeRegistry.CreateSimulated();
             }
 #endif
+            // Nhóm Học sâu chạy bằng OpenCV DNN (không cần VisionPro)
+            try { Flow.OpenCv.OpenCvSetup.Register(registry); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("OpenCV: " + ex.Message); }
             return registry;
         }
     }

@@ -32,5 +32,7 @@ namespace VisionApp.Flow.Engine
         /// null thì node dùng ảnh của lần chạy (FrameInput truyền vào engine).
         /// </summary>
         public static Func<string, FrameInput> Grab { get; set; }
+        /// <summary>Bật / tắt line output của camera theo mã (CAM1…), module "IO camera". App gán; null = chưa có camera.</summary>
+        public static Action<string, int, bool> SetOutput { get; set; }
     }
 }

@@ -30,6 +30,12 @@ namespace VisionApp.Flow.Runtime
         void StopLive();
     }
 
+    /// <summary>Camera có line output điều khiển được (MVS): module "IO camera" bật / tắt đèn, xi lanh…</summary>
+    public interface ICameraIo
+    {
+        void SetOutput(int line, bool on);
+    }
+
     /// <summary>Camera giả lập: lần lượt trả ảnh từ một nguồn ảnh (ảnh mô phỏng hoặc thư mục ảnh thật).</summary>
     public sealed class SimulatedCamera : ICamera
     {

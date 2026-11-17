@@ -79,7 +79,15 @@ namespace VisionApp.Flow.VisionPro
 
         protected abstract NodeResult ExecuteReal(NodeContext ctx);
 
-        protected static ICogImage Image(object v) => v as ICogImage ?? (v as FrameInput)?.Image as ICogImage;
+        protected static ICogImage Image(object v)
+        {
+            var o = (v as FrameInput)?.Image ?? v;
+            if (o is ICogImage ci) return ci;
+            // Ảnh do module OpenCV trả ra (mặt nạ phân vùng, bản đồ bất thường…) → ảnh VisionPro
+            if (o is System.Drawing.Bitmap b)
+                return b.PixelFormat == System.Drawing.Imaging.PixelFormat.Format8bppIndexed ? (ICogImage)new CogImage8Grey(b) : new CogImage24PlanarColor(b);
+            return null;
+        }
 
         protected static NodeResult NeedRealImage() =>
             NodeResult.Of(NodeStatus.Error, "Cần ảnh thật: chọn \"Thư mục ảnh…\" ở góc dưới phải");

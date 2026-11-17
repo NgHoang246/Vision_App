@@ -20,7 +20,11 @@ namespace VisionApp.UI.Demo.Bridge
         private readonly HashSet<Services.SharedCamera> _opened = new HashSet<Services.SharedCamera>();
         private int _testIndex;
 
-        public EngineRun() { FrameImaging.Grab = Grab; }
+        public EngineRun()
+        {
+            FrameImaging.Grab = Grab;
+            FrameImaging.SetOutput = (cam, line, on) => AppServices.Cameras.Get(cam).SetOutput(line, on);
+        }
 
         /// <summary>Lần chạy gần nhất của từng luồng (theo mã luồng).</summary>
         public Dictionary<string, FlowRun> Last { get; } = new Dictionary<string, FlowRun>();

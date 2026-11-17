@@ -50,7 +50,7 @@ namespace VisionApp.UI.Demo
             IDictionary<string, object> inputs = null;
             if (Eng.Last.TryGetValue(fl.Id, out var lastRun)) inputs = FlowEngine.InputsOf(reg, doc, fn, lastRun.Results);
             ToolSettings s = null;
-            if (type.HasVisionProEditor && AppServices.ToolSettings != null)
+            if (AppServices.ToolSettings != null)
                 try { s = AppServices.ToolSettings(doc, fn, inputs); } catch (Exception ex) { Toast("Không đọc được cấu hình tool: " + ex.Message); }
 
             var R = new RealPnl

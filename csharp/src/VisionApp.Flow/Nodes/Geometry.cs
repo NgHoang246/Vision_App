@@ -33,6 +33,18 @@ namespace VisionApp.Flow.Nodes
         public override string ToString() => $"Tròn tâm ({X:0.0}; {Y:0.0}) R {R:0.00}";
     }
 
+    /// <summary>Hình chữ nhật xoay: tâm, rộng (trục X), cao, góc (radian).</summary>
+    public sealed class RectG
+    {
+        public RectG(double cx, double cy, double w, double h, double angleRad) { X = cx; Y = cy; W = w; H = h; AngleRad = angleRad; }
+        public double X { get; }
+        public double Y { get; }
+        public double W { get; }
+        public double H { get; }
+        public double AngleRad { get; }
+        public override string ToString() => $"Chữ nhật tâm ({X:0.0}; {Y:0.0}) {W:0.0}×{H:0.0} góc {AngleRad * 180 / Math.PI:0.00}°";
+    }
+
     public static class GeometryMath
     {
         /// <summary>Lấy điểm từ giá trị hình học: điểm, tâm đường tròn, hoặc điểm gốc của đường.</summary>
@@ -43,6 +55,7 @@ namespace VisionApp.Flow.Nodes
                 case PointG p: return p;
                 case CircleG c: return new PointG(c.X, c.Y);
                 case LineG l: return new PointG(l.X, l.Y);
+                case RectG r: return new PointG(r.X, r.Y);
                 default: return null;
             }
         }

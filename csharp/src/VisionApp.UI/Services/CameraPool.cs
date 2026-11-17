@@ -11,7 +11,7 @@ namespace VisionApp.UI.Services
     /// từ một chỗ. Mỗi người dùng gọi Open / Close một lần (đếm tham chiếu); camera thật đóng khi người cuối cùng đóng.
     /// Chụp có khóa nên hai nơi chụp cùng lúc không đụng nhau.
     /// </summary>
-    public sealed class SharedCamera : ICamera
+    public sealed class SharedCamera : ICamera, ICameraIo
     {
         private readonly ICamera _inner;
         private readonly object _lock = new object();
@@ -63,6 +63,17 @@ namespace VisionApp.UI.Services
                     return f;
                 }
                 catch (Exception ex) { LastError = ex.Message; throw; }
+            }
+        }
+
+        /// <summary>Line output của camera thật (MVS). Camera giả lập / thư mục ảnh không có IO → báo lỗi.</summary>
+        public void SetOutput(int line, bool on)
+        {
+            if (!(_inner is ICameraIo io)) throw new InvalidOperationException($"{Id}: camera {Kind} không có line output (chỉ camera MVS)");
+            lock (_lock)
+            {
+                if (!_inner.IsConnected && !_inner.Open()) throw new InvalidOperationException($"{Id}: không mở được camera — {_inner.StatusText}");
+                io.SetOutput(line, on);
             }
         }
 

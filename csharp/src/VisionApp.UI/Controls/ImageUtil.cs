@@ -16,7 +16,7 @@ namespace VisionApp.UI.Controls
         public static BitmapSource ToBitmapSource(FrameInput frame)
         {
             if (frame?.Image is SimulatedPart part) return RenderPart(part);
-            var bmp = FrameImaging.ToBitmap?.Invoke(frame?.Image);
+            var bmp = frame?.Image is System.Drawing.Bitmap own ? (System.Drawing.Bitmap)own.Clone() : FrameImaging.ToBitmap?.Invoke(frame?.Image);
             if (bmp == null) return null;
             using (bmp)
             {

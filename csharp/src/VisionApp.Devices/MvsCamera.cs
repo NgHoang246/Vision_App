@@ -19,7 +19,7 @@ namespace VisionApp.Devices
     /// tự mở lại camera sau 2 lần hết thời gian liên tiếp, Live gọi callback, trạng thái hiển thị trên màn Run.
     /// Cần MVS runtime (MvCameraControl.dll gốc) trên máy chạy.
     /// </summary>
-    public sealed class MvsCamera : ICamera
+    public sealed class MvsCamera : ICamera, ICameraIo
     {
         [DllImport("kernel32.dll", EntryPoint = "RtlMoveMemory", SetLastError = false)]
         private static extern void CopyMemory(IntPtr dest, IntPtr src, uint count);
@@ -258,6 +258,16 @@ namespace VisionApp.Devices
             if (r != MV_OK) r = _cam.MV_CC_SetIntValue_NET("GainRaw", (uint)gain);
             if (r != MV_OK) r = _cam.MV_CC_SetFloatValue_NET("GainAbs", (float)gain);
             if (r == MV_OK) _gain = gain; else Log("err", $"{Name}: đặt Gain lỗi 0x{r:X8}");
+        }
+
+        /// <summary>Bật / tắt line output (module "IO camera"). Ném lỗi khi camera chưa mở.</summary>
+        void ICameraIo.SetOutput(int line, bool on)
+        {
+            lock (_lock)
+            {
+                if (!IsConnected || _cam == null) throw new InvalidOperationException($"{Name}: camera chưa mở");
+                SetOutput(line, on);
+            }
         }
 
         private void SetOutput(int line, bool on)

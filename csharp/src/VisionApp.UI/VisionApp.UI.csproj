@@ -14,6 +14,7 @@
     <ProjectReference Include="..\VisionApp.Flow\VisionApp.Flow.csproj" />
     <ProjectReference Include="..\VisionApp.Publishing\VisionApp.Publishing.csproj" />
     <ProjectReference Include="..\VisionApp.Devices\VisionApp.Devices.csproj" />
+    <ProjectReference Include="..\VisionApp.Flow.OpenCv\VisionApp.Flow.OpenCv.csproj" />
     <Reference Include="System.Net.Http" />
   </ItemGroup>
   <!-- Có VisionPro thì dùng node thật; không có thì app chạy với node giả lập -->

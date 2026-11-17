@@ -240,6 +240,67 @@ namespace VisionApp.Flow.VisionPro
                     s.Regions.Add(Region("region", "Vùng chữ", () => oc.Region, r => oc.Region = r as CogRectangleAffine, src, roiLinked, RoiShape.Rectangle));
                     s.Status = () => "Train font bằng \"Nâng cao…\"";
                     tool = oc; break;
+                // ---- đợt 2 ----
+                case "rect": case "quad": case "peak": tool = Blob(s, store.Get<CogBlobTool>(doc, node), src, roiLinked); break;
+                case "arcdef": tool = FindCircle(s, store.Get<CogFindCircleTool>(doc, node), src); break;
+                case "linedef": tool = FindLine(s, store.Get<CogFindLineTool>(doc, node), src); break;
+                case "multiline":
+                    var ml = store.Get<Cognex.VisionPro.MultiLineFinder.CogMultiLineFinderTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng tìm", () => ml.Region, r => ml.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle));
+                    s.Status = () => "Tham số tìm đường (độ dài, tương phản…) ở \"Nâng cao…\"";
+                    tool = ml; break;
+                case "morph": case "binary": case "shade": case "normalize":
+                    var op1 = store.Get<CogIPOneImageTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng xử lý", () => op1.Region, r => op1.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle, RoiShape.Circle));
+                    tool = op1; break;
+                case "clarity":
+                    var sh = store.Get<Cognex.VisionPro.ImageProcessing.CogImageSharpnessTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng đánh giá", () => sh.Region, r => sh.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle, RoiShape.Circle));
+                    tool = sh; break;
+                case "colormeas":
+                    var cmh = store.Get<CogHistogramTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng đo màu", () => cmh.Region, r => cmh.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle, RoiShape.Circle));
+                    tool = cmh; break;
+                case "colorext":
+                    var ce = store.Get<Cognex.VisionPro.ColorExtractor.CogColorExtractorTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng", () => ce.Region, r => ce.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle, RoiShape.Circle));
+                    s.Status = () => "Chọn màu cần trích bằng \"Nâng cao…\"";
+                    tool = ce; break;
+                case "color":
+                    var cmt = store.Get<Cognex.VisionPro.ColorMatch.CogColorMatchTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng", () => cmt.Region, r => cmt.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle, RoiShape.Circle));
+                    s.Status = () => "Thêm màu mẫu (tên + vùng màu) bằng \"Nâng cao…\"";
+                    tool = cmt; break;
+                case "ocv":
+                    var ov = store.Get<Cognex.VisionPro.OCVMax.CogOCVMaxTool>(doc, node);
+                    s.Regions.Add(Region("region", "Vùng chữ", () => ov.Region, r => ov.Region = r, src, roiLinked, RoiShape.Whole, RoiShape.Rectangle));
+                    s.Status = () => "Nhập chữ mẫu + train bằng \"Nâng cao…\"";
+                    tool = ov; break;
+                case "calboard": case "distort":
+                    var cb = store.Get<CogCalibCheckerboardTool>(doc, node);
+                    var warp = node.Type == "distort";
+                    s.Status = () => cb.Calibration.Calibrated ? $"Đã hiệu chuẩn · {cb.Calibration.NumPoints} điểm · sai số {cb.Calibration.ComputedRMSError:0.0000} mm" : "Chưa hiệu chuẩn — đặt bàn cờ vào ảnh rồi bấm Hiệu chuẩn";
+                    s.Actions.Add(new ToolAction("calibrate", "Hiệu chuẩn", () =>
+                    {
+                        var tile = node.Params.TryGetValue("tile", out var t) && double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var tv) ? tv : 5;
+                        string msg;
+                        try { msg = VpCheckerboardNode.Calibrate(cb, src.Image, tile, warp); } catch (Exception ex) { msg = "Lỗi hiệu chuẩn: " + ex.Message; }
+                        store.Save(doc, node);
+                        return msg;
+                    }) { Tip = "Dùng ảnh bàn cờ đang xem; cạnh ô lấy từ tham số" });
+                    tool = cb; break;
+                case "defcontrast":
+                    var pi = store.Get<Cognex.VisionPro.PatInspect.CogPatInspectTool>(doc, node);
+                    s.Regions.Add(Region("train", "Vùng kiểm tra", () => pi.Pattern.TrainRegion, r => pi.Pattern.TrainRegion = r, src, false, RoiShape.Rectangle, RoiShape.Circle));
+                    s.Status = () => pi.Pattern.Trained ? "Đã có mẫu chuẩn · đổi vùng kiểm tra thì bấm Lấy mẫu chuẩn lại" : "Chưa có mẫu chuẩn — đặt chi tiết tốt rồi bấm Lấy mẫu chuẩn";
+                    s.Actions.Add(new ToolAction("train", "Lấy mẫu chuẩn", () =>
+                    {
+                        string msg;
+                        try { msg = VpContrastDefectNode.TrainGolden(pi, src.Image); } catch (Exception ex) { msg = "Lỗi lấy mẫu: " + ex.Message; }
+                        store.Save(doc, node);
+                        return msg;
+                    }) { Tip = "Ảnh đang xem là ảnh chi tiết tốt" });
+                    tool = pi; break;
                 default: return null;
             }
             if (registry.TryGet(node.Type, out var type) && LegacyParams.Migrate(node, type.Params, tool, store.IsMigrated(doc, node)))

@@ -32,5 +32,15 @@
     <Reference Include="Cognex.VisionPro.OCRMax.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.OCRMax.Controls.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Cognex.VisionPro.ToolGroup"><HintPath>$(VisionProDir)\Cognex.VisionPro.ToolGroup.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Cognex.VisionPro.ToolGroup.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ToolGroup.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.MultiLineFinder"><HintPath>$(VisionProDir)\Cognex.VisionPro.MultiLineFinder.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.MultiLineFinder.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.MultiLineFinder.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ColorMatch"><HintPath>$(VisionProDir)\Cognex.VisionPro.ColorMatch.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ColorMatch.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ColorMatch.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ColorExtractor"><HintPath>$(VisionProDir)\Cognex.VisionPro.ColorExtractor.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ColorExtractor.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.ColorExtractor.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.OCVMax"><HintPath>$(VisionProDir)\Cognex.VisionPro.OCVMax.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.OCVMax.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.OCVMax.Controls.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PatInspect"><HintPath>$(VisionProDir)\Cognex.VisionPro.PatInspect.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PatInspect.Controls"><HintPath>$(VisionProDir)\Cognex.VisionPro.PatInspect.Controls.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

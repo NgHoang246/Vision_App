@@ -42,6 +42,11 @@ namespace VisionApp.UI.Demo.Bridge
         {
             "circlefit", "linefit", "geogen", "edgex", "align", "rotc", "coord", "scale", "caln", "loadcal", "cammap",
             "logicop", "format", "script", "group", "timer", "dataset", "savetext", "parse", "assemble", "send",
+            "multi", "light", "camio",
+            "rect", "quad", "peak", "multiline", "calboard", "distort",
+            "combine", "morph", "binary", "compute", "clarity", "shade", "normalize",
+            "colorext", "colormeas", "color", "ocv", "arcdef", "linedef", "defcontrast",
+            "dlcls", "dldet", "dlseg", "dlanom",
         };
 
         /// <summary>Engine → module mặc định khi mở flow cũ (node chưa có thông tin giao diện).</summary>

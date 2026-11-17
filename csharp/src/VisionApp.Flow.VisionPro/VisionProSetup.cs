@@ -35,7 +35,13 @@ namespace VisionApp.Flow.VisionPro
             registry.Register(new VpIdNode(store, registry.Get("idtool")));
             registry.Register(new VpOcrNode(store, registry.Get("ocr")));
             registry.Register(new VpToolBlockNode(store, registry.Get("toolblock")));
-            FrameImaging.ToBitmap = o => ((o as FrameInput)?.Image as ICogImage ?? o as ICogImage)?.ToBitmap();
+            VisionProTools2.Register(registry, store);
+            FrameImaging.ToBitmap = o =>
+            {
+                var img = (o as FrameInput)?.Image ?? o;
+                if (img is Bitmap own) return (Bitmap)own.Clone();
+                return (img as ICogImage)?.ToBitmap();
+            };
             FrameImaging.LoadFile = FolderFrameSource.LoadFile;
             return store;
         }
@@ -268,6 +274,62 @@ namespace VisionApp.Flow.VisionPro
                     var inName = n.Params.TryGetValue("inName", out var nm) && !string.IsNullOrWhiteSpace(nm) ? nm : "InputImage";
                     if (img != null && tb.Inputs.Contains(inName)) tb.Inputs[inName].Value = img;
                     editor = new Cognex.VisionPro.ToolBlock.CogToolBlockEditV2 { Subject = tb };
+                    break;
+                case "rect": case "quad": case "peak":
+                    var bb = Get<CogBlobTool>(d, n);
+                    if (img != null) bb.InputImage = img;
+                    if (roi != null) bb.Region = roi;
+                    editor = new CogBlobEditV2 { Subject = bb };
+                    break;
+                case "arcdef":
+                    var ac = Get<CogFindCircleTool>(d, n);
+                    var ga = Grey(); if (ga != null) ac.InputImage = ga;
+                    editor = new CogFindCircleEditV2 { Subject = ac };
+                    break;
+                case "linedef":
+                    var ld = Get<CogFindLineTool>(d, n);
+                    var gd = Grey(); if (gd != null) ld.InputImage = gd;
+                    editor = new CogFindLineEditV2 { Subject = ld };
+                    break;
+                case "multiline":
+                    var ml = Get<Cognex.VisionPro.MultiLineFinder.CogMultiLineFinderTool>(d, n);
+                    var gm = Grey(); if (gm != null) ml.InputImage = gm;
+                    if (roi != null) ml.Region = roi;
+                    editor = new Cognex.VisionPro.MultiLineFinder.CogMultiLineFinderEditV2 { Subject = ml };
+                    break;
+                case "calboard": case "distort":
+                    var cb = Get<CogCalibCheckerboardTool>(d, n);
+                    if (img != null) { cb.InputImage = img; if (!cb.Calibration.Calibrated && img is CogImage8Grey cg) cb.Calibration.CalibrationImage = cg; }
+                    editor = new CogCalibCheckerboardEditV2 { Subject = cb };
+                    break;
+                case "clarity":
+                    var sh = Get<Cognex.VisionPro.ImageProcessing.CogImageSharpnessTool>(d, n);
+                    var gs = Grey(); if (gs != null) sh.InputImage = gs;
+                    if (roi != null) sh.Region = roi;
+                    editor = new Cognex.VisionPro.ImageProcessing.CogImageSharpnessEditV2 { Subject = sh };
+                    break;
+                case "colorext":
+                    var ce = Get<Cognex.VisionPro.ColorExtractor.CogColorExtractorTool>(d, n);
+                    if (img is CogImage24PlanarColor ic) ce.InputImage = ic; else if (img != null) notes.Add("cần ảnh màu");
+                    if (roi != null) ce.Region = roi;
+                    editor = new Cognex.VisionPro.ColorExtractor.CogColorExtractorEditV2 { Subject = ce };
+                    break;
+                case "color":
+                    var cm = Get<Cognex.VisionPro.ColorMatch.CogColorMatchTool>(d, n);
+                    if (img is CogImage24PlanarColor im) cm.InputImage = im; else if (img != null) notes.Add("cần ảnh màu");
+                    if (roi != null) cm.Region = roi;
+                    editor = new Cognex.VisionPro.ColorMatch.CogColorMatchEditV2 { Subject = cm };
+                    break;
+                case "ocv":
+                    var ov = Get<Cognex.VisionPro.OCVMax.CogOCVMaxTool>(d, n);
+                    var go = Grey(); if (go != null) ov.InputImage = go;
+                    if (roi != null) ov.Region = roi;
+                    editor = new Cognex.VisionPro.OCVMax.CogOCVMaxEdit { Subject = ov };
+                    break;
+                case "defcontrast":
+                    var pi = Get<Cognex.VisionPro.PatInspect.CogPatInspectTool>(d, n);
+                    var gp = Grey(); if (gp != null) { pi.InputImage = gp; if (!pi.Pattern.Trained) pi.Pattern.TrainImage = gp; }
+                    editor = new Cognex.VisionPro.PatInspect.CogPatInspectEditV2 { Subject = pi };
                     break;
                 default: return false;
             }

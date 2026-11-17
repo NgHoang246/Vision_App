@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\VisionApp.Flow\VisionApp.Flow.csproj" />
     <ProjectReference Include="..\..\src\VisionApp.Publishing\VisionApp.Publishing.csproj" />
     <ProjectReference Include="..\..\src\VisionApp.Devices\VisionApp.Devices.csproj" />
+    <ProjectReference Include="..\..\src\VisionApp.Flow.OpenCv\VisionApp.Flow.OpenCv.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\**" CopyToOutputDirectory="PreserveNewest" />
@@ -32,5 +33,7 @@
     <Reference Include="Cognex.VisionPro.ID"><HintPath>$(VisionProDir)\Cognex.VisionPro.ID.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="System.Drawing" />
     <Reference Include="Cognex.VisionPro.Caliper"><HintPath>$(VisionProDir)\Cognex.VisionPro.Caliper.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.PatInspect"><HintPath>$(VisionProDir)\Cognex.VisionPro.PatInspect.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Cognex.VisionPro.ImageProcessing"><HintPath>$(VisionProDir)\Cognex.VisionPro.ImageProcessing.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
