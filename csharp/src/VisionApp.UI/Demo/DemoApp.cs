@@ -800,7 +800,10 @@ namespace VisionApp.UI.Demo
                 var right = HStack(IconBtn("arrange", "Sắp xếp tự động", Arrange), IconBtn("fit", "Vừa khung", () => Canvas.Fit()));
                 DockPanel.SetDock(right, Dock.Right); h.Children.Add(right);
                 _flowTabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 0) };
-                h.Children.Add(_flowTabs);
+                // Nhiều luồng / cửa sổ hẹp: tab cuộn ngang bằng con lăn chuột thay vì tràn xuống dưới nút bên phải
+                var sv = new ScrollViewer { Content = _flowTabs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+                sv.PreviewMouseWheel += (_, e) => { sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta / 2.0); e.Handled = true; };
+                h.Children.Add(sv);
             }
             _flowTabs.Children.Clear(); _verLabels.Clear();
             for (var i = 0; i < Sol.Flows.Count; i++)
@@ -819,6 +822,7 @@ namespace VisionApp.UI.Demo
                 tab.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) RenameFlow(f); else if (idx != Sol.Cur) SwitchFlow(idx); };
                 tab.MouseRightButtonUp += (_, e) => { FlowMenu(f); e.Handled = true; };
                 _flowTabs.Children.Add(tab);
+                if (on) tab.Loaded += (_, __) => tab.BringIntoView();
             }
             var add = IconBtn("plus", "Thêm luồng", AddFlow); add.VerticalAlignment = VerticalAlignment.Center;
             _flowTabs.Children.Add(add);
@@ -939,7 +943,9 @@ namespace VisionApp.UI.Demo
                 right.Children.Add(IconBtn("zoomIn", "Phóng to", () => Canvas.ZoomBy(1.15)));
                 _zoomPct = Txt("100%", 12, Muted); _zoomPct.Width = 40; _zoomPct.TextAlignment = TextAlignment.Right; right.Children.Add(_zoomPct);
                 DockPanel.SetDock(right, Dock.Right); bar.Children.Add(right);
-                var left = HStack(_fbDot, _fbState);
+                // Hẹp thì ẩn bớt mục cuối (số lần chạy, thuật toán…) thay vì để chữ chạy đè xuống dưới nút thu phóng
+                var left = new FitRow { VerticalAlignment = VerticalAlignment.Center };
+                left.Children.Add(HStack(_fbDot, _fbState));
                 foreach (var t in new[] { _fbFlow, _fbTool, _fbAlg, _fbRuns }) { t.Margin = new Thickness(14, 0, 0, 0); left.Children.Add(t); }
                 bar.Children.Add(left);
             }
