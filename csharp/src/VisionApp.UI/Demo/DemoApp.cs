@@ -129,7 +129,7 @@ namespace VisionApp.UI.Demo
             switch (t)
             {
                 case "run": Select(Pick("circle")); break;
-                case "panel": OpenPanel(Pick("circle")); break;
+                case "panel": OpenPanel(Pick("circle") ?? Sol.F.Nodes.FirstOrDefault(n => n.K != "camera")); break;
                 case "panelres": OpenPanel(Pick("circle")); break;
                 case "res": Select(Pick("circle")); _imgTab = "res"; BuildImageZone(); UpdSrcSel(); UpdImgTab(); break;
                 case "model": OpenPanel(Pick("fastmatch")); ModelWin(Pick("fastmatch")); break;

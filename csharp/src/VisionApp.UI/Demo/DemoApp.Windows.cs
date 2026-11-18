@@ -77,15 +77,31 @@ namespace VisionApp.UI.Demo
             };
             win.Box = box;
             layer.Children.Add(box);
+            // Cửa sổ chính đổi cỡ (thu về, màn nhỏ): co cửa sổ con và kéo vào trong, không để lẹm chữ / mất nút ở mép
+            void Fit(double left, double top)
+            {
+                double aw = layer.ActualWidth, ah = layer.ActualHeight;
+                if (aw <= 0 || ah <= 0) return;
+                box.Width = Math.Min(o.W, aw - 20); box.Height = Math.Min(o.H, ah - 20);
+                box.Margin = new Thickness(Math.Max(0, Math.Min(left, aw - box.Width)), Math.Max(0, Math.Min(top, ah - box.Height)), 0, 0);
+            }
+            var moved = false;   // chưa kéo tay → luôn giữ ở giữa khi cửa sổ chính đổi cỡ
+            SizeChangedEventHandler onResize = (_, __) =>
+            {
+                if (moved) Fit(box.Margin.Left, box.Margin.Top);
+                else Fit((layer.ActualWidth - Math.Min(o.W, layer.ActualWidth - 20)) / 2, (layer.ActualHeight - Math.Min(o.H, layer.ActualHeight - 20)) / 2);
+            };
+            layer.SizeChanged += onResize;
             var closed = false;
             win.Close = () =>
             {
                 if (closed) return; closed = true;
+                layer.SizeChanged -= onResize;
                 o.OnClose?.Invoke(); layer.Children.Remove(box); if (win.Back != null) layer.Children.Remove(win.Back); _wins.Remove(win);
             };
             Point ds = default; Thickness m0 = default; var dragging = false;
             head.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource is DependencyObject d && IsInside(d, close)) return; dragging = true; ds = e.GetPosition(layer); m0 = box.Margin; head.CaptureMouse(); e.Handled = true; };
-            head.MouseMove += (_, e) => { if (!dragging) return; var q = e.GetPosition(layer); box.Margin = new Thickness(m0.Left + q.X - ds.X, Math.Max(0, m0.Top + q.Y - ds.Y), 0, 0); };
+            head.MouseMove += (_, e) => { if (!dragging) return; var q = e.GetPosition(layer); moved = true; Fit(m0.Left + q.X - ds.X, m0.Top + q.Y - ds.Y); };
             head.MouseLeftButtonUp += (_, __) => { dragging = false; head.ReleaseMouseCapture(); };
             box.PreviewMouseDown += (_, __) => { if (!win.Modal) { layer.Children.Remove(box); layer.Children.Add(box); _wins.Remove(win); _wins.Add(win); } };
             _wins.Add(win);
@@ -410,7 +426,7 @@ namespace VisionApp.UI.Demo
                         var t = new Table(new[] { "Vai trò", "Được phép" }, new[] { "150", "*" });
                         t.AddRow(new object[] { "Chưa đăng nhập", "Xem luồng, kết quả, ảnh" });
                         t.AddRow(new object[] { "Vận hành", "Chạy / dừng sản xuất ở Giao diện vận hành" });
-                        t.AddRow(new object[] { "Kỹ sư, Quản trị", "Sửa luồng, tham số tool, lưu giải pháp, kích hoạt phiên bản, khóa / mở khóa, cấu hình camera / giao tiếp" });
+                        t.AddRow(new object[] { "Kỹ sư, Quản trị", new TextBlock { Text = "Sửa luồng, tham số tool, lưu giải pháp, kích hoạt phiên bản, khóa / mở khóa, cấu hình camera / giao tiếp", TextWrapping = TextWrapping.Wrap, Foreground = Fg, Margin = new Thickness(0, 4, 0, 4) } });
                         return VStack(Section("Phân quyền"), Row("Người dùng hiện tại", Txt(W.Vm.UserText)), t.Grid,
                             Note("Tài khoản, mật khẩu và vai trò quản lý trên máy chủ Vision App. Khóa giải pháp (nút Khóa) chặn mọi thay đổi luồng kể cả với Kỹ sư."));
                     }

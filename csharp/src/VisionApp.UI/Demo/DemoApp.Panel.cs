@@ -293,6 +293,17 @@ namespace VisionApp.UI.Demo
             };
             head.MouseLeftButtonUp += (_, __) => { dragging = false; head.ReleaseMouseCapture(); };
             box.PreviewMouseDown += (_, e) => e.Handled = false;
+            // Vùng luồng đổi cỡ (thu về cửa sổ, kéo thanh chia): co hộp và kéo vào trong để không mất nút ở đáy
+            SizeChangedEventHandler fit = (_, __) =>
+            {
+                double aw = W.PanelLayer.ActualWidth, ah = W.PanelLayer.ActualHeight;
+                if (aw <= 0 || ah <= 0) return;
+                box.Width = Math.Min(430, aw - 8); box.Height = Math.Max(Math.Min(300, ah - 8), Math.Min(600, ah - 20));
+                WCanvas.SetLeft(box, Math.Max(0, Math.Min(WCanvas.GetLeft(box), aw - box.Width)));
+                WCanvas.SetTop(box, Math.Max(0, Math.Min(WCanvas.GetTop(box), ah - box.Height)));
+            };
+            W.PanelLayer.SizeChanged += fit;
+            box.Unloaded += (_, __) => W.PanelLayer.SizeChanged -= fit;
             W.PanelLayer.Children.Add(box);
             RenderPanelRes(); RenderTpl(); View.Redraw();
         }
