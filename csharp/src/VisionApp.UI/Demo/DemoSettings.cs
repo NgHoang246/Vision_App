@@ -44,7 +44,7 @@ namespace VisionApp.UI.Demo
 
         public static void Save()
         {
-            try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); File.WriteAllText(FilePath, JsonConvert.SerializeObject(Cur, Formatting.Indented)); }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); VisionApp.Flow.Serialization.AtomicFile.WriteAllText(FilePath, JsonConvert.SerializeObject(Cur, Formatting.Indented)); }
             catch { /* không lưu được cài đặt giao diện: bỏ qua */ }
         }
 

@@ -215,7 +215,7 @@ namespace VisionApp.Flow.Runtime
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(path, JsonConvert.SerializeObject(channels.ToDictionary(c => c.CameraId, c => c.Counters), Formatting.Indented));
+                Serialization.AtomicFile.WriteAllText(path, JsonConvert.SerializeObject(channels.ToDictionary(c => c.CameraId, c => c.Counters), Formatting.Indented));
             }
             catch { }
         }

@@ -35,7 +35,7 @@ namespace VisionApp.Flow.Serialization
             return c;
         }
 
-        public static void Save(FlowDocument doc, string path) => File.WriteAllText(path, ToJson(doc));
+        public static void Save(FlowDocument doc, string path) => AtomicFile.WriteAllText(path, ToJson(doc));
         public static FlowDocument Load(string path) => FromJson(File.ReadAllText(path));
     }
 }

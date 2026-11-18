@@ -261,7 +261,7 @@ namespace VisionApp.UI.Demo.Bridge
         {
             var p = GlobalsPath(recipe);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
-            System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(vars, Formatting.Indented, Js));
+            Flow.Serialization.AtomicFile.WriteAllText(p, JsonConvert.SerializeObject(vars, Formatting.Indented, Js));
         }
 
         // ---------------- hàng đợi dữ liệu (theo recipe) ----------------
@@ -280,7 +280,7 @@ namespace VisionApp.UI.Demo.Bridge
         {
             var p = QueuesPath(recipe);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
-            System.IO.File.WriteAllText(p, JsonConvert.SerializeObject(defs, Formatting.Indented));
+            Flow.Serialization.AtomicFile.WriteAllText(p, JsonConvert.SerializeObject(defs, Formatting.Indented));
         }
 
         // ---------------- script toàn cục (theo recipe) ----------------
@@ -300,7 +300,7 @@ namespace VisionApp.UI.Demo.Bridge
             var p = ScriptPath(recipe);
             if (string.IsNullOrWhiteSpace(source)) { if (System.IO.File.Exists(p)) System.IO.File.Delete(p); return; }
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
-            System.IO.File.WriteAllText(p, source);
+            Flow.Serialization.AtomicFile.WriteAllText(p, source);
         }
 
         /// <summary>Đưa biến toàn cục của giải pháp vào engine (node Đọc biến, liên kết 🔗, biểu thức dùng "Var.Ten").</summary>

@@ -55,7 +55,7 @@ namespace VisionApp.Flow.Versioning
         public FlowVersionInfo Meta(string recipe, string camera, int version)
         {
             var p = Path.Combine(Peek(recipe, camera), $"v{version}.meta.json");
-            return File.Exists(p) ? JsonConvert.DeserializeObject<FlowVersionInfo>(File.ReadAllText(p)) : null;
+            return File.Exists(p) ? ReadMeta(p) : null;
         }
 
         public FlowDocument LoadVersion(string recipe, string camera, int version)
@@ -118,13 +118,24 @@ namespace VisionApp.Flow.Versioning
             if (File.Exists(p)) File.Delete(p);
         }
 
+        /// <summary>Lịch sử phiên bản; tệp meta hỏng (vd. ghi dở do mất điện ở bản app cũ) bị bỏ qua thay vì làm hỏng cả danh sách.</summary>
         public IReadOnlyList<FlowVersionInfo> History(string recipe, string camera) =>
             Directory.EnumerateFiles(Dir(recipe, camera), "v*.meta.json")
-                .Select(f => JsonConvert.DeserializeObject<FlowVersionInfo>(File.ReadAllText(f)))
+                .Select(ReadMeta).Where(v => v != null)
                 .OrderByDescending(v => v.Version).ToList();
 
+        private static FlowVersionInfo ReadMeta(string path)
+        {
+            try { return JsonConvert.DeserializeObject<FlowVersionInfo>(File.ReadAllText(path)); }
+            catch (Exception ex) when (ex is JsonException || ex is IOException) { return null; }
+        }
+
+        /// <summary>Số bản kế tiếp theo tên tệp v{n}.flow.json / v{n}.meta.json (kể cả tệp meta hỏng) → không bao giờ dùng lại số đã có.</summary>
         public int NextVersion(string recipe, string camera) =>
-            History(recipe, camera).Select(v => v.Version).DefaultIfEmpty(0).Max() + 1;
+            Directory.EnumerateFiles(Dir(recipe, camera), "v*.json")
+                .Select(f => Path.GetFileName(f).Split('.')[0].Substring(1))
+                .Select(s => int.TryParse(s, out var n) ? n : 0)
+                .DefaultIfEmpty(0).Max() + 1;
 
         /// <summary>Kích hoạt: ghi bản mới (không ghi đè bản cũ), trỏ active.json tới nó, xóa bản nháp.</summary>
         public FlowVersionInfo Activate(string recipe, string camera, FlowDocument doc, string user, string note, string apply)
@@ -140,8 +151,8 @@ namespace VisionApp.Flow.Versioning
             FlowSerializer.Save(doc, flowPath);
             // Tool của bản được kích hoạt (thường là bản nháp) chép thành bộ tool riêng của vN — bản đang chạy chỉ đọc bộ này
             CopyTools(string.IsNullOrEmpty(doc.ToolDir) ? ToolDir(recipe, camera, null) : doc.ToolDir, ToolDir(recipe, camera, info.Version));
-            File.WriteAllText(Path.Combine(dir, $"v{info.Version}.meta.json"), JsonConvert.SerializeObject(info, Formatting.Indented));
-            File.WriteAllText(Path.Combine(dir, "active.json"), JsonConvert.SerializeObject(new { version = info.Version }));
+            AtomicFile.WriteAllText(Path.Combine(dir, $"v{info.Version}.meta.json"), JsonConvert.SerializeObject(info, Formatting.Indented));
+            AtomicFile.WriteAllText(Path.Combine(dir, "active.json"), JsonConvert.SerializeObject(new { version = info.Version }));
             DiscardDraft(recipe, camera);
             return info;
         }

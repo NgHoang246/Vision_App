@@ -59,7 +59,7 @@ namespace VisionApp.Flow.Nodes
         public void Save(string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+            Serialization.AtomicFile.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
         }
 
         public static CalibG Load(string path) => JsonConvert.DeserializeObject<CalibG>(File.ReadAllText(path));
