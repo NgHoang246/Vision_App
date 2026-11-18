@@ -13,6 +13,9 @@ namespace VisionApp.UI
             DispatcherUnhandledException += (_, args) =>
             {
                 Log(args.Exception);
+                args.Handled = true;
+                // Chạy thử tự động (soak / stress): chỉ ghi log, không bật hộp thoại chặn cả lần chạy qua đêm
+                if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VISIONAPP_UI_TEST"))) return;
                 MessageBox.Show(args.Exception.Message + "\n\nChi tiết: " + LogFile, "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
                 args.Handled = true;
             };

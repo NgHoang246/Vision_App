@@ -125,6 +125,7 @@ namespace VisionApp.UI.Demo
             DNode Pick(string k) => Sol.F.Nodes.FirstOrDefault(n => n.K == k);
             if (t == "fly") { _flyPin = "loc"; ShowFly(DemoCatalog.Groups[1]); return; }
             if (t == "welcome") { WelcomeWin(); return; }
+            if (t == "soak") { Soak(); return; }
             await RunOnceAsync();
             switch (t)
             {
