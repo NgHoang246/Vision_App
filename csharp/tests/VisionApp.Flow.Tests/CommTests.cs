@@ -153,6 +153,45 @@ namespace VisionApp.Flow.Tests
             finally { l.Stop(); foreach (var c in held) c.Close(); }
         }
 
+        [Theory]
+        [InlineData(1, "03 Holding Register")]   // Modbus Slave để F = 01 (Coil) → từ chối FC03
+        [InlineData(2, "Quantity ≥ 104")]         // Modbus Slave mặc định chỉ 10 thanh ghi, app dùng 100–103
+        public void PlcTest_SlaveRejectsRequest_SaysWhatToChange(byte code, string hint)
+        {
+            // Slave Modbus TCP giả: đọc khung yêu cầu, trả lời ngoại lệ (function | 0x80, code)
+            var l = new TcpListener(IPAddress.Loopback, 0); l.Start();
+            var port = ((IPEndPoint)l.LocalEndpoint).Port;
+            var server = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var c = l.AcceptTcpClient();
+                        var s = c.GetStream();
+                        var req = new byte[12];
+                        int n = 0;
+                        while (n < req.Length) { var r = s.Read(req, n, req.Length - n); if (r <= 0) break; n += r; }
+                        if (n < req.Length) { c.Close(); continue; }
+                        var resp = new byte[] { req[0], req[1], 0, 0, 0, 3, req[6], (byte)(req[7] | 0x80), code };
+                        s.Write(resp, 0, resp.Length);
+                        System.Threading.Thread.Sleep(200);
+                        c.Close();
+                    }
+                }
+                catch { }
+            });
+            try
+            {
+                var ok = PlcService.Test(new PlcSettings { Ip = "127.0.0.1", Port = port, TimeoutMs = 1000 }, out var msg);
+                Assert.False(ok);
+                Assert.Contains("đã kết nối", msg);
+                Assert.Contains(hint, msg);
+                Assert.DoesNotContain("Hercules", msg);
+            }
+            finally { l.Stop(); }
+        }
+
         [Fact]
         public void Validate_CatchesDuplicateNamesAndPorts()
         {

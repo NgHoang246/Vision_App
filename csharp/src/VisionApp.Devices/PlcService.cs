@@ -160,8 +160,21 @@ namespace VisionApp.Devices
                 case InvalidOperationException _ when ex.Message.IndexOf("socket", StringComparison.OrdinalIgnoreCase) >= 0
                                                    || ex.Message.IndexOf("connect", StringComparison.OrdinalIgnoreCase) >= 0:
                     return $"Mất kết nối tới PLC {at}";
+                case Modbus.SlaveException se:
+                    switch (se.SlaveExceptionCode)
+                    {
+                        case 1:
+                            return $"PLC {at} đã kết nối nhưng không nhận lệnh đọc thanh ghi giữ (FC03). " +
+                                   "Nếu dùng Modbus Slave: Setup › Slave Definition › Function chọn \"03 Holding Register (4x)\" (cửa sổ đang ghi F = 01 là Coil).";
+                        case 2:
+                            var top = new[] { cfg.TriggerRegister, cfg.StatusRegister, cfg.CycleResultRegister, cfg.LastResultRegister, cfg.HeartbeatRegister }.Max();
+                            return $"PLC {at} đã kết nối nhưng thanh ghi {top} nằm ngoài vùng PLC cho phép. " +
+                                   $"Nếu dùng Modbus Slave: Setup › Slave Definition › Address = 0, Quantity ≥ {top + 1}.";
+                        default:
+                            return $"PLC {at} từ chối lệnh (mã lỗi Modbus {se.SlaveExceptionCode}) – kiểm tra Unit ID và địa chỉ thanh ghi.";
+                    }
                 default:
-                    return ex.GetType().Name == "SlaveException" ? $"PLC {at} từ chối lệnh (sai địa chỉ thanh ghi / Unit ID?): {ex.Message}" : ex.Message;
+                    return ex.Message;
             }
         }
 
