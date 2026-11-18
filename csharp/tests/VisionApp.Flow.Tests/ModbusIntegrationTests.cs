@@ -24,6 +24,8 @@ namespace VisionApp.Flow.Tests
         public readonly ConcurrentQueue<(int Addr, int Value)> Writes = new ConcurrentQueue<(int, int)>();
         public int Port { get; private set; }
         public int Connections;
+        /// <summary>Gọi sau mỗi lần PC ghi một thanh ghi (FC6) – để giả lập PLC phản ứng ngay (vd. thấy Done là ghi mã kế tiếp).</summary>
+        public Action<int, int> OnWrite;
 
         public MiniModbusSlave(int port = 0) { Start(port); }
 
@@ -84,7 +86,7 @@ namespace VisionApp.Flow.Tests
                         case 6:
                         {
                             int a = U16(1), v = U16(3);
-                            Regs[a] = v; Writes.Enqueue((a, v));
+                            Regs[a] = v; Writes.Enqueue((a, v)); OnWrite?.Invoke(a, v);
                             resp = pdu.Take(5).ToArray();
                             break;
                         }

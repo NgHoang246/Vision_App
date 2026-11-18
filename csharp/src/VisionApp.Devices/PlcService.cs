@@ -307,20 +307,25 @@ namespace VisionApp.Devices
                 if (v == last) continue;
                 lock (_busy) { if (_busy.Contains(ch.CameraId)) continue; _busy.Add(ch.CameraId); }
                 _lastOwn[ch.CameraId] = v;
-                var c = ch;
+                var c = ch; var code = v;
                 Task.Run(() =>
                 {
-                    try { HandleOwn(c); }
+                    try { HandleOwn(c, code); }
                     finally { lock (_busy) _busy.Remove(c.CameraId); }
                 });
             }
         }
 
-        /// <summary>Trigger chung: chạy đồng bộ (PLC chờ Trạng thái = 2 rồi mới gửi mã tiếp).</summary>
+        /// <summary>
+        /// Trigger chung: chạy đồng bộ (PLC chờ Trạng thái = 2 rồi mới gửi mã tiếp).
+        /// Thứ tự cuối lần chạy: ghi kết quả → xóa Trigger → ghi Trạng thái. Xóa Trigger trước Trạng thái để PLC thấy Done mà ghi ngay mã kế
+        /// tiếp thì mã đó không bị PC xóa đè; chỉ xóa khi Trigger vẫn là mã vừa chạy (PLC đổi mã giữa chừng thì giữ mã mới để chạy tiếp).
+        /// </summary>
         private void HandleShared(int code)
         {
             Triggers++;
             Write(_cfg.StatusRegister, Busy);
+            var status = Fail;
             try
             {
                 if (code == _cfg.RunAllCode)
@@ -328,34 +333,43 @@ namespace VisionApp.Devices
                     var cams = (AllCameras?.Invoke() ?? _cfg.Channels.Select(c => c.CameraId).ToList()).ToList();
                     Log("info", $"PLC: mã {code} → chạy tất cả ({cams.Count} camera)");
                     var results = cams.AsParallel().Select(RunOne).ToList();
-                    var ok = results.Count > 0 && results.All(r => r == ResultOk);
-                    Write(_cfg.CycleResultRegister, ok ? ResultOk : ResultNg);
-                    Write(_cfg.LastResultRegister, ok ? ResultOk : ResultNg);
-                    Write(_cfg.StatusRegister, Done);
+                    // Gộp như ProductionChannel.Merge: Lỗi (camera hỏng → dừng máy) > NG (loại hàng) > OK
+                    var cycle = results.Count == 0 || results.Contains(ResultError) ? ResultError : results.All(r => r == ResultOk) ? ResultOk : ResultNg;
+                    Write(_cfg.CycleResultRegister, cycle);
+                    Write(_cfg.LastResultRegister, cycle);
+                    status = cycle == ResultError ? Fail : Done;
                 }
                 else
                 {
                     var ch = _cfg.Channels.FirstOrDefault(c => c.TriggerCode == code);
-                    if (ch == null)
-                    {
-                        Log("warn", $"PLC: mã trigger {code} không khớp camera nào");
-                        Write(_cfg.StatusRegister, Fail);
-                    }
+                    if (ch == null) Log("warn", $"PLC: mã trigger {code} không khớp camera nào");
                     else
                     {
                         var r = RunOne(ch.CameraId);
                         Write(_cfg.LastResultRegister, r);
-                        Write(_cfg.StatusRegister, r == ResultError ? Fail : Done);
+                        status = r == ResultError ? Fail : Done;
                     }
                 }
             }
             finally
             {
-                if (_cfg.PcClearTrigger) { Write(_cfg.TriggerRegister, 0); _lastShared = 0; }
+                if (_cfg.PcClearTrigger) { ClearTrigger(_cfg.TriggerRegister, code); _lastShared = 0; }
+                Write(_cfg.StatusRegister, status);
             }
         }
 
-        private void HandleOwn(PlcChannelSettings ch)
+        /// <summary>Xóa Trigger về 0 chỉ khi PLC chưa ghi mã khác trong lúc PC đang chạy (đọc + ghi trong cùng một khóa I/O).</summary>
+        private void ClearTrigger(int register, int handled)
+        {
+            if (register < 0) return;
+            lock (_io)
+            {
+                if (_port == null || !_port.IsOpen) return;
+                if (_port.Read(register) == (ushort)handled) _port.Write(register, 0);
+            }
+        }
+
+        private void HandleOwn(PlcChannelSettings ch, int code)
         {
             Triggers++;
             Write(ch.StatusRegister, Busy);
@@ -363,7 +377,7 @@ namespace VisionApp.Devices
             try { r = RunOne(ch.CameraId); }
             finally
             {
-                if (_cfg.PcClearTrigger) { Write(ch.TriggerRegister, 0); _lastOwn[ch.CameraId] = 0; }
+                if (_cfg.PcClearTrigger) { ClearTrigger(ch.TriggerRegister, code); _lastOwn[ch.CameraId] = 0; }
             }
             Write(ch.StatusRegister, r == ResultError ? Fail : Done);
         }

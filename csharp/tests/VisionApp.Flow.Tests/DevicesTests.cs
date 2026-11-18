@@ -77,10 +77,10 @@ namespace VisionApp.Flow.Tests
             Assert.Equal(PlcService.ResultNg, io.Regs[s.LastResultRegister]);
             Assert.Equal(PlcService.Done, io.Regs[s.StatusRegister]);
             Assert.Equal(0, io.Regs[s.TriggerRegister]);
-            // Thứ tự handshake: Bận trước, Xong sau, xóa Trigger cuối
+            // Thứ tự handshake: Bận → kết quả → xóa Trigger → Xong (Xong ghi cuối: PLC thấy Xong mà ghi ngay mã mới thì không bị PC xóa đè)
             var w = io.Writes.ToList();
-            Assert.True(w.FindIndex(x => x == (s.StatusRegister, PlcService.Busy)) < w.FindIndex(x => x == (s.StatusRegister, PlcService.Done)));
-            Assert.Equal((s.TriggerRegister, 0), w.Last());
+            Assert.True(w.FindIndex(x => x == (s.StatusRegister, PlcService.Busy)) < w.FindIndex(x => x == (s.TriggerRegister, 0)));
+            Assert.Equal((s.StatusRegister, PlcService.Done), w.Last());
         }
 
         [Fact]
