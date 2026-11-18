@@ -153,6 +153,29 @@ namespace VisionApp.Flow.Tests
             finally { l.Stop(); foreach (var c in held) c.Close(); }
         }
 
+        private sealed class MemoryRegisters : IRegisterIo
+        {
+            private readonly Dictionary<int, int> _r = new Dictionary<int, int>();
+            public bool IsOpen { get; private set; }
+            public void Open() => IsOpen = true;
+            public ushort Read(int a) => (ushort)(_r.TryGetValue(a, out var v) ? v : 0);
+            public void Write(int a, int v) => _r[a] = v;
+            public void Dispose() => IsOpen = false;
+        }
+
+        [Fact]
+        public void PlcProbe_WritesThenReadsBack_WithoutRunning()
+        {
+            var mem = new MemoryRegisters();
+            var cfg = new PlcSettings();
+            Assert.True(PlcService.Probe(cfg, 101, 2, out var msg, _ => mem));
+            Assert.Equal(2, mem.Read(101));
+            Assert.Contains("Ghi D101 = 2", msg);
+            Assert.Contains("đọc lại D101 = 2", msg);
+            Assert.True(PlcService.Probe(cfg, 101, null, out msg, _ => mem));
+            Assert.Equal("Đọc D101 = 2", msg);
+        }
+
         [Theory]
         [InlineData(1, "03 Holding Register")]   // Modbus Slave để F = 01 (Coil) → từ chối FC03
         [InlineData(2, "Quantity ≥ 104")]         // Modbus Slave mặc định chỉ 10 thanh ghi, app dùng 100–103

@@ -22,6 +22,7 @@ namespace VisionApp.UI.Demo
         {
             var d = EditCopy();
             var tab = "dev"; var dtab = "rx";
+            int? plcAddr = null; string plcVal = null;   // ô đọc / ghi thử PLC giữ giá trị giữa các lần vẽ lại
             var sel = "PLC"; // thiết bị đang chọn: "PLC" hoặc tên thiết bị chuỗi
             var main = new ContentControl();
             var side = new StackPanel { Background = Hex("#212123") };
@@ -165,7 +166,7 @@ namespace VisionApp.UI.Demo
                     var ep = x == null ? null : x.Name;
                     var lines = Comm.Where(c => (ep == null ? !cm.Devices.Any(z => z.Name == c.Ep) : c.Ep == ep) && (dtab == "rx" ? c.Dir != "TX" : c.Dir == "TX")).Take(120).ToList();
                     var dataBox = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
-                    if (lines.Count == 0) dataBox.Children.Add(Txt(x == null ? "Chưa có dữ liệu – bật Chạy liên tục ở Giao diện vận hành để lắng nghe PLC." : "Chưa có dữ liệu.", 11.5, Muted));
+                    if (lines.Count == 0) dataBox.Children.Add(Txt(x == null ? "Chưa có dữ liệu – dùng ô D… = … bên dưới để ghi / đọc thử một thanh ghi ngay, hoặc bật Chạy liên tục để lắng nghe trigger PLC." : "Chưa có dữ liệu.", 11.5, Muted));
                     foreach (var c in lines) dataBox.Children.Add(HStack(Txt($"[{c.T}] {c.Ep} ", 11.5, Muted, mono: true), Txt(c.Msg, 11.5, c.Dir == "ERR" ? Ng : null, mono: true)));
                     var df = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
                     var clr = Btn("Xóa", () => { Comm.Clear(); Render(); }, small: true); DockPanel.SetDock(clr, Dock.Right); df.Children.Add(clr);
@@ -177,6 +178,34 @@ namespace VisionApp.UI.Demo
                         var send = Btn("Gửi", () => { var e = CommMgr.Send(x.Name, CommText.Unescape(box.Text)); testText.Text = e == null ? "✔ Đã gửi" : "✘ " + e; testText.Foreground = e == null ? Ok : Ng; Render(); }, small: true);
                         send.Margin = new Thickness(6, 0, 6, 0);
                         var sendRow = HStack(box, send); DockPanel.SetDock(sendRow, Dock.Left); df.Children.Add(sendRow);
+                    }
+                    else
+                    {
+                        // Đọc / ghi thử một thanh ghi PLC, không cần Chạy liên tục
+                        var addr = Input((plcAddr ?? d.Plc.StatusRegister).ToString(), null, 60, mono: true);
+                        var val = Input(plcVal ?? "1", null, 70, mono: true);
+                        async void Probe(bool write)
+                        {
+                            if (!int.TryParse(addr.Text.Trim().TrimStart('D', 'd'), out var a) || a < 0 || a > 65535) { testText.Text = "✘ Địa chỉ thanh ghi phải là số 0–65535"; testText.Foreground = Ng; return; }
+                            int? v = null;
+                            if (write)
+                            {
+                                if (!int.TryParse(val.Text.Trim(), out var vv) || vv < -32768 || vv > 65535) { testText.Text = "✘ Giá trị phải là số nguyên 16 bit (0–65535)"; testText.Foreground = Ng; return; }
+                                v = vv;
+                            }
+                            plcAddr = a; plcVal = val.Text.Trim();
+                            var cfg = d.Plc; string msg = null;
+                            testText.Text = $"Đang {(write ? "ghi" : "đọc")} D{a}…"; testText.Foreground = Muted;
+                            var ok = await Task.Run(() => PlcService.Probe(cfg, a, v, out msg));
+                            CommLog(ok ? (write ? "TX" : "RX") : "ERR", $"{cfg.Ip}:{cfg.Port}", msg);
+                            Render();
+                            testText.Text = (ok ? "✔ " : "✘ ") + msg; testText.Foreground = ok ? Ok : Ng;
+                        }
+                        var wr = Btn("Ghi", () => Probe(true), small: true); wr.Margin = new Thickness(6, 0, 0, 0);
+                        var rd = Btn("Đọc", () => Probe(false), small: true); rd.Margin = new Thickness(6, 0, 6, 0);
+                        var row = HStack(Txt("D", 12, Muted), addr, Txt(" = ", 12, Muted), val, wr, rd);
+                        row.ToolTip = "Ghi / đọc thử một thanh ghi giữ ngay (FC06 / FC03), không cần chạy liên tục";
+                        DockPanel.SetDock(row, Dock.Left); df.Children.Add(row);
                     }
                     (testText.Parent as Panel)?.Children.Remove(testText); // dòng trạng thái dùng chung: gỡ khỏi bảng cũ trước khi gắn vào bảng mới
                     df.Children.Add(testText);

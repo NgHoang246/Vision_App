@@ -145,6 +145,27 @@ namespace VisionApp.Devices
             }
         }
 
+        /// <summary>
+        /// Đọc / ghi thử một thanh ghi, không cần chạy sản xuất (Giao tiếp › PLC › Dữ liệu gửi).
+        /// value = null: chỉ đọc; có giá trị: ghi (FC06) rồi đọc lại (FC03) để xác nhận.
+        /// </summary>
+        public static bool Probe(PlcSettings cfg, int address, int? value, out string message, Func<PlcSettings, IRegisterIo> ioFactory = null)
+        {
+            try
+            {
+                using (var io = (ioFactory ?? (c => new ModbusTcpIo(c)))(cfg))
+                {
+                    io.Open();
+                    if (value == null) { message = $"Đọc D{address} = {io.Read(address)}"; return true; }
+                    io.Write(address, value.Value);
+                    var back = io.Read(address);
+                    message = $"Ghi D{address} = {value} · đọc lại D{address} = {back}";
+                    return back == (ushort)value.Value;
+                }
+            }
+            catch (Exception ex) { message = Friendly(ex, cfg); return false; }
+        }
+
         /// <summary>Lỗi mạng / Modbus → câu tiếng Việt dễ hiểu (thông báo gốc của Windows thường là tiếng Anh, khó hiểu).</summary>
         public static string Friendly(Exception ex, PlcSettings cfg)
         {
