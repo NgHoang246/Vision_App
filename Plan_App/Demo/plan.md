@@ -70,3 +70,18 @@ Hiện có 166 test tự động (engine luồng, các tool VisionPro, giao ti�
 - Viết thêm trạng thái `VISIONAPP_UI_TEST=soak` (chạy liên tục + ghi RAM / handle / thời gian ra CSV mỗi phút) để mục 1–2 chạy qua đêm mà không cần người ngồi.
 - Dùng `tools\plc_sim.py` (thêm chế độ đổi trigger ngẫu nhiên và ngắt kết nối giả) cho mục 3, chạy được trong test tự động.
 - Mỗi lỗi tìm được thì thêm một test tái hiện vào `tests\VisionApp.Flow.Tests` trước khi sửa.
+
+### Kết quả chạy phần A (2026-11-18)
+
+- **A1 + A2. Chạy dài + bấm giao diện ngẫu nhiên:** dùng `VISIONAPP_UI_TEST=soak`. Các biến môi trường: `VISIONAPP_SOAK_MIN` (số phút), `VISIONAPP_SOAK_UI=1` (bấm ngẫu nhiên), `VISIONAPP_SOAK_QUIET=1` (cửa sổ ngoài màn hình), `VISIONAPP_SOAK_CSV` (tệp kết quả).
+  - Lần chạy: 40 phút, ảnh 3842 × 3843, 2 luồng → 5214 vòng, 7320 thao tác giao diện, **0 lỗi**.
+  - RAM dao động 600–1180 MB, không tăng dần. Handle GDI 30, USER 51, handle 1076, thread 23: đứng yên suốt lần chạy.
+  - Thời gian vòng ổn định khoảng 450 ms.
+  - Độ trễ giao diện: trung bình 13–17 ms, cao nhất mỗi phút khoảng 80–160 ms. Phút đầu có lần 1,1 s, lúc nạp ảnh / VisionPro lần đầu.
+  - **Còn phải làm:** chạy qua đêm 8–24 giờ trên máy thật có camera.
+- **A3. PLC tình huống xấu:** `PlcRobustnessTests`.
+  - Đã sửa: mất trigger khi PLC ghi mã mới ngay lúc thấy Xong, hoặc đổi mã giữa lần chạy. Thứ tự bắt tay mới: kết quả → D100 = 0 → D101 = Xong.
+  - Đã sửa: chạy tất cả có camera lỗi nay báo Lỗi (3) thay vì NG.
+  - Độ trễ từ trigger đến kết quả (chưa tính thời gian camera): trung vị 22 ms, tối đa 35 ms.
+- **A4. Camera MVS thật:** chưa test, vì không có thiết bị. Logic mất / có lại camera đã kiểm bằng camera giả.
+- **A5. Mất điện khi lưu:** ngắt tiến trình 30 lần giữa lúc ghi tệp. Cách cũ (File.WriteAllText) hỏng 23/30 lần, cách mới (AtomicFile) 0/30. Test: `CrashSafeSaveTests`.
