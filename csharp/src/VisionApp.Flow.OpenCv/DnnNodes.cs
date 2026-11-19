@@ -122,8 +122,19 @@ namespace VisionApp.Flow.OpenCv
 
         protected abstract NodeResult Infer(NodeContext ctx, Net net, Mat img, int size, Rect area);
 
-        /// <summary>Tiền xử lý chuẩn: đổi cỡ size×size, RGB, chia 255.</summary>
-        protected static Mat Blob(Mat img, int size) => CvDnn.BlobFromImage(img, 1.0 / 255, new OpenCvSharp.Size(size, size), new Scalar(0, 0, 0), swapRB: true, crop: false);
+        /// <summary>
+        /// Tiền xử lý chuẩn: đổi cỡ size×size, RGB, chia 255. Ảnh lớn hơn size thu nhỏ bằng INTER_AREA trước (BlobFromImage chỉ nội suy
+        /// tuyến tính, thu nhỏ nhiều lần bị răng cưa / mất chi tiết nhỏ — mô hình train với ảnh thu nhỏ kiểu area cho điểm lệch).
+        /// </summary>
+        protected static Mat Blob(Mat img, int size)
+        {
+            if (img.Width <= size && img.Height <= size) return CvDnn.BlobFromImage(img, 1.0 / 255, new OpenCvSharp.Size(size, size), new Scalar(0, 0, 0), swapRB: true, crop: false);
+            using (var small = new Mat())
+            {
+                Cv2.Resize(img, small, new OpenCvSharp.Size(size, size), 0, 0, InterpolationFlags.Area);
+                return CvDnn.BlobFromImage(small, 1.0 / 255, new OpenCvSharp.Size(size, size), new Scalar(0, 0, 0), swapRB: true, crop: false);
+            }
+        }
 
         protected static float[] Data(Mat m)
         {

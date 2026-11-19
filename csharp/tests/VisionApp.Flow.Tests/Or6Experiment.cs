@@ -11,6 +11,7 @@ using Cognex.VisionPro.PMAlign;
 using VisionApp.Flow.Engine;
 using VisionApp.Flow.Model;
 using VisionApp.Flow.Nodes;
+using VisionApp.Flow.OpenCv;
 using VisionApp.Flow.Samples;
 using VisionApp.Flow.VisionPro;
 using Xunit;
@@ -133,12 +134,24 @@ namespace VisionApp.Flow.Tests
             src.Params["src"] = ImageFileNode.SrcFolder; src.Params["path"] = mix;
             var holes = b.Node("blob", "Đếm lỗ bắt vít", 330, 160);
             holes.Params["polarity"] = "Tối trên nền sáng"; holes.Params["thr"] = "50"; holes.Params["minArea"] = "8000"; holes.Params["maxCount"] = "1000";
-            var cond = b.Node("condition", "Đúng loại chi tiết?", 600, 160);
+            var cond = b.Node("condition", "Đạt?", 600, 160);
             cond.Rules.Clear();
             cond.Rules.Add(new ConditionRule { Source = "A", Op = CompareOp.InRange, A = "2", B = "6" });
+            // Học sâu: phát hiện bất thường bề mặt (PatchCore, train trên ảnh OK) — chỉ khi có file mô hình
+            var modelPath = Environment.GetEnvironmentVariable("OR6_MODEL");
+            var thresh = Environment.GetEnvironmentVariable("OR6_THRESH") ?? "3.54";
+            FlowNode anom = null;
+            if (!string.IsNullOrEmpty(modelPath))
+            {
+                OpenCvSetup.Register(reg);
+                anom = b.Node("dlanom", "Bất thường bề mặt", 330, 300);
+                anom.Params["model"] = modelPath; anom.Params["size"] = "1024"; anom.Params["thresh"] = thresh;
+                cond.Rules.Add(new ConditionRule { Source = "B", Op = CompareOp.Less, A = thresh });
+            }
             var ok = b.Node("result", "Kết quả OK", 870, 80);
             var ng = b.Node("result", "Kết quả NG", 870, 260); ng.Params["res"] = "NG";
             b.Link(src, "img", holes, "img"); b.Link(holes, "count", cond, "A");
+            if (anom != null) { b.Link(src, "img", anom, "img"); b.Link(anom, "score", cond, "B"); }
             b.Link(cond, "t", ok, "run"); b.Link(cond, "f", ng, "run");
 
             // Lỗ bắt vít: 4 lỗ tròn tối ~12000–22000 px; lỗ giữa (~500000 px) và nền ngoài chi tiết bị loại theo diện tích
@@ -167,7 +180,7 @@ namespace VisionApp.Flow.Tests
             // Chạy như "Chạy liên tục": mỗi lần sang ảnh kế tiếp trong MIX
             var engine = new FlowEngine(reg, SampleFlows.Globals());
             var files = ImageFileNode.ListImages(mix);
-            var rows = new List<string> { "file,label,verdict,holes,ms" };
+            var rows = new List<string> { "file,label,verdict,holes,ms,anomaly,blobs" };
             int tp = 0, tn = 0, fp = 0, fn = 0;
             var wrong = new List<string>();
             var dummy = new FrameInput(0, null);
@@ -181,9 +194,10 @@ namespace VisionApp.Flow.Tests
                 var cnt = run.Results[holes.Id].Output("count");
                 var bl2 = run.Results[holes.Id].Output("blobs") as List<CogBlobResult>;
                 var det = bl2 == null ? "" : string.Join(" ", bl2.Select(x => string.Format(CultureInfo.InvariantCulture, "{0:0}/{1:0.00}/{2:0}", x.Area, SafeAcirc(x), Math.Sqrt(Math.Pow(x.CenterOfMassX - 1921, 2) + Math.Pow(x.CenterOfMassY - 1921, 2)))));
-                rows.Add($"{name},{label},{verdict},{cnt},{sw.ElapsedMilliseconds},{det}");
+                var an = anom == null ? "" : Convert.ToString(run.Results[anom.Id].Output("score"), CultureInfo.InvariantCulture);
+                rows.Add($"{name},{label},{verdict},{cnt},{sw.ElapsedMilliseconds},{an},{det}");
                 if (label == "NG" && verdict == "NG") tp++; else if (label == "OK" && verdict == "OK") tn++;
-                else { if (label == "OK") fp++; else fn++; wrong.Add($"{name} → {verdict} (lỗ {cnt}: {det})"); }
+                else { if (label == "OK") fp++; else fn++; wrong.Add($"{name} → {verdict} (lỗ {cnt}, bất thường {an})"); }
             }
             File.WriteAllLines(Path.Combine(outDir, "mix_result.csv"), rows);
             _out.WriteLine($"MIX {files.Count} ảnh · OK đúng {tn} · NG bắt được {tp} · OK bị loại nhầm {fp} · NG lọt {fn}");
