@@ -22,12 +22,53 @@ namespace VisionApp.Flow.Nodes
         public double Rms { get; set; }
         public string Unit { get; set; } = "mm";
         public string Note { get; set; }
+        /// <summary>
+        /// Hiệu chỉnh phi tuyến (méo ống kính): phần chênh giữa phép đổi đầy đủ và phần tuyến tính H, lấy mẫu trên lưới đều theo
+        /// tọa độ vào, nội suy song tuyến tính. null: hiệu chuẩn tuyến tính.
+        /// </summary>
+        public CalibGrid Grid { get; set; }
 
         public PointG Map(double x, double y)
+        {
+            var p = MapLinear(x, y);
+            if (Grid == null) return p;
+            var (dx, dy) = Grid.At(x, y);
+            return new PointG(p.X + dx, p.Y + dy);
+        }
+
+        private PointG MapLinear(double x, double y)
         {
             var w = H[6] * x + H[7] * y + H[8];
             if (Math.Abs(w) < 1e-12) w = 1e-12;
             return new PointG((H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w);
+        }
+
+        /// <summary>
+        /// Dựng hiệu chuẩn từ một phép đổi bất kỳ (vd hiệu chuẩn méo của VisionPro) trên vùng ảnh <paramref name="width"/>×<paramref name="height"/>:
+        /// phần tuyến tính khớp bình phương tối thiểu, phần còn lại vào lưới hiệu chỉnh.
+        /// </summary>
+        public static CalibG FromMapping(Func<double, double, PointG> map, int width, int height, int step = 0)
+        {
+            if (step <= 0) step = Math.Max(16, (int)Math.Ceiling(Math.Max(width, height) / 64.0));
+            int nx = width / step + 2, ny = height / step + 2;
+            var pts = new List<(double, double, double, double)>();
+            var w = new PointG[nx * ny];
+            for (var j = 0; j < ny; j++)
+                for (var i = 0; i < nx; i++)
+                {
+                    var q = map(i * step, j * step); w[j * nx + i] = q;
+                    pts.Add((i * step, j * step, q.X, q.Y));
+                }
+            var c = FitAffine(pts);
+            var g = new CalibGrid { X0 = 0, Y0 = 0, Step = step, Nx = nx, Ny = ny, Dx = new double[nx * ny], Dy = new double[nx * ny] };
+            for (var j = 0; j < ny; j++)
+                for (var i = 0; i < nx; i++)
+                {
+                    var l = c.MapLinear(i * step, j * step);
+                    g.Dx[j * nx + i] = w[j * nx + i].X - l.X; g.Dy[j * nx + i] = w[j * nx + i].Y - l.Y;
+                }
+            c.Grid = g; c.Rms = 0;
+            return c;
         }
 
         /// <summary>Tỉ lệ đơn vị thực / pixel quanh điểm (x, y) (trung bình hai trục).</summary>
@@ -37,10 +78,48 @@ namespace VisionApp.Flow.Nodes
             return (GeometryMath.Distance(o, a) + GeometryMath.Distance(o, b)) / 2;
         }
 
-        /// <summary>Tỉ lệ đại diện (tại gốc ảnh). Với hiệu chuẩn tuyến tính thì như nhau ở mọi điểm.</summary>
-        public double Scale => ScaleAt(0, 0);
+        /// <summary>Tỉ lệ đại diện: tại gốc ảnh (tuyến tính: như nhau ở mọi điểm), tại giữa vùng hiệu chuẩn nếu có lưới hiệu chỉnh méo.</summary>
+        [JsonIgnore]
+        public double Scale => Grid == null ? ScaleAt(0, 0) : ScaleAt(Grid.X0 + Grid.Step * (Grid.Nx - 1) / 2.0, Grid.Y0 + Grid.Step * (Grid.Ny - 1) / 2.0);
 
         public CalibG Invert()
+        {
+            var lin = InvertLinear();
+            if (Grid == null) return lin;
+            // Có méo: lưới ngược lấy mẫu theo tọa độ thực; tại mỗi nút tìm pixel bằng lặp Newton (Jacobian ≈ phần tuyến tính)
+            var g = Grid;
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            for (var j = 0; j < g.Ny; j++)
+                for (var i = 0; i < g.Nx; i++)
+                {
+                    var q = Map(g.X0 + i * g.Step, g.Y0 + j * g.Step);
+                    minX = Math.Min(minX, q.X); maxX = Math.Max(maxX, q.X); minY = Math.Min(minY, q.Y); maxY = Math.Max(maxY, q.Y);
+                }
+            var step = Math.Max((maxX - minX) / (g.Nx - 1), (maxY - minY) / (g.Ny - 1));
+            int nx = (int)Math.Ceiling((maxX - minX) / step) + 1, ny = (int)Math.Ceiling((maxY - minY) / step) + 1;
+            var inv = new CalibGrid { X0 = minX, Y0 = minY, Step = step, Nx = nx, Ny = ny, Dx = new double[nx * ny], Dy = new double[nx * ny] };
+            for (var j = 0; j < ny; j++)
+                for (var i = 0; i < nx; i++)
+                {
+                    double wx = minX + i * step, wy = minY + j * step;
+                    var p = lin.MapLinear(wx, wy); var p0 = p;
+                    for (var k = 0; k < 12; k++)
+                    {
+                        var m = Map(p.X, p.Y);
+                        var e = lin.LinearDelta(wx - m.X, wy - m.Y);   // H⁻¹ (phần tuyến tính) · sai lệch
+                        p = new PointG(p.X + e.X, p.Y + e.Y);
+                        if (Math.Abs(e.X) + Math.Abs(e.Y) < 1e-9) break;
+                    }
+                    inv.Dx[j * nx + i] = p.X - p0.X; inv.Dy[j * nx + i] = p.Y - p0.Y;
+                }
+            lin.Grid = inv;
+            return lin;
+        }
+
+        /// <summary>Phần tuyến tính (không tịnh tiến) áp lên một độ lệch — dùng cho bước Newton.</summary>
+        private PointG LinearDelta(double dx, double dy) => new PointG(H[0] * dx + H[1] * dy, H[3] * dx + H[4] * dy);
+
+        private CalibG InvertLinear()
         {
             var m = H;
             var det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
@@ -63,6 +142,7 @@ namespace VisionApp.Flow.Nodes
         }
 
         public static CalibG Load(string path) => JsonConvert.DeserializeObject<CalibG>(File.ReadAllText(path));
+
 
         /// <summary>File hiệu chuẩn của một node: &lt;thư mục tool của bản&gt;/&lt;node&gt;.calib (đi theo phiên bản như .vpp).</summary>
         public static string PathFor(Model.FlowDocument doc, Model.FlowNode node)
@@ -117,6 +197,27 @@ namespace VisionApp.Flow.Nodes
                 r[k] = Det(m) / d;
             }
             return r;
+        }
+    }
+
+    /// <summary>Lưới hiệu chỉnh đều: nút (i; j) ở (X0 + i·Step; Y0 + j·Step); ngoài lưới giữ giá trị mép.</summary>
+    public sealed class CalibGrid
+    {
+        public double X0 { get; set; }
+        public double Y0 { get; set; }
+        public double Step { get; set; }
+        public int Nx { get; set; }
+        public int Ny { get; set; }
+        public double[] Dx { get; set; }
+        public double[] Dy { get; set; }
+
+        public (double, double) At(double x, double y)
+        {
+            var fx = Math.Max(0, Math.Min(Nx - 1.000001, (x - X0) / Step));
+            var fy = Math.Max(0, Math.Min(Ny - 1.000001, (y - Y0) / Step));
+            int i = (int)fx, j = (int)fy; double u = fx - i, v = fy - j;
+            double B(double[] a) => a[j * Nx + i] * (1 - u) * (1 - v) + a[j * Nx + i + 1] * u * (1 - v) + a[(j + 1) * Nx + i] * (1 - u) * v + a[(j + 1) * Nx + i + 1] * u * v;
+            return (B(Dx), B(Dy));
         }
     }
 }

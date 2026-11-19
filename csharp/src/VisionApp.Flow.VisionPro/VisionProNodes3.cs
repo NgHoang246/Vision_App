@@ -378,13 +378,31 @@ namespace VisionApp.Flow.VisionPro
             c.ComputationMode = warp ? CogCalibFixComputationModeConstants.PerspectiveAndRadialWarp : CogCalibFixComputationModeConstants.Linear;
             if (tile > 0) { c.PhysicalTileSizeX = tile; c.PhysicalTileSizeY = tile; }
             c.CalibrationImage = grey;
-            c.Calibrate();
-            return c.Calibrated ? $"Đã hiệu chuẩn · {c.NumPoints} điểm · sai số {c.ComputedRMSError:0.0000} mm" : "Không hiệu chuẩn được (không thấy đủ ô bàn cờ)";
+            var note = "";
+            try { c.Calibrate(); }
+            catch (Cognex.VisionPro.Exceptions.CogCalibFixNoFiducialException)
+            {
+                // Bàn cờ thường (không có dấu fiducial Cognex): hiệu chuẩn không fiducial, gốc / hướng trục do VisionPro chọn theo lưới
+                c.FiducialMark = CogCalibCheckerboardFiducialConstants.None;
+                try { c.Calibrate(); note = " · bàn cờ không có dấu fiducial (gốc tọa độ theo lưới)"; }
+                catch (Exception ex) { return "Không hiệu chuẩn được: không thấy đủ ô bàn cờ (" + ex.Message.Split('\n')[0].Trim() + ")"; }
+            }
+            catch (Exception ex) { return "Không hiệu chuẩn được: không thấy đủ ô bàn cờ (" + ex.Message.Split('\n')[0].Trim() + ")"; }
+            return c.Calibrated ? $"Đã hiệu chuẩn · {c.NumPoints} điểm · sai số {c.ComputedRMSError:0.0000} mm{note}" : "Không hiệu chuẩn được (không thấy đủ ô bàn cờ)";
         }
 
         /// <summary>Phép px → mm gần đúng (affine bình phương tối thiểu trên các điểm lưới) cho module tính toán của app.</summary>
         public static CalibG ToCalib(CogCalibCheckerboard c)
         {
+            if (c.ComputationMode != CogCalibFixComputationModeConstants.Linear && c.CalibrationImage != null)
+            {
+                // Hiệu chuẩn méo: lấy mẫu phép đổi đầy đủ của VisionPro (pixel → mm) để module tính toán của app cũng hết méo
+                var t = c.GetComputedUncalibratedFromCalibratedTransform().InvertBase();
+                var w = CalibG.FromMapping((x, y) => { t.MapPoint(x, y, out var mx, out var my); return new PointG(mx, my); },
+                    c.CalibrationImage.Width, c.CalibrationImage.Height);
+                w.Note = "Bàn cờ · có hiệu chỉnh méo"; w.Rms = c.ComputedRMSError;
+                return w;
+            }
             var pts = new List<(double, double, double, double)>();
             for (var i = 0; i < c.NumPoints; i++)
                 pts.Add((c.GetUncalibratedPointX(i), c.GetUncalibratedPointY(i), c.GetRawCalibratedPointX(i), c.GetRawCalibratedPointY(i)));
