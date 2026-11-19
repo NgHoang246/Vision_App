@@ -151,6 +151,15 @@ namespace VisionApp.UI.Demo
                     Log("STRESS XONG", true);
                     break;
                 }
+                case "rerun":
+                {
+                    // Như sau Nạp / Xuất mô hình, Train, đổi tham số: chạy lại module của hộp tham số ở luồng nền
+                    var m = Sol.F.Nodes.FirstOrDefault(x => x.K != "camera"); if (m == null) break;
+                    OpenPanel(m);
+                    for (var i = 0; i < 3; i++) { RealRerun(now: true); await System.Threading.Tasks.Task.Delay(4000); }
+                    Log("RERUN XONG", true);
+                    break;
+                }
                 case "blobpanel": { var b = Sol.F.Nodes.FirstOrDefault(x => x.K == "blob"); if (b != null) OpenPanel(b); break; }
                 case "mask":
                 {

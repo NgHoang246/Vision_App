@@ -60,7 +60,8 @@ namespace VisionApp.UI.Demo
                         {
                             case 0: case 1: case 2: if (nodes.Count > 0) Select(nodes[rnd.Next(nodes.Count)]); break;
                             case 3: if (nodes.Count > 0) OpenPanel(nodes[rnd.Next(nodes.Count)]); break;
-                            case 4: if (_pnl != null) ClosePanel(false); break;
+                            // Chạy lại module của hộp tham số ở luồng nền (như sau Train / Nạp / Xuất mô hình / đổi tham số), hoặc đóng hộp
+                            case 4: if (_pnl != null) { if (rnd.Next(2) == 0) RealRerun(now: true); else ClosePanel(false); } break;
                             case 5: _imgTab = rnd.Next(2) == 0 ? "img" : "res"; UpdImgTab(); break;
                             case 6: _resTab = new[] { "cur", "hist", "help" }[rnd.Next(3)]; BuildResultsZone(); break;
                             case 7: if (Sol.Flows.Count > 1) SwitchFlow(rnd.Next(Sol.Flows.Count)); break;

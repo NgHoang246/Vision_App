@@ -189,22 +189,24 @@ namespace VisionApp.UI.Demo
         private sealed class ModuleJob
         {
             public DFlow Fl; public Flow.Model.FlowDocument Doc; public Flow.Engine.FlowRun Run;
+            /// <summary>Lấy sẵn trên luồng giao diện: W.Vm đọc DataContext của cửa sổ, luồng nền không được đụng.</summary>
+            public Flow.Engine.FlowEngine Engine;
             public readonly List<(string Id, Flow.Engine.NodeResult R)> Steps = new List<(string, Flow.Engine.NodeResult)>();
         }
 
         private ModuleJob PrepareModule(DNode n, bool advance)
         {
-            var job = new ModuleJob { Fl = Sol.F };
+            var job = new ModuleJob { Fl = Sol.F, Engine = W.Vm.FlowEngine };
             try { job.Doc = Bridge.ToDocument(job.Fl); Bridge.Docs[job.Fl.Id] = job.Doc; }
             catch (Exception ex) { Toast("Không dựng được luồng: " + ex.Message); return job; }
-            job.Run = W.Vm.FlowEngine.Start(job.Doc, Eng.NextTestFrame(advance), n.Id);
+            job.Run = job.Engine.Start(job.Doc, Eng.NextTestFrame(advance), n.Id);
             job.Run.HoldImage = !advance; // Thực thi: giữ ảnh đang xem; Tiếp tục: sang ảnh kế
             return job;
         }
 
         private void ExecuteModule(ModuleJob job)
         {
-            var engine = W.Vm.FlowEngine;
+            var engine = job.Engine;
             while (!job.Run.IsDone) { var id = job.Run.NextNodeId; job.Steps.Add((id, engine.Step(job.Run))); }
         }
 
