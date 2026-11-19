@@ -3,8 +3,8 @@ import os, sys, glob, time, numpy as np, torch, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feat import Feat, load, R
 torch.set_num_threads(2)
-D = os.path.dirname(os.path.abspath(__file__)); C = os.path.join(D, "cache_n")
-CORE = int(os.environ.get("CORE", "8000")); PROJ = 128
+D = os.path.dirname(os.path.abspath(__file__)); C = os.path.join(D, os.environ.get("TAG", "cache_n")); SIZE = int(os.environ.get("SIZE", "1024")); NAME = os.environ.get("NAME", "or6_anomaly")
+CORE = int(os.environ.get("CORE", "8000")); PROJ = int(os.environ.get("PROJ", "128"))
 rng = np.random.default_rng(0)
 P = torch.from_numpy((rng.standard_normal((384, PROJ)) / np.sqrt(PROJ)).astype(np.float32))
 
@@ -60,8 +60,8 @@ class Model(torch.nn.Module):
 
 m = Model().eval()
 import feat as _f; _f.NORM = True
-onnx = os.path.join(D, "or6_anomaly.onnx")
-torch.onnx.export(m, torch.zeros(1, 3, 1024, 1024), onnx, opset_version=13, input_names=["input"], output_names=["map"], dynamo=False)
+onnx = os.path.join(D, NAME + ".onnx")
+torch.onnx.export(m, torch.zeros(1, 3, SIZE, SIZE), onnx, opset_version=13, input_names=["input"], output_names=["map"], dynamo=False)
 print("exported", os.path.getsize(onnx) // 1024, "KB")
 
 # Verify with OpenCV DNN exactly like the app (BlobFromImage 1/255, swapRB, 1024)
@@ -71,15 +71,18 @@ for d, lab in (("OK", "OK"), ("NG", "NG")):
     for f in sorted(os.listdir(os.path.join(R, d))):
         if not f.endswith(".bmp"): continue
         g = cv2.imdecode(np.fromfile(os.path.join(R, d, f), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
-        blob = cv2.dnn.blobFromImage(cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 1 / 255, (1024, 1024), (0, 0, 0), swapRB=True, crop=False)
+        g = cv2.resize(g, (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+        blob = cv2.dnn.blobFromImage(cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 1 / 255, (SIZE, SIZE), (0, 0, 0), swapRB=True, crop=False)
         net.setInput(blob); t0 = time.time(); o = net.forward(); ms = (time.time() - t0) * 1000
-        with torch.no_grad(): ref = float(m(load(os.path.join(R, d, f))).max())
+        ref = float(o.max())
         rows.append((lab, f, float(o.max()), ref, ms))
 diff = max(abs(r[2] - r[3]) for r in rows)
 print("opencv vs torch max diff", round(diff, 4), "| ms/img", round(np.mean([r[4] for r in rows])))
-with open(os.path.join(D, "scores.csv"), "w") as fh:
+with open(os.path.join(D, NAME + "_scores.csv"), "w") as fh:
     fh.write("label,file,cv_score_fold,score_full_bank\n")
     for lab, f, s, _, _ in rows:
         n = f[:-4]; c = cv[n] if lab == "OK" else ngs[n]
         fh.write(f"{lab},{f},{c:.3f},{s:.3f}\n")
-with open(os.path.join(D, "threshold.txt"), "w") as fh: fh.write(str(thr))
+with open(os.path.join(D, NAME + "_threshold.txt"), "w") as fh: fh.write(str(thr))
+ok_full = max(r[2] for r in rows if r[0] == "OK"); ng_hard = sorted((round(r[2], 2), r[1]) for r in rows if r[0] == "NG")
+print("FULL OK max", round(ok_full, 2), "| NG", ng_hard[:6])

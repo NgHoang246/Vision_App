@@ -145,7 +145,7 @@ namespace VisionApp.Flow.Tests
             {
                 OpenCvSetup.Register(reg);
                 anom = b.Node("dlanom", "Bất thường bề mặt", 330, 300);
-                anom.Params["model"] = modelPath; anom.Params["size"] = "1024"; anom.Params["thresh"] = thresh;
+                anom.Params["model"] = modelPath; anom.Params["size"] = Environment.GetEnvironmentVariable("OR6_SIZE") ?? "1024"; anom.Params["thresh"] = thresh;
                 cond.Rules.Add(new ConditionRule { Source = "B", Op = CompareOp.Less, A = thresh });
             }
             var ok = b.Node("result", "Kết quả OK", 870, 80);
