@@ -141,6 +141,54 @@ namespace VisionApp.Flow.VisionPro
             return (k, cen.X, cen.Y, w, h, bAng);
         }
 
+        /// <summary>
+        /// 4 góc của tứ giác bất kỳ (hình thang, bình hành, tứ giác lệch) từ viền blob: bao lồi → bỏ dần đỉnh ít ảnh hưởng nhất tới
+        /// diện tích tới khi còn 4 đỉnh → khớp đường thẳng từng cạnh (bỏ vùng gần góc) và lấy giao điểm các cạnh kề (dưới pixel).
+        /// Thứ tự: bắt đầu từ góc gần trên-trái nhất, đi theo chiều bao lồi. null nếu không đủ điểm.
+        /// </summary>
+        public static PointD[] Quadrilateral(IList<PointD> pts)
+        {
+            var q = Hull(pts);
+            if (q.Count < 4) return null;
+            double Tri(PointD a, PointD b, PointD c) => Math.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X));
+            while (q.Count > 4)
+            {
+                var k = 0; var best = double.MaxValue;
+                for (var i = 0; i < q.Count; i++) { var a = Tri(q[(i + q.Count - 1) % q.Count], q[i], q[(i + 1) % q.Count]); if (a < best) { best = a; k = i; } }
+                q.RemoveAt(k);
+            }
+            // Khớp từng cạnh bằng điểm viền nằm gần cạnh thô (cách < 3 px, trong đoạn 15–85 %)
+            var lines = new (double X, double Y, double DX, double DY)?[4];
+            for (var i = 0; i < 4; i++)
+            {
+                PointD a = q[i], b = q[(i + 1) % 4];
+                double dx = b.X - a.X, dy = b.Y - a.Y, len = Math.Sqrt(dx * dx + dy * dy);
+                if (len < 1e-9) return null;
+                dx /= len; dy /= len;
+                var sel = pts.Where(p => { double u = (p.X - a.X) * dx + (p.Y - a.Y) * dy, v = -(p.X - a.X) * dy + (p.Y - a.Y) * dx; return Math.Abs(v) < 3 && u > 0.15 * len && u < 0.85 * len; }).ToList();
+                if (sel.Count < 5) continue;
+                double mx = sel.Average(p => p.X), my = sel.Average(p => p.Y), sxx = 0, sxy = 0, syy = 0;
+                foreach (var p in sel) { sxx += (p.X - mx) * (p.X - mx); sxy += (p.X - mx) * (p.Y - my); syy += (p.Y - my) * (p.Y - my); }
+                var th = 0.5 * Math.Atan2(2 * sxy, sxx - syy);
+                lines[i] = (mx, my, Math.Cos(th), Math.Sin(th));
+            }
+            var c = new PointD[4];
+            for (var i = 0; i < 4; i++)
+            {
+                var l1 = lines[(i + 3) % 4]; var l2 = lines[i];   // góc i = giao cạnh trước và cạnh sau nó
+                c[i] = q[i];
+                if (l1 == null || l2 == null) continue;
+                var A = l1.Value; var B = l2.Value;
+                var den = A.DX * B.DY - A.DY * B.DX;
+                if (Math.Abs(den) < 1e-6) continue;
+                var t = ((B.X - A.X) * B.DY - (B.Y - A.Y) * B.DX) / den;
+                var p = new PointD(A.X + t * A.DX, A.Y + t * A.DY);
+                if (Math.Abs(p.X - q[i].X) + Math.Abs(p.Y - q[i].Y) < 20) c[i] = p;   // giao điểm hợp lý mới nhận
+            }
+            var s = Enumerable.Range(0, 4).OrderBy(i => c[i].X + c[i].Y).First();
+            return Enumerable.Range(0, 4).Select(i => c[(s + i) % 4]).ToArray();
+        }
+
         /// <summary>Bao lồi (monotone chain), ngược chiều kim đồng hồ.</summary>
         private static List<PointD> Hull(IList<PointD> pts)
         {
@@ -274,8 +322,9 @@ namespace VisionApp.Flow.VisionPro
             res.Outputs["found"] = b != null;
             var edge = b == null ? null : Vp.Boundary(b);
             if (b == null || edge.Count < 4) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
-            var box = Vp.MinAreaRect(edge).Corners;
-            var corners = box.Select(c => edge.OrderBy(p => (p.X - c.X) * (p.X - c.X) + (p.Y - c.Y) * (p.Y - c.Y)).First()).ToArray();
+            // Góc tứ giác thật (không phải góc hộp chữ nhật bao ngoài: sai với hình thang / bình hành)
+            var corners = Vp.Quadrilateral(edge);
+            if (corners == null) { res.Status = NodeStatus.Ng; res.Summary = "Không tìm thấy đối tượng"; return res; }
             for (var i = 0; i < 4; i++) res.Outputs["p" + (i + 1)] = new PointG(corners[i].X, corners[i].Y);
             res.Outputs["area"] = b.Area;
             res.Status = NodeStatus.Ok;
