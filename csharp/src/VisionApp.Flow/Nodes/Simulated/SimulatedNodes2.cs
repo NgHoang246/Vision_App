@@ -110,6 +110,7 @@ namespace VisionApp.Flow.Nodes.Simulated
         {
             new PortSpec("circle", "Đường tròn", PortType.Geometry),
             new PortSpec("r", "Bán kính", PortType.Number),
+            new PortSpec("d", "Đường kính", PortType.Number),
             new PortSpec("found", "Tìm thấy", PortType.Bool),
         };
         public override IReadOnlyList<ParamSpec> Params { get; } = new[]
@@ -127,7 +128,7 @@ namespace VisionApp.Flow.Nodes.Simulated
             var rpx = 0.17 * SimulatedPart.HeightPx + (r.NextDouble() - 0.5) * 1.5;
             var rmm = rpx * ctx.Number("scale");
             var res = NodeResult.Of(NodeStatus.Ok, $"Tâm ({c.X:0.0}; {c.Y:0.0}) · R {rmm:0.000}", Sim.Ms(r, 4));
-            res.Outputs["circle"] = new CircleG(c.X, c.Y, rpx); res.Outputs["r"] = rmm; res.Outputs["found"] = true;
+            res.Outputs["circle"] = new CircleG(c.X, c.Y, rpx); res.Outputs["r"] = rmm; res.Outputs["d"] = 2 * rmm; res.Outputs["found"] = true;
             res.Graphics.Add(new OverlayGraphic { Kind = GraphicKind.Cross, Points = { c }, Color = GraphicColor.Ok });
             res.Graphics.Add(new OverlayGraphic { Kind = GraphicKind.Polygon, Points = Ring(c, rpx), Color = GraphicColor.Ok });
             res.Graphics.Add(new OverlayGraphic { Kind = GraphicKind.Label, Text = $"R {rmm:0.000}", Color = GraphicColor.Ok });

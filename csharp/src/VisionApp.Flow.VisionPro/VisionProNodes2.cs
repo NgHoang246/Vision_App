@@ -116,8 +116,8 @@ namespace VisionApp.Flow.VisionPro
                 return miss;
             }
             var rmm = c.Radius * ctx.Number("scale");
-            var res = NodeResult.Of(NodeStatus.Ok, $"Tâm ({c.CenterX:0.0}; {c.CenterY:0.0}) · R {rmm:0.000}", tool.RunStatus.ProcessingTime);
-            res.Outputs["circle"] = new CircleG(c.CenterX, c.CenterY, c.Radius); res.Outputs["r"] = rmm; res.Outputs["found"] = true;
+            var res = NodeResult.Of(NodeStatus.Ok, $"Tâm ({c.CenterX:0.0}; {c.CenterY:0.0}) · R {rmm:0.000} · Ø {2 * rmm:0.000}", tool.RunStatus.ProcessingTime);
+            res.Outputs["circle"] = new CircleG(c.CenterX, c.CenterY, c.Radius); res.Outputs["r"] = rmm; res.Outputs["d"] = 2 * rmm; res.Outputs["found"] = true;
             res.Graphics.Add(Cross(c.CenterX, c.CenterY, GraphicColor.Ok));
             res.Graphics.Add(new OverlayGraphic { Kind = GraphicKind.Polygon, Points = Nodes.Simulated.SimFindCircleNode.Ring(new PointD(c.CenterX, c.CenterY), c.Radius), Color = GraphicColor.Ok });
             return res;

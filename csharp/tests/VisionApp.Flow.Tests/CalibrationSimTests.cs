@@ -99,9 +99,9 @@ namespace VisionApp.Flow.Tests
             return Blur > 0 ? BoxBlur(g, W, H, Blur) : g;
         }
 
-        private static double Gauss(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
+        internal static double Gauss(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
 
-        private static byte[] BoxBlur(byte[] g, int w, int h, int r)
+        internal static byte[] BoxBlur(byte[] g, int w, int h, int r)
         {
             var t = new byte[g.Length]; var o = new byte[g.Length];
             for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { int s = 0, n = 0; for (var k = -r; k <= r; k++) { var xx = x + k; if (xx < 0 || xx >= w) continue; s += g[y * w + xx]; n++; } t[y * w + x] = (byte)(s / n); }
@@ -124,15 +124,25 @@ namespace VisionApp.Flow.Tests
         }
     }
 
-    /// <summary>Gom kết quả các test hiệu chuẩn thành báo cáo Markdown + ảnh (thư mục CALIB_REPORT_DIR, mặc định %TEMP%).</summary>
-    public sealed class CalibReport : IDisposable
+    /// <summary>Báo cáo test hiệu chuẩn (thư mục CALIB_REPORT_DIR, mặc định %TEMP%).</summary>
+    public sealed class CalibReport : SimReport
     {
-        public string Dir { get; } = Environment.GetEnvironmentVariable("CALIB_REPORT_DIR") is string d && d.Length > 0
-            ? d : Path.Combine(Path.GetTempPath(), "va-calib-report");
+        public CalibReport() : base("CALIB_REPORT_DIR", "va-calib-report", "Báo cáo test hiệu chuẩn (ảnh giả lập)") { }
+    }
+
+    /// <summary>Gom kết quả test dùng ảnh giả lập thành báo cáo Markdown + ảnh.</summary>
+    public abstract class SimReport : IDisposable
+    {
+        private readonly string _title;
+        protected SimReport(string env, string fallback, string title)
+        {
+            _title = title;
+            Dir = Environment.GetEnvironmentVariable(env) is string d && d.Length > 0 ? d : Path.Combine(Path.GetTempPath(), fallback);
+            Directory.CreateDirectory(Dir);
+        }
+        public string Dir { get; }
         private readonly SortedDictionary<string, List<string>> _sections = new SortedDictionary<string, List<string>>();
         private readonly object _lock = new object();
-
-        public CalibReport() { Directory.CreateDirectory(Dir); }
 
         public void Add(string section, string line) { lock (_lock) { if (!_sections.TryGetValue(section, out var l)) _sections[section] = l = new List<string>(); l.Add(line); } }
 
@@ -158,7 +168,7 @@ namespace VisionApp.Flow.Tests
         public void Dispose()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("# Báo cáo test hiệu chuẩn (ảnh giả lập)");
+            sb.AppendLine("# " + _title);
             sb.AppendLine();
             sb.AppendLine($"Chạy lúc {DateTime.Now:yyyy-MM-dd HH:mm:ss} · máy {Environment.MachineName}. Mọi ảnh do test tự vẽ với quan hệ mm ↔ pixel biết trước; sai số = kết quả module so với giá trị đúng.");
             sb.AppendLine();
